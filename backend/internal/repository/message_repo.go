@@ -2,10 +2,12 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mimi6060/GeoNote/backend/internal/model"
 )
@@ -134,16 +136,27 @@ func (r *MessageRepo) GetNearby(ctx context.Context, q model.NearbyQuery) ([]mod
 	return messages, nil
 }
 
-func (r *MessageRepo) Delete(ctx context.Context, id, userID string) error {
-	result, err := r.pool.Exec(ctx,
-		`DELETE FROM messages WHERE id = $1 AND user_id = $2`, id, userID)
+// DeletedMessage decrit ou se trouvait un message supprime, pour prevenir
+// les appareils proches.
+type DeletedMessage struct {
+	Latitude, Longitude float64
+	Visibility          string
+	ScheduledAt         *time.Time
+}
+
+func (r *MessageRepo) Delete(ctx context.Context, id, userID string) (*DeletedMessage, error) {
+	var d DeletedMessage
+	err := r.pool.QueryRow(ctx,
+		`DELETE FROM messages WHERE id = $1 AND user_id = $2
+		 RETURNING ST_Y(location), ST_X(location), visibility, scheduled_at`, id, userID,
+	).Scan(&d.Latitude, &d.Longitude, &d.Visibility, &d.ScheduledAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if result.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return &d, nil
 }
 
 func (r *MessageRepo) GetByUser(ctx context.Context, userID string) ([]model.Message, error) {

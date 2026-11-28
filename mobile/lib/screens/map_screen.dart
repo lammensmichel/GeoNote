@@ -13,7 +13,7 @@ import '../providers/events_provider.dart';
 import '../providers/messages_provider.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
-import '../services/ws_service.dart';
+import '../services/zone_watcher.dart';
 import '../widgets/message_popup.dart';
 import '../widgets/create_sheet.dart';
 import '../models/message.dart';
@@ -25,13 +25,17 @@ class MapScreen extends StatefulWidget {
   State<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends State<MapScreen> {
+class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   final MapController _mapController = MapController();
-  final WsService _ws = WsService();
   final ApiService _api = ApiService();
   LatLng _center = LocationService.defaultLocation;
   LatLng _lastLoadCenter = LocationService.defaultLocation;
-  StreamSubscription? _wsSub;
+  late final ZoneWatcher _zoneWatcher = ZoneWatcher(
+    fetchVersion: (c) => _api.getZoneVersion(c.latitude, c.longitude, radius: 1000),
+    onChanged: () {
+      if (mounted) _forceLoadMessages();
+    },
+  );
   Timer? _debounce;
   DateTime _lastLoad = DateTime.fromMillisecondsSinceEpoch(0);
   bool _showHeatmap = false;
@@ -43,26 +47,29 @@ class _MapScreenState extends State<MapScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initLocation();
-    _connectWebSocket();
+    _zoneWatcher.start();
   }
 
   @override
   void dispose() {
-    _wsSub?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _zoneWatcher.stop();
     _debounce?.cancel();
     super.dispose();
   }
 
-  void _connectWebSocket() {
-    _ws.connect();
-    _wsSub = _ws.events.listen((event) {
-      if (event.type == 'new_message' ||
-          event.type == 'new_like' ||
-          event.type == 'new_comment') {
-        _forceLoadMessages();
-      }
-    });
+  /// Pas de verification en arriere-plan : economise la batterie et le serveur.
+  /// Au retour, on recharge tout de suite (des messages ont pu arriver).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _forceLoadMessages();
+      _zoneWatcher.start();
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      _zoneWatcher.stop();
+    }
   }
 
   Future<void> _initLocation() async {
@@ -78,6 +85,7 @@ class _MapScreenState extends State<MapScreen> {
   void _forceLoadMessages() {
     _lastLoadCenter = _center;
     _lastLoad = DateTime.now();
+    _zoneWatcher.setCenter(_center);
     context.read<MessagesProvider>().loadNearby(_center, radius: 1000);
     context.read<EventsProvider>().loadNearby(_center, radius: 5000);
     if (_showHeatmap) _loadHeatmap();

@@ -19,7 +19,7 @@ import (
 	"github.com/mimi6060/GeoNote/backend/internal/middleware"
 	"github.com/mimi6060/GeoNote/backend/internal/repository"
 	"github.com/mimi6060/GeoNote/backend/internal/service"
-	"github.com/mimi6060/GeoNote/backend/internal/ws"
+	"github.com/mimi6060/GeoNote/backend/internal/zonewatch"
 )
 
 func main() {
@@ -58,8 +58,8 @@ func main() {
 	// ---- Limiteurs (partages via Redis entre instances, sinon en memoire) ----
 	ipLimiter, postLimiter := newLimiters(redisCache.Client())
 
-	// ---- WebSocket Hub ----
-	hub := ws.NewHub()
+	// ---- Changements par zone (remplace le WebSocket, compatible Vercel) ----
+	zones := zonewatch.New(redisCache.Client())
 
 	// ---- Repositories ----
 	userRepo := repository.NewUserRepo(pool)
@@ -70,7 +70,7 @@ func main() {
 	// ---- Services ----
 	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret, cfg.JWTExpiry)
 	authSvc.OnAccountDeleted(redisCache.InvalidateZone)
-	messageSvc := service.NewMessageService(messageRepo, gamRepo, interactionRepo, redisCache, hub)
+	messageSvc := service.NewMessageService(messageRepo, gamRepo, interactionRepo, redisCache, zones)
 	interactionSvc := service.NewInteractionService(interactionRepo)
 	gamSvc := service.NewGamificationService(gamRepo)
 	searchSvc := service.NewSearchService(messageRepo, userRepo)
@@ -112,6 +112,7 @@ func main() {
 			r.Get("/heatmap", messageH.GetHeatmap)
 			r.Get("/leaderboard", messageH.GetLeaderboard)
 			r.Get("/events", messageH.DetectEvents)
+			r.Get("/zone/version", messageH.GetZoneVersion)
 		})
 
 		// Search (public)
@@ -143,18 +144,6 @@ func main() {
 		r.Get("/messages/{id}/comments", interactionH.GetComments)
 	})
 
-	// WebSocket (with optional token auth)
-	r.Get("/ws", func(w http.ResponseWriter, r *http.Request) {
-		var userID string
-		token := r.URL.Query().Get("token")
-		if token != "" {
-			if uid, err := authSvc.ValidateToken(token); err == nil {
-				userID = uid
-			}
-		}
-		ws.ServeWS(hub, w, r, userID)
-	})
-
 	// ---- Server ----
 	// PORT est fourni par Vercel (preset Go) ; 8080 en local et dans Docker.
 	srv := &http.Server{
@@ -168,7 +157,6 @@ func main() {
 
 	go func() {
 		log.Printf("GeoNote API sur http://localhost:%s", cfg.Port)
-		log.Printf("WebSocket sur ws://localhost:%s/ws", cfg.Port)
 		if err := srv.ListenAndServe(); err != http.ErrServerClosed {
 			log.Fatalf("erreur serveur: %v", err)
 		}
