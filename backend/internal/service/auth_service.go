@@ -26,6 +26,8 @@ type UserStore interface {
 var (
 	ErrWrongPassword = errors.New("mot de passe incorrect")
 	ErrUserNotFound  = errors.New("utilisateur introuvable")
+	// ErrConsentRequired : inscription sans CGU acceptees ou sans age confirme.
+	ErrConsentRequired = errors.New("conditions d'utilisation et age minimum requis")
 )
 
 type AuthService struct {
@@ -44,6 +46,11 @@ func NewAuthService(userRepo UserStore, secret string, expiry time.Duration) *Au
 }
 
 func (s *AuthService) Register(ctx context.Context, req model.RegisterRequest) (*model.AuthResponse, error) {
+	// Le depot enregistre la date du consentement : on ne cree jamais un
+	// compte sans les deux cases cochees, meme si le handler a ete contourne.
+	if !req.AcceptTerms || !req.AgeConfirmed {
+		return nil, ErrConsentRequired
+	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, err

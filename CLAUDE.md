@@ -43,7 +43,7 @@ mobile/
 ## API Endpoints
 ### Public
 - `GET /api/v1/health`
-- `POST /api/v1/auth/register` / `POST /api/v1/auth/login`
+- `POST /api/v1/auth/register` (requires `accept_terms` + `age_confirmed` = 16+, stored with `terms_version`) / `POST /api/v1/auth/login`
 - `GET /api/v1/messages/nearby?lat=&lng=&radius=&limit=&sort=&hashtag=` (OptionalAuth)
 - `GET /api/v1/heatmap?lat=&lng=&radius=` (OptionalAuth)
 - `GET /api/v1/leaderboard?lat=&lng=&radius=` (OptionalAuth)

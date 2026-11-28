@@ -19,10 +19,10 @@ func NewUserRepo(pool *pgxpool.Pool) *UserRepo {
 
 func (r *UserRepo) Create(ctx context.Context, user *model.User) error {
 	return r.pool.QueryRow(ctx,
-		`INSERT INTO users (username, email, password_hash)
-		 VALUES ($1, $2, $3)
+		`INSERT INTO users (username, email, password_hash, terms_accepted_at, terms_version, age_confirmed_at)
+		 VALUES ($1, $2, $3, NOW(), $4, NOW())
 		 RETURNING id, created_at`,
-		user.Username, user.Email, user.PasswordHash,
+		user.Username, user.Email, user.PasswordHash, model.TermsVersion,
 	).Scan(&user.ID, &user.CreatedAt)
 }
 

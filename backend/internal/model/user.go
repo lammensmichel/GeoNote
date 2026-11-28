@@ -12,10 +12,23 @@ type User struct {
 	CreatedAt    time.Time `json:"created_at"`
 }
 
+// TermsVersion identifie la version des conditions acceptees a l'inscription.
+// A changer quand les CGU ou la politique de confidentialite changent.
+const TermsVersion = "2026-11"
+
+// MinimumAge : age minimum pour s'inscrire (RGPD en Belgique : 13 ans, mais
+// GeoNote partage une position ; choix du ticket #4 : 16 ans).
+const MinimumAge = 16
+
 type RegisterRequest struct {
 	Username string `json:"username"`
 	Email    string `json:"email"`
 	Password string `json:"password"`
+	// AcceptTerms : case « J'accepte les conditions d'utilisation et la
+	// politique de confidentialite ».
+	AcceptTerms bool `json:"accept_terms"`
+	// AgeConfirmed : case « J'ai 16 ans ou plus ».
+	AgeConfirmed bool `json:"age_confirmed"`
 }
 
 func (r RegisterRequest) Validate() map[string]string {
@@ -28,6 +41,12 @@ func (r RegisterRequest) Validate() map[string]string {
 	}
 	if len(r.Password) < 8 {
 		errs["password"] = "8 caracteres minimum"
+	}
+	if !r.AcceptTerms {
+		errs["accept_terms"] = "acceptez les conditions d'utilisation et la politique de confidentialite"
+	}
+	if !r.AgeConfirmed {
+		errs["age_confirmed"] = "GeoNote est reserve aux 16 ans et plus"
 	}
 	return errs
 }
