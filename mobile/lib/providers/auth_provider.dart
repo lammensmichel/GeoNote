@@ -35,6 +35,8 @@ class AuthProvider extends ChangeNotifier {
     required String username,
     required String email,
     required String password,
+    required bool acceptTerms,
+    required bool ageConfirmed,
   }) async {
     _loading = true;
     notifyListeners();
@@ -44,6 +46,8 @@ class AuthProvider extends ChangeNotifier {
         username: username,
         email: email,
         password: password,
+        acceptTerms: acceptTerms,
+        ageConfirmed: ageConfirmed,
       );
       await _saveAuth(result.token, result.user);
     } finally {
@@ -66,6 +70,13 @@ class AuthProvider extends ChangeNotifier {
       _loading = false;
       notifyListeners();
     }
+  }
+
+  /// Supprime le compte sur le serveur, puis deconnecte. Leve ApiException
+  /// (mot de passe incorrect, reseau) sans deconnecter.
+  Future<void> deleteAccount(String password) async {
+    await _api.deleteAccount(password);
+    await logout();
   }
 
   Future<void> logout() async {
