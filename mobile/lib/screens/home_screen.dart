@@ -64,13 +64,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    const realScreens = [
-      MapScreen(),
-      FeedScreen(),
-      LeaderboardScreen(),
-      ProfileScreen(),
-    ];
-
     // Map tab index to screen index
     int displayIndex;
     if (_index <= 1) {
@@ -79,6 +72,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       // tabs 3,4 map to screens 2,3
       displayIndex = _index - 1;
     }
+
+    final realScreens = [
+      MapScreen(active: displayIndex == 0),
+      const FeedScreen(),
+      const LeaderboardScreen(),
+      const ProfileScreen(),
+    ];
 
     return Scaffold(
       extendBody: true,

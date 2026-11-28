@@ -25,14 +25,18 @@ func NewMessageService(repo *repository.MessageRepo, gamRepo *repository.Gamific
 	return &MessageService{repo: repo, gamRepo: gamRepo, interactionRepo: interactionRepo, cache: c, zones: zones}
 }
 
+func (s *MessageService) bumpZone(ctx context.Context, visibility string, scheduledAt *time.Time, lat, lng float64) {
+	bumpZone(ctx, s.zones, visibility, scheduledAt, lat, lng)
+}
+
 // bumpZone signale aux appareils proches qu'ils doivent recharger la carte.
 // Seuls les changements visibles par tous comptent : un message prive ou une
 // capsule pas encore revelee ne doit rien laisser deviner.
-func (s *MessageService) bumpZone(ctx context.Context, visibility string, scheduledAt *time.Time, lat, lng float64) {
-	if visibility != "public" || (scheduledAt != nil && scheduledAt.After(time.Now())) {
+func bumpZone(ctx context.Context, zones zonewatch.Store, visibility string, scheduledAt *time.Time, lat, lng float64) {
+	if zones == nil || visibility != "public" || (scheduledAt != nil && scheduledAt.After(time.Now())) {
 		return
 	}
-	if err := s.zones.Bump(ctx, lat, lng); err != nil {
+	if err := zones.Bump(ctx, lat, lng); err != nil {
 		log.Printf("[zonewatch] bump echoue: %v", err)
 	}
 }

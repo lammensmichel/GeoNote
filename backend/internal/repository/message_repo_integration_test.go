@@ -60,3 +60,41 @@ func TestMessageRepoDeleteReturnsLocation(t *testing.T) {
 		t.Fatalf("double suppression: %v", err)
 	}
 }
+
+func TestInteractionRepoHideMessageReturnsPlaceOnce(t *testing.T) {
+	url := os.Getenv("GEONOTE_POSTGIS_TEST_URL")
+	if url == "" {
+		t.Skip("GEONOTE_POSTGIS_TEST_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	var userID, msgID string
+	if err := pool.QueryRow(ctx, `INSERT INTO users (email, username, password_hash)
+		VALUES ('zone-hide@example.test', 'zone_hide', 'x') RETURNING id`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, userID)
+	if err := pool.QueryRow(ctx, `INSERT INTO messages (user_id, content, location, visibility)
+		VALUES ($1, 'test', ST_SetSRID(ST_MakePoint(5.5797, 50.6326), 4326), 'public') RETURNING id`,
+		userID).Scan(&msgID); err != nil {
+		t.Fatal(err)
+	}
+
+	repo := NewInteractionRepo(pool)
+	p, err := repo.HideMessage(ctx, msgID)
+	if err != nil || p == nil {
+		t.Fatalf("premier masquage: %+v, %v", p, err)
+	}
+	if math.Abs(p.Latitude-50.6326) > 1e-9 || math.Abs(p.Longitude-5.5797) > 1e-9 || p.Visibility != "public" {
+		t.Fatalf("position renvoyee inattendue: %+v", p)
+	}
+	// Deja masque : rien a signaler.
+	if p, err := repo.HideMessage(ctx, msgID); err != nil || p != nil {
+		t.Fatalf("deuxieme masquage: %+v, %v", p, err)
+	}
+}

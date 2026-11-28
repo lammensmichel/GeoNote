@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -136,12 +137,21 @@ func (r *InteractionRepo) GetReportCount(ctx context.Context, messageID string) 
 	return count, err
 }
 
-// HideMessage marks a message as hidden (auto-moderation).
-func (r *InteractionRepo) HideMessage(ctx context.Context, messageID string) error {
-	_, err := r.pool.Exec(ctx,
-		`UPDATE messages SET is_hidden = true WHERE id = $1`,
-		messageID)
-	return err
+// HideMessage marks a message as hidden (auto-moderation). It returns where
+// the message was, or nil if it was already hidden or does not exist.
+func (r *InteractionRepo) HideMessage(ctx context.Context, messageID string) (*MessagePlace, error) {
+	var p MessagePlace
+	err := r.pool.QueryRow(ctx,
+		`UPDATE messages SET is_hidden = true WHERE id = $1 AND NOT is_hidden
+		 RETURNING ST_Y(location), ST_X(location), visibility, scheduled_at`,
+		messageID).Scan(&p.Latitude, &p.Longitude, &p.Visibility, &p.ScheduledAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
 }
 
 // ToggleReaction adds or removes an emoji reaction. Returns true if the reaction was added.

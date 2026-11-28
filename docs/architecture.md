@@ -110,7 +110,13 @@ message a tous les clients ne passe pas a l'echelle.
   des cases qui couvrent la zone (un seul `MGET`, rayon max 1000 m).
 - L'appli (`ZoneWatcher`) appelle cet endpoint toutes les 15 s quand elle est au
   premier plan, et recharge la carte seulement si la version a change.
+- Le masquage automatique (3 signalements) incremente aussi la case.
+- L'appli ne verifie que si l'onglet Carte est affiche et l'appli au premier plan
+  (environ 4 commandes Redis par minute et par appareil actif).
 - Sans Redis (dev), les compteurs sont en memoire (une seule instance).
+- Limites connues : une capsule qui se revele a l'heure prevue, ou les messages
+  d'un compte supprime, ne previennent pas les cartes ouvertes ; ils apparaissent
+  (ou disparaissent) au prochain rechargement normal (deplacement, retour sur l'appli).
 
 ## Frontend Flutter — Architecture
 

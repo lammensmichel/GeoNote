@@ -19,7 +19,11 @@ import '../widgets/create_sheet.dart';
 import '../models/message.dart';
 
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key});
+  /// Vrai quand l'onglet Carte est affiche : on ne verifie les changements
+  /// que dans ce cas (economise la batterie et le quota Redis).
+  final bool active;
+
+  const MapScreen({super.key, this.active = true});
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -49,7 +53,19 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _initLocation();
-    _zoneWatcher.start();
+    if (widget.active) _zoneWatcher.start();
+  }
+
+  @override
+  void didUpdateWidget(MapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active == oldWidget.active) return;
+    if (widget.active) {
+      _forceLoadMessages();
+      _zoneWatcher.start();
+    } else {
+      _zoneWatcher.stop();
+    }
   }
 
   @override
@@ -65,6 +81,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      // Retour d'un vrai passage en arriere-plan seulement (pas d'un simple
+      // dialogue systeme), et seulement si l'onglet Carte est affiche.
+      if (!widget.active || _zoneWatcher.isRunning) return;
       _forceLoadMessages();
       _zoneWatcher.start();
     } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {

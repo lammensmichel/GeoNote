@@ -32,11 +32,15 @@ class ZoneWatcher {
 
   bool get isRunning => _timer != null;
 
-  /// Change la zone surveillee. La prochaine version lue sert de reference :
-  /// l'appelant vient de recharger la carte pour ce centre.
+  /// Change la zone surveillee. Meme centre : on garde la reference (sinon un
+  /// message poste juste apres un rechargement passerait inapercu). Nouveau
+  /// centre : on lit tout de suite la version de reference, avant que
+  /// l'appelant ne recharge la carte.
   void setCenter(LatLng center) {
+    if (center == _center) return;
     _center = center;
     _lastVersion = null;
+    if (isRunning) poll();
   }
 
   void start() {

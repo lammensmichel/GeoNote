@@ -71,7 +71,7 @@ func main() {
 	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret, cfg.JWTExpiry)
 	authSvc.OnAccountDeleted(redisCache.InvalidateZone)
 	messageSvc := service.NewMessageService(messageRepo, gamRepo, interactionRepo, redisCache, zones)
-	interactionSvc := service.NewInteractionService(interactionRepo)
+	interactionSvc := service.NewInteractionService(interactionRepo, zones)
 	gamSvc := service.NewGamificationService(gamRepo)
 	searchSvc := service.NewSearchService(messageRepo, userRepo)
 

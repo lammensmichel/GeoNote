@@ -136,16 +136,16 @@ func (r *MessageRepo) GetNearby(ctx context.Context, q model.NearbyQuery) ([]mod
 	return messages, nil
 }
 
-// DeletedMessage decrit ou se trouvait un message supprime, pour prevenir
-// les appareils proches.
-type DeletedMessage struct {
+// MessagePlace decrit ou se trouvait un message supprime ou masque, pour
+// prevenir les appareils proches.
+type MessagePlace struct {
 	Latitude, Longitude float64
 	Visibility          string
 	ScheduledAt         *time.Time
 }
 
-func (r *MessageRepo) Delete(ctx context.Context, id, userID string) (*DeletedMessage, error) {
-	var d DeletedMessage
+func (r *MessageRepo) Delete(ctx context.Context, id, userID string) (*MessagePlace, error) {
+	var d MessagePlace
 	err := r.pool.QueryRow(ctx,
 		`DELETE FROM messages WHERE id = $1 AND user_id = $2
 		 RETURNING ST_Y(location), ST_X(location), visibility, scheduled_at`, id, userID,
