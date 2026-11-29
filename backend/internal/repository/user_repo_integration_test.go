@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/mimi6060/GeoNote/backend/internal/model"
 )
 
 // TestUserRepoDelete runs against a real PostgreSQL + PostGIS database with
@@ -115,5 +117,38 @@ func TestUserRepoDelete(t *testing.T) {
 
 	if err := repo.Delete(ctx, victim); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("second Delete = %v, want ErrNotFound", err)
+	}
+}
+
+func TestUserRepoCreateRecordsConsent(t *testing.T) {
+	url := os.Getenv("GEONOTE_POSTGIS_TEST_URL")
+	if url == "" {
+		t.Skip("GEONOTE_POSTGIS_TEST_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	u := &model.User{Username: "consent_test", Email: "consent@example.test", PasswordHash: "x"}
+	if err := NewUserRepo(pool).Create(ctx, u); err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, u.ID)
+
+	var version string
+	var termsOK, ageOK bool
+	if err := pool.QueryRow(ctx, `SELECT terms_version, terms_accepted_at IS NOT NULL, age_confirmed_at IS NOT NULL
+		FROM users WHERE id = $1`, u.ID).Scan(&version, &termsOK, &ageOK); err != nil {
+		t.Fatal(err)
+	}
+	if version != model.TermsVersion || !termsOK || !ageOK {
+		t.Fatalf("consentement non enregistre: version=%q terms=%v age=%v", version, termsOK, ageOK)
+	}
+	dup := &model.User{Username: "consent_test", Email: "other@example.test", PasswordHash: "x"}
+	if err := NewUserRepo(pool).Create(ctx, dup); !errors.Is(err, ErrUserExists) {
+		t.Fatalf("pseudo en double: %v, attendu ErrUserExists", err)
 	}
 }

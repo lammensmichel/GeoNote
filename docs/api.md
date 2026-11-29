@@ -41,8 +41,11 @@ Le token est obtenu via `/auth/login` ou `/auth/register`.
 
 #### POST /auth/register
 ```json
-{ "username": "alice", "email": "alice@test.com", "password": "12345678" }
+{ "username": "alice", "email": "alice@test.com", "password": "12345678",
+  "accept_terms": true, "age_confirmed": true }
 ```
+`accept_terms` (CGU + politique de confidentialite) et `age_confirmed` (16 ans ou plus) sont obligatoires : sinon 400 `VALIDATION_ERROR`. La date et la version des conditions (`model.TermsVersion`) sont enregistrees dans `users`.
+
 Reponse 201 : `{ "token": "...", "user": { ... } }`
 
 #### POST /auth/login
