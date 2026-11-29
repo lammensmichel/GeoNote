@@ -177,9 +177,14 @@ func (c *Config) RedisOptions() (*redis.Options, error) {
 		opts, err := redis.ParseURL(c.RedisURL)
 		if err != nil {
 			// Ne pas inclure l'URL : elle contient le mot de passe.
-			return nil, fmt.Errorf("REDIS_URL invalide")
+			return nil, fmt.Errorf("REDIS_URL/KV_URL invalide")
 		}
 		return withFastTimeouts(opts), nil
+	}
+	if c.Deployed {
+		// En production il n'y a pas de Redis local : le dire clairement
+		// plutot que d'essayer localhost:6379.
+		return nil, fmt.Errorf("REDIS_URL/KV_URL absente")
 	}
 	return withFastTimeouts(&redis.Options{
 		Addr:     c.RedisAddr,
