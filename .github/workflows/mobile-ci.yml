@@ -16,8 +16,9 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          # withValues (couleurs) demande Flutter 3.27 ou plus.
-          flutter-version: '3.x'
+          # Version figee pour une CI reproductible (withValues demande 3.27+).
+          # A monter volontairement, dans une PR dediee.
+          flutter-version: '3.50.1'
           channel: 'stable'
           cache: true
 
