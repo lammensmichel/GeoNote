@@ -21,6 +21,8 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
   bool _isRegister = false;
   bool _obscurePassword = true;
   bool _submitting = false;
+  bool _acceptTerms = false;
+  bool _ageConfirmed = false;
   String? _error;
 
   late AnimationController _bgAnimController;
@@ -57,12 +59,20 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
       setState(() => _error = 'Veuillez entrer un email valide');
       return;
     }
-    if (password.length < 6) {
-      setState(() => _error = 'Le mot de passe doit contenir au moins 6 caracteres');
+    if (_isRegister && password.length < 8) {
+      setState(() => _error = 'Le mot de passe doit contenir au moins 8 caracteres');
       return;
     }
     if (_isRegister && username.isEmpty) {
       setState(() => _error = 'Veuillez entrer un pseudo');
+      return;
+    }
+    if (_isRegister && !_ageConfirmed) {
+      setState(() => _error = 'GeoNote est reserve aux 16 ans et plus');
+      return;
+    }
+    if (_isRegister && !_acceptTerms) {
+      setState(() => _error = "Veuillez accepter les conditions d'utilisation et la politique de confidentialite");
       return;
     }
 
@@ -71,7 +81,13 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     try {
       final auth = context.read<AuthProvider>();
       if (_isRegister) {
-        await auth.register(username: username, email: email, password: password);
+        await auth.register(
+          username: username,
+          email: email,
+          password: password,
+          acceptTerms: _acceptTerms,
+          ageConfirmed: _ageConfirmed,
+        );
       } else {
         await auth.login(email: email, password: password);
       }
@@ -82,6 +98,29 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  Widget _buildConsentTile({
+    required bool value,
+    required String label,
+    required bool isDark,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return CheckboxListTile(
+      value: value,
+      onChanged: (v) => onChanged(v ?? false),
+      controlAffinity: ListTileControlAffinity.leading,
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      activeColor: GeoNoteTheme.primary,
+      title: Text(
+        label,
+        style: TextStyle(
+          fontSize: 13,
+          color: isDark ? Colors.white.withValues(alpha: 0.8) : const Color(0xFF374151),
+        ),
+      ),
+    );
   }
 
   @override
@@ -232,6 +271,21 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                               ),
                             ),
                           ),
+                          if (_isRegister) ...[
+                            const SizedBox(height: 10),
+                            _buildConsentTile(
+                              value: _ageConfirmed,
+                              label: "J'ai 16 ans ou plus",
+                              isDark: isDark,
+                              onChanged: (v) => setState(() => _ageConfirmed = v),
+                            ),
+                            _buildConsentTile(
+                              value: _acceptTerms,
+                              label: "J'accepte les conditions d'utilisation et la politique de confidentialite",
+                              isDark: isDark,
+                              onChanged: (v) => setState(() => _acceptTerms = v),
+                            ),
+                          ],
                         ],
                       ),
                     ),

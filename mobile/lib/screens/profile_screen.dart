@@ -42,6 +42,80 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
+  /// Suppression definitive du compte (RGPD) : confirmation par mot de passe.
+  Future<void> _confirmDeleteAccount() async {
+    final controller = TextEditingController();
+    String? error;
+    bool busy = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Supprimer mon compte ?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Ton compte, tes messages, commentaires, reactions et badges seront '
+                'supprimes definitivement. Cette action est irreversible.',
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: controller,
+                obscureText: true,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: 'Mot de passe',
+                  errorText: error,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: busy ? null : () => Navigator.of(dialogContext).pop(),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: busy
+                  ? null
+                  : () async {
+                      if (controller.text.isEmpty) {
+                        setDialogState(() => error = 'Mot de passe requis');
+                        return;
+                      }
+                      setDialogState(() {
+                        busy = true;
+                        error = null;
+                      });
+                      try {
+                        await context.read<AuthProvider>().deleteAccount(controller.text);
+                        if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+                      } on ApiException catch (e) {
+                        setDialogState(() {
+                          busy = false;
+                          error = e.statusCode == 401 ? 'Mot de passe incorrect' : e.message;
+                        });
+                      } catch (_) {
+                        setDialogState(() {
+                          busy = false;
+                          error = 'Erreur reseau, reessaie';
+                        });
+                      }
+                    },
+              child: const Text('Supprimer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+  }
+
   Future<void> _deleteMessage(String id) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -103,6 +177,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
                               IconButton(
+                                tooltip: 'Supprimer mon compte',
+                                icon: const Icon(Icons.delete_forever_outlined, color: Colors.white70),
+                                onPressed: _confirmDeleteAccount,
+                              ),
+                              IconButton(
+                                tooltip: 'Se deconnecter',
                                 icon: const Icon(Icons.logout, color: Colors.white70),
                                 onPressed: () async {
                                   await auth.logout();

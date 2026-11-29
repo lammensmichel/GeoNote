@@ -27,6 +27,8 @@ class ApiService {
     required String username,
     required String email,
     required String password,
+    required bool acceptTerms,
+    required bool ageConfirmed,
   }) async {
     final response = await http.post(
       Uri.parse('${ApiConfig.baseUrl}/auth/register'),
@@ -35,9 +37,21 @@ class ApiService {
         'username': username,
         'email': email,
         'password': password,
+        'accept_terms': acceptTerms,
+        'age_confirmed': ageConfirmed,
       }),
     );
     return _parseAuthResponse(response);
+  }
+
+  /// Supprime definitivement le compte et toutes ses donnees (RGPD).
+  Future<void> deleteAccount(String password) async {
+    final response = await http.delete(
+      Uri.parse('${ApiConfig.baseUrl}/me'),
+      headers: _headers,
+      body: jsonEncode({'password': password}),
+    );
+    _checkError(response);
   }
 
   Future<({String token, User user})> login({
