@@ -18,8 +18,17 @@ class LocationService {
       desiredAccuracy: LocationAccuracy.high,
     );
 
-    return LatLng(position.latitude, position.longitude);
+    final location = LatLng(position.latitude, position.longitude);
+    _lastKnown = location;
+    return location;
   }
 
-  static const LatLng defaultLocation = LatLng(48.8566, 2.3522); // Paris
+  static LatLng? _lastKnown;
+
+  /// Derniere position obtenue, sinon la position par defaut.
+  static LatLng get lastKnownOrDefault => _lastKnown ?? defaultLocation;
+
+  /// Position par defaut quand la localisation est refusee : Bruxelles
+  /// (Grand-Place), GeoNote est lance en Belgique.
+  static const LatLng defaultLocation = LatLng(50.8467, 4.3525);
 }
