@@ -4,6 +4,8 @@ class GeoNoteTheme {
   static const Color primary = Color(0xFFFF6B35);
   static const Color primaryDark = Color(0xFFE55A2B);
   static const Color error = Color(0xFFDC2626);
+  // Rouge plus clair en mode sombre : lisible sur fond fonce (contraste AA).
+  static const Color errorOnDark = Color(0xFFF87171);
 
   /// Degrade de marque (boutons principaux, logo, barre d'onglets).
   static const LinearGradient primaryGradient = LinearGradient(
@@ -25,7 +27,7 @@ class GeoNoteTheme {
       colorScheme: ColorScheme.fromSeed(
         seedColor: primary,
         primary: primary,
-        error: error,
+        error: isDark ? errorOnDark : error,
         brightness: brightness,
       ),
       useMaterial3: true,
