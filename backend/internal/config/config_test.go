@@ -62,7 +62,7 @@ func TestRedisOptionsFastTimeouts(t *testing.T) {
 
 // clearEnv neutralise les variables lues par Load pour un test isole.
 func clearEnv(t *testing.T) {
-	for _, k := range []string{"VERCEL", "APP_ENV", "DATABASE_URL", "JWT_SECRET", "DB_MAX_CONNS", "CORS_ALLOWED_ORIGINS"} {
+	for _, k := range []string{"VERCEL", "APP_ENV", "DATABASE_URL", "JWT_SECRET", "DB_MAX_CONNS", "CORS_ALLOWED_ORIGINS", "REDIS_URL", "KV_URL"} {
 		t.Setenv(k, "")
 	}
 }
@@ -221,5 +221,12 @@ func TestRedisURLFallsBackToKVURL(t *testing.T) {
 	t.Setenv("REDIS_URL", "rediss://default:pw@eu1-main.upstash.io:6379")
 	if got := Load().RedisURL; got != "rediss://default:pw@eu1-main.upstash.io:6379" {
 		t.Fatalf("REDIS_URL doit gagner: %q", got)
+	}
+}
+
+func TestRedisOptionsDeployedWithoutURL(t *testing.T) {
+	c := &Config{Deployed: true, RedisAddr: "localhost:6379"}
+	if o, err := c.RedisOptions(); err == nil || o != nil {
+		t.Fatalf("en production sans URL Redis, une erreur claire est attendue (opts=%v, err=%v)", o, err)
 	}
 }

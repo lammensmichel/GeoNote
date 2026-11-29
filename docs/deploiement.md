@@ -32,6 +32,7 @@ Après tout changement de variable : *Deployments* → dernier déploiement → 
 ## 2. Créer les tables sur Neon (5 min, une seule fois)
 
 Il faut `psql` (Mac : `brew install libpq && brew link --force libpq`).
+Le script marche avec le bash d'origine du Mac.
 
 Dans un terminal, à la racine du dépôt (à jour avec `git pull`) :
 
@@ -40,7 +41,8 @@ DATABASE_URL='<valeur de DATABASE_URL_UNPOOLED>' make migrate-status   # ce qui 
 DATABASE_URL='<valeur de DATABASE_URL_UNPOOLED>' make migrate          # tape « oui » pour confirmer
 ```
 
-Mets l'URL devant la commande, ne l'exporte pas. Le script doit finir par
+Mets l'URL devant la commande, ne l'exporte pas. Ensuite, efface ces lignes
+de l'historique du terminal (elles contiennent le mot de passe de la base). Le script doit finir par
 « PostGIS est actif ». Les données de test (`--seed`) ne sont **jamais**
 chargées en production.
 
@@ -57,7 +59,7 @@ curl "https://<url>/api/v1/zone/version?lat=50.8467&lng=4.3525"
 ```
 
 - `health` doit répondre OK.
-- `zone/version` doit renvoyer `{"success":true,"data":{"version":0}}`.
+- `zone/version` doit renvoyer `{"success":true,"data":{"version":<nombre>}}` (0 sur une base neuve).
 
 Dans Vercel → *Logs*, au démarrage :
 
@@ -65,9 +67,10 @@ Dans Vercel → *Logs*, au démarrage :
 |---|---|
 | `connecte a PostgreSQL + PostGIS (pool max 5)` | base OK |
 | `[cache] connecte a Redis …` | Redis OK |
-| `[cache] Redis non configure` | ni `REDIS_URL` ni `KV_URL` : voir l'étape 1 |
-| `configuration invalide: JWT_SECRET …` | secret absent ou trop court |
-| `configuration invalide: DATABASE_URL absente` | Neon pas relié au projet |
+| `[cache] REDIS_URL/KV_URL absente, Redis desactive` | ni `REDIS_URL` ni `KV_URL` : voir l'étape 1 |
+| `[cache] REDIS_URL/KV_URL invalide, Redis desactive` | la variable existe mais n'est pas une URL `rediss://…` |
+| `configuration invalide:` puis `JWT_SECRET absent ou trop faible …` | secret absent ou trop court |
+| `configuration invalide:` puis `DATABASE_URL absente (URL Neon attendue)` | Neon pas relié au projet |
 | `ping DB echoue` | URL Neon fausse, ou base en veille trop longtemps (relancer) |
 
 ## 4. Brancher l'appli sur l'API en ligne
