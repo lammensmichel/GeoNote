@@ -7,6 +7,7 @@ import (
 
 	"github.com/mimi6060/GeoNote/backend/internal/middleware"
 	"github.com/mimi6060/GeoNote/backend/internal/model"
+	"github.com/mimi6060/GeoNote/backend/internal/repository"
 	"github.com/mimi6060/GeoNote/backend/internal/service"
 )
 
@@ -31,8 +32,18 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp, err := h.svc.Register(r.Context(), req)
-	if err != nil {
-		WriteError(w, http.StatusConflict, "REGISTER_FAILED", err.Error())
+	switch {
+	case err == nil:
+	case errors.Is(err, repository.ErrUserExists):
+		WriteError(w, http.StatusConflict, "USER_EXISTS", "Email ou pseudo deja utilise")
+		return
+	case errors.Is(err, service.ErrConsentRequired):
+		WriteError(w, http.StatusBadRequest, "CONSENT_REQUIRED", "Acceptez les conditions et confirmez avoir 16 ans ou plus")
+		return
+	default:
+		// Ne jamais renvoyer l'erreur brute (details de la base).
+		log.Printf("register: %v", err)
+		WriteError(w, http.StatusInternalServerError, "REGISTER_FAILED", "Inscription impossible, reessayez plus tard")
 		return
 	}
 
