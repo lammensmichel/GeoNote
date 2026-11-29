@@ -147,4 +147,8 @@ func TestUserRepoCreateRecordsConsent(t *testing.T) {
 	if version != model.TermsVersion || !termsOK || !ageOK {
 		t.Fatalf("consentement non enregistre: version=%q terms=%v age=%v", version, termsOK, ageOK)
 	}
+	dup := &model.User{Username: "consent_test", Email: "other@example.test", PasswordHash: "x"}
+	if err := NewUserRepo(pool).Create(ctx, dup); !errors.Is(err, ErrUserExists) {
+		t.Fatalf("pseudo en double: %v, attendu ErrUserExists", err)
+	}
 }

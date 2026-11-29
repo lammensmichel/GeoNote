@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mimi6060/GeoNote/backend/internal/model"
 )
@@ -18,12 +19,17 @@ func NewUserRepo(pool *pgxpool.Pool) *UserRepo {
 }
 
 func (r *UserRepo) Create(ctx context.Context, user *model.User) error {
-	return r.pool.QueryRow(ctx,
+	err := r.pool.QueryRow(ctx,
 		`INSERT INTO users (username, email, password_hash, terms_accepted_at, terms_version, age_confirmed_at)
 		 VALUES ($1, $2, $3, NOW(), $4, NOW())
 		 RETURNING id, created_at`,
 		user.Username, user.Email, user.PasswordHash, model.TermsVersion,
 	).Scan(&user.ID, &user.CreatedAt)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
+		return ErrUserExists
+	}
+	return err
 }
 
 func (r *UserRepo) GetByEmail(ctx context.Context, email string) (*model.User, error) {
