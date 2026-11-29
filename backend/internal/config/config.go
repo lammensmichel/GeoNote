@@ -98,12 +98,13 @@ func Load() *Config {
 		DatabaseURL:        getEnv("DATABASE_URL", defaultDatabaseURL),
 		JWTSecret:          getEnv("JWT_SECRET", defaultJWTSecret),
 		JWTExpiry:          expiry,
-		RedisURL:           getEnv("REDIS_URL", ""),
-		RedisAddr:          getEnv("REDIS_ADDR", "localhost:6379"),
-		RedisPassword:      getEnv("REDIS_PASSWORD", ""),
-		RedisDB:            redisDB,
-		CacheTTL:           cacheTTL,
-		TrustedIPHeader:    getEnv("TRUSTED_IP_HEADER", ""),
+		// Upstash via le Marketplace Vercel peut fournir l'URL sous KV_URL.
+		RedisURL:        getEnv("REDIS_URL", getEnv("KV_URL", "")),
+		RedisAddr:       getEnv("REDIS_ADDR", "localhost:6379"),
+		RedisPassword:   getEnv("REDIS_PASSWORD", ""),
+		RedisDB:         redisDB,
+		CacheTTL:        cacheTTL,
+		TrustedIPHeader: getEnv("TRUSTED_IP_HEADER", ""),
 	}
 }
 
