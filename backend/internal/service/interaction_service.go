@@ -6,14 +6,16 @@ import (
 
 	"github.com/mimi6060/GeoNote/backend/internal/model"
 	"github.com/mimi6060/GeoNote/backend/internal/repository"
+	"github.com/mimi6060/GeoNote/backend/internal/zonewatch"
 )
 
 type InteractionService struct {
-	repo *repository.InteractionRepo
+	repo  *repository.InteractionRepo
+	zones zonewatch.Store
 }
 
-func NewInteractionService(repo *repository.InteractionRepo) *InteractionService {
-	return &InteractionService{repo: repo}
+func NewInteractionService(repo *repository.InteractionRepo, zones zonewatch.Store) *InteractionService {
+	return &InteractionService{repo: repo, zones: zones}
 }
 
 func (s *InteractionService) ToggleLike(ctx context.Context, messageID, userID string) (*model.LikeResponse, error) {
@@ -43,7 +45,10 @@ func (s *InteractionService) ReportMessage(ctx context.Context, messageID, userI
 		return nil // report was saved, don't fail on count error
 	}
 	if count >= 3 {
-		_ = s.repo.HideMessage(ctx, messageID)
+		// Le message disparait : les cartes proches doivent se recharger.
+		if p, err := s.repo.HideMessage(ctx, messageID); err == nil && p != nil {
+			bumpZone(ctx, s.zones, p.Visibility, p.ScheduledAt, p.Latitude, p.Longitude)
+		}
 	}
 
 	return nil

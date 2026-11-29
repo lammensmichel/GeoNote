@@ -10,6 +10,7 @@ import (
 	"github.com/mimi6060/GeoNote/backend/internal/model"
 	"github.com/mimi6060/GeoNote/backend/internal/repository"
 	"github.com/mimi6060/GeoNote/backend/internal/service"
+	"github.com/mimi6060/GeoNote/backend/internal/zonewatch"
 )
 
 type MessageHandler struct {
@@ -169,6 +170,27 @@ func (h *MessageHandler) GetHeatmap(w http.ResponseWriter, r *http.Request) {
 		"points": points,
 		"count":  len(points),
 	})
+}
+
+// GetZoneVersion handles GET /zone/version : l'appli l'appelle toutes les
+// ~15 s et ne recharge la carte que si la version a change.
+func (h *MessageHandler) GetZoneVersion(w http.ResponseWriter, r *http.Request) {
+	lat, errLat := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
+	lng, errLng := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
+	// !(x >= a && x <= b) rejette aussi NaN.
+	if errLat != nil || errLng != nil || !(lat >= -90 && lat <= 90) || !(lng >= -180 && lng <= 180) {
+		WriteValidationError(w, map[string]string{"lat": "latitude et longitude requises"})
+		return
+	}
+	radius := parseInt(r, "radius", zonewatch.MaxRadius)
+
+	v, err := h.svc.ZoneVersion(r.Context(), lat, lng, radius)
+	if err != nil {
+		WriteError(w, http.StatusServiceUnavailable, "ZONE_VERSION_UNAVAILABLE", "Reessayer plus tard")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	WriteJSON(w, http.StatusOK, map[string]int64{"version": v})
 }
 
 // GetLeaderboard handles GET /leaderboard

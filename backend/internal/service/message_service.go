@@ -10,7 +10,7 @@ import (
 	"github.com/mimi6060/GeoNote/backend/internal/cache"
 	"github.com/mimi6060/GeoNote/backend/internal/model"
 	"github.com/mimi6060/GeoNote/backend/internal/repository"
-	"github.com/mimi6060/GeoNote/backend/internal/ws"
+	"github.com/mimi6060/GeoNote/backend/internal/zonewatch"
 )
 
 type MessageService struct {
@@ -18,11 +18,32 @@ type MessageService struct {
 	gamRepo         *repository.GamificationRepo
 	interactionRepo *repository.InteractionRepo
 	cache           *cache.RedisCache
-	hub             *ws.Hub
+	zones           zonewatch.Store
 }
 
-func NewMessageService(repo *repository.MessageRepo, gamRepo *repository.GamificationRepo, interactionRepo *repository.InteractionRepo, c *cache.RedisCache, hub *ws.Hub) *MessageService {
-	return &MessageService{repo: repo, gamRepo: gamRepo, interactionRepo: interactionRepo, cache: c, hub: hub}
+func NewMessageService(repo *repository.MessageRepo, gamRepo *repository.GamificationRepo, interactionRepo *repository.InteractionRepo, c *cache.RedisCache, zones zonewatch.Store) *MessageService {
+	return &MessageService{repo: repo, gamRepo: gamRepo, interactionRepo: interactionRepo, cache: c, zones: zones}
+}
+
+func (s *MessageService) bumpZone(ctx context.Context, visibility string, scheduledAt *time.Time, lat, lng float64) {
+	bumpZone(ctx, s.zones, visibility, scheduledAt, lat, lng)
+}
+
+// bumpZone signale aux appareils proches qu'ils doivent recharger la carte.
+// Seuls les changements visibles par tous comptent : un message prive ou une
+// capsule pas encore revelee ne doit rien laisser deviner.
+func bumpZone(ctx context.Context, zones zonewatch.Store, visibility string, scheduledAt *time.Time, lat, lng float64) {
+	if zones == nil || visibility != "public" || (scheduledAt != nil && scheduledAt.After(time.Now())) {
+		return
+	}
+	if err := zones.Bump(ctx, lat, lng); err != nil {
+		log.Printf("[zonewatch] bump echoue: %v", err)
+	}
+}
+
+// ZoneVersion renvoie la version de la zone (voir package zonewatch).
+func (s *MessageService) ZoneVersion(ctx context.Context, lat, lng float64, radius int) (int64, error) {
+	return s.zones.Version(ctx, lat, lng, radius)
 }
 
 func (s *MessageService) Create(ctx context.Context, userID string, req model.CreateMessageRequest) (*model.Message, error) {
@@ -32,13 +53,7 @@ func (s *MessageService) Create(ctx context.Context, userID string, req model.Cr
 	}
 
 	s.cache.InvalidateZone(ctx)
-	if msg.MessageType == "mystery" {
-		masked := *msg
-		masked.Content = "???"
-		s.hub.BroadcastNewMessage(&masked)
-	} else {
-		s.hub.BroadcastNewMessage(msg)
-	}
+	s.bumpZone(ctx, msg.Visibility, msg.ScheduledAt, msg.Latitude, msg.Longitude)
 
 	// Update gamification: streak + badges
 	if s.gamRepo != nil {
@@ -150,11 +165,12 @@ func rankScore(m *model.Message, now time.Time) float64 {
 }
 
 func (s *MessageService) Delete(ctx context.Context, id, userID string) error {
-	err := s.repo.Delete(ctx, id, userID)
+	del, err := s.repo.Delete(ctx, id, userID)
 	if err != nil {
 		return err
 	}
 	s.cache.InvalidateZone(ctx)
+	s.bumpZone(ctx, del.Visibility, del.ScheduledAt, del.Latitude, del.Longitude)
 	return nil
 }
 
