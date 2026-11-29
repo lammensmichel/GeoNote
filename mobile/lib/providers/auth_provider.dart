@@ -9,10 +9,20 @@ class AuthProvider extends ChangeNotifier {
   User? _user;
   String? _token;
   bool _loading = false;
+  bool _guest = false;
 
   User? get user => _user;
   bool get isLoggedIn => _token != null;
   bool get loading => _loading;
+
+  /// Mode invite : l'utilisateur regarde la carte et le fil sans compte.
+  bool get isGuest => _guest && !isLoggedIn;
+
+  /// « Regarder d'abord, sans compte » (ecran Bienvenue).
+  void continueAsGuest() {
+    _guest = true;
+    notifyListeners();
+  }
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -84,6 +94,7 @@ class AuthProvider extends ChangeNotifier {
     await prefs.remove('token');
     _token = null;
     _user = null;
+    _guest = false;
     _api.setToken(null);
     notifyListeners();
   }
