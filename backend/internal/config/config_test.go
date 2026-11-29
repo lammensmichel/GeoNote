@@ -210,3 +210,16 @@ func contains(list []string, s string) bool {
 	}
 	return false
 }
+
+func TestRedisURLFallsBackToKVURL(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("REDIS_URL", "")
+	t.Setenv("KV_URL", "rediss://default:pw@eu1-kv.upstash.io:6379")
+	if got := Load().RedisURL; got != "rediss://default:pw@eu1-kv.upstash.io:6379" {
+		t.Fatalf("KV_URL ignoree: %q", got)
+	}
+	t.Setenv("REDIS_URL", "rediss://default:pw@eu1-main.upstash.io:6379")
+	if got := Load().RedisURL; got != "rediss://default:pw@eu1-main.upstash.io:6379" {
+		t.Fatalf("REDIS_URL doit gagner: %q", got)
+	}
+}
