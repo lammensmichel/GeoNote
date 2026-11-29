@@ -1,7 +1,7 @@
 # GeoNote — Architecture & Features
 
 ## Stack
-- **Backend**: Go (chi router) + PostgreSQL/PostGIS + Redis + WebSocket
+- **Backend**: Go (chi router) + PostgreSQL/PostGIS + Redis (zone versions for realtime, no WebSocket)
 - **Frontend**: Flutter (web + mobile) with flutter_map
 - **Infra**: Docker Compose (db, redis, api)
 
@@ -17,7 +17,7 @@ backend/
     handler/                   — HTTP handlers (REST API)
     middleware/                — Auth, OptionalAuth, RateLimit, AntiSpam
     cache/                     — Redis cache (grid-based keys)
-    ws/                        — WebSocket hub + client
+    zonewatch/                 — Per-cell change counters (replaces WebSocket)
   migrations/                  — SQL migrations (Docker init in dev; scripts/migrate.sh elsewhere)
 docker/
   docker-compose.yml           — PostGIS + Redis + API (port 3001)
@@ -27,7 +27,7 @@ mobile/
     models/                    — Dart models (Message, User)
     providers/                 — State management (ChangeNotifier)
     screens/                   — Map, Feed, Leaderboard, Profile, Login
-    services/                  — API client, Location, WebSocket
+    services/                  — API client, Location, ZoneWatcher
     widgets/                   — CreateSheet, MessagePopup, MessageCard
     providers/                 — MessagesProvider, EventsProvider, AuthProvider
 ```
@@ -48,6 +48,7 @@ mobile/
 - `GET /api/v1/heatmap?lat=&lng=&radius=` (OptionalAuth)
 - `GET /api/v1/leaderboard?lat=&lng=&radius=` (OptionalAuth)
 - `GET /api/v1/events?lat=&lng=&radius=` (OptionalAuth)
+- `GET /api/v1/zone/version?lat=&lng=&radius=` — sum of per-cell counters; app polls every 15s in foreground and reloads only on change
 - `GET /api/v1/users/{id}/messages`
 - `GET /api/v1/users/{id}/profile`
 - `GET /api/v1/messages/{id}/comments`
@@ -125,6 +126,7 @@ mobile/
 - Client IP: only the header named in `TRUSTED_IP_HEADER` is trusted (e.g. `X-Real-IP` on Vercel); empty = connection address
 - Vercel: `backend/vercel.json` (`"framework": "go"`, Root Directory `backend`, entry `cmd/server/main.go`, listens on `PORT`)
 - Deployed mode (`VERCEL` set or `APP_ENV=production`): startup refuses dev `JWT_SECRET`/`DATABASE_URL` and CORS wildcards; CORS origins come only from `CORS_ALLOWED_ORIGINS` (empty = no browser origin, see `middleware.CORS`); pgx pool size `DB_MAX_CONNS` (default 10 local, 5 deployed). Set `APP_ENV=production` on Vercel too
+- Realtime = zone versions (`internal/zonewatch`): 0.01° cells, Redis `zv:i:j` (48h TTL); only public, revealed messages bump a cell (create/delete) — never broadcast message content
 - Radius capped at 1000m, limit capped at 50
 - Ranked sort: 40% distance + 30% likes(log) + 30% recency(6h half-life)
 - Flutter: smart reload (>100m moved AND >5s elapsed)

@@ -6,7 +6,7 @@
 ┌──────────────┐                    ┌──────────────┐
 │  App Flutter  │ ◄── HTTP/JSON ──► │  API Go      │
 │  (iOS/Android)│                   │  (chi router) │
-│               │ ◄── WebSocket ──► │              │
+│               │ ◄─ zone/version ─ │              │
 └──────────────┘                    └──────┬───────┘
                                            │
                                     ┌──────┴───────┐
@@ -29,7 +29,7 @@ internal/
   handler/                   → HTTP handlers (parsing request, serialisation response)
   middleware/                → Auth JWT, rate limiting, CORS
   cache/                     → Client Redis (get/set/invalidate)
-  ws/                        → Hub WebSocket + client (gorilla/websocket)
+  zonewatch/                 → Compteurs de changements par zone (Redis)
   geo/                       → Calculs geographiques (Haversine en Go, PostGIS en SQL)
 ```
 
@@ -51,7 +51,7 @@ internal/
 3. **Service** :
    - Cree le message via le repository
    - **Invalide le cache Redis** (toutes les cles nearby:*)
-   - **Broadcast WebSocket** → notifie tous les clients connectes
+   - **Incremente la version de la zone** (si le message est public et visible) → les appareils proches rechargent
 4. **Handler** : retourne le message cree (201)
 
 ## PostGIS — Recherche spatiale
@@ -97,26 +97,26 @@ LIMIT 50;
 - **Invalidation** : sur chaque CREATE/DELETE de message, toutes les cles `nearby:*` sont supprimees
 - **Fallback** : si Redis est indisponible, le service fonctionne normalement (juste sans cache)
 
-## WebSocket — Temps reel
+## Temps reel — version de zone (compatible Vercel)
 
-### Protocole
+Pas de WebSocket : Vercel ne garde pas de connexion ouverte, et diffuser chaque
+message a tous les clients ne passe pas a l'echelle.
 
-- Endpoint : `ws://host:port/ws`
-- Le serveur envoie des evenements JSON aux clients connectes
-- Le client envoie uniquement des pong (heartbeat)
-
-### Format des evenements
-
-```json
-{"type": "new_message", "payload": {"id": "...", "content": "...", "latitude": 48.85, ...}}
-{"type": "new_like", "payload": {"message_id": "...", "liked": true, "likes_count": 6}}
-{"type": "new_comment", "payload": {"message_id": "...", "content": "..."}}
-```
-
-### Flutter
-
-- `WsService` singleton gere la connexion avec reconnexion automatique
-- `MapScreen` ecoute les evenements et recharge les messages sur `new_message`
+- La carte est decoupee en cases de 0,01° (~1 km). Chaque case a un compteur
+  Redis `zv:<i>:<j>` (expire apres 48 h sans activite).
+- Creer ou supprimer un message **public et visible** incremente le compteur de
+  sa case. Un message prive ou une capsule pas encore revelee ne change rien.
+- `GET /api/v1/zone/version?lat=&lng=&radius=` renvoie la somme des compteurs
+  des cases qui couvrent la zone (un seul `MGET`, rayon max 1000 m).
+- L'appli (`ZoneWatcher`) appelle cet endpoint toutes les 15 s quand elle est au
+  premier plan, et recharge la carte seulement si la version a change.
+- Le masquage automatique (3 signalements) incremente aussi la case.
+- L'appli ne verifie que si l'onglet Carte est affiche et l'appli au premier plan
+  (environ 4 commandes Redis par minute et par appareil actif).
+- Sans Redis (dev), les compteurs sont en memoire (une seule instance).
+- Limites connues : une capsule qui se revele a l'heure prevue, ou les messages
+  d'un compte supprime, ne previennent pas les cartes ouvertes ; ils apparaissent
+  (ou disparaissent) au prochain rechargement normal (deplacement, retour sur l'appli).
 
 ## Frontend Flutter — Architecture
 
@@ -124,7 +124,7 @@ LIMIT 50;
 lib/
   config/          → Configuration API + theme
   models/          → Data classes (User, Message)
-  services/        → Communication API (HTTP), WebSocket, Location
+  services/        → Communication API (HTTP), ZoneWatcher, Location
   providers/       → State management (ChangeNotifier + Provider)
   screens/         → Pages (Map, Login, Profile, Create)
   widgets/         → Composants reutilisables (MessageCard, MessagePopup)
@@ -143,4 +143,3 @@ avec un compteur. Les clusters s'eclatent au zoom pour reveler les markers indiv
 - **Validation** des entrees (content 1-500, coordonnees, visibility enum)
 - **Requetes parametrees** (pas d'injection SQL)
 - **CORS** configurable
-- **WebSocket origin check** desactive en dev, a configurer en production

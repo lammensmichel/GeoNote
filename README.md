@@ -13,14 +13,14 @@ Reseau social geolocalise — laissez des messages partout dans le monde.
 | Mobile | Flutter 3.19 (iOS + Android) |
 | Base de donnees | PostgreSQL 16 + **PostGIS** |
 | Cache | **Redis 7** (requetes nearby, TTL 10s) |
-| Temps reel | **WebSockets** (gorilla/websocket) |
+| Temps reel | **Version de zone** (compteurs Redis, verification toutes les 15 s) |
 | Infra | Docker Compose |
 | CI/CD | GitHub Actions |
 
 ### Points forts pour la scalabilite
 - **PostGIS ST_DWithin** + index GIST : recherche spatiale 100x plus rapide que Haversine pur
 - **Redis** : cache les requetes nearby pour eviter les hits DB repetitifs
-- **WebSockets** : notifications en temps reel (nouveau message, like, commentaire)
+- **Version de zone** : seuls les appareils proches d'un nouveau message rechargent la carte
 - **Marker clustering** cote Flutter pour gerer des milliers de markers
 
 ## Structure du projet
@@ -58,7 +58,6 @@ make dev-reset    # Reset complet avec donnees fraiches
 ```
 
 L'API est disponible sur `http://localhost:8080`.
-Le WebSocket sur `ws://localhost:8080/ws`.
 
 ### Backend seul (dev local)
 
@@ -94,7 +93,7 @@ flutter analyze         # Linter
 | POST | `/api/v1/messages/:id/comments` | Oui | Ajouter commentaire |
 | GET | `/api/v1/users/:id/messages` | Non | Messages d'un user |
 | GET | `/api/v1/health` | Non | Health check |
-| WS | `/ws` | Non | WebSocket temps reel |
+| GET | `/api/v1/zone/version?lat=&lng=&radius=` | Non | Version de la zone (change quand un message public y apparait) |
 
 ## Utilisateurs de test
 

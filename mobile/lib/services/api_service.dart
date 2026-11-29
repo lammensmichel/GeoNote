@@ -176,6 +176,24 @@ class ApiService {
 
   // ---- Heatmap ----
 
+  /// Version de la zone autour de (lat, lng) : change quand un message public
+  /// y apparait ou disparait. Renvoie null en cas d'erreur.
+  Future<int?> getZoneVersion(double lat, double lng, {int radius = 1000}) async {
+    try {
+      final uri = Uri.parse('${ApiConfig.baseUrl}/zone/version').replace(queryParameters: {
+        'lat': lat.toString(),
+        'lng': lng.toString(),
+        'radius': radius.toString(),
+      });
+      final response = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return null;
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      return (body['data']['version'] as num).toInt();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<List<Map<String, dynamic>>> getHeatmap(double lat, double lng, {int radius = 1000}) async {
     final uri = Uri.parse('${ApiConfig.baseUrl}/heatmap').replace(queryParameters: {
       'lat': lat.toString(),
