@@ -25,10 +25,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final location = await LocationService.getCurrentLocation();
-      final lat = location?.latitude ?? 48.8566;
-      final lng = location?.longitude ?? 2.3522;
-      _entries = await _api.getLeaderboard(lat, lng, radius: 5000);
+      final location = await LocationService.getCurrentLocation() ??
+          LocationService.lastKnownOrDefault;
+      _entries = await _api.getLeaderboard(location.latitude, location.longitude, radius: 5000);
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
   }
