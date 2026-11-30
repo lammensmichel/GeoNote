@@ -1,16 +1,68 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
+import '../providers/auth_provider.dart';
 import '../providers/messages_provider.dart';
 import '../services/api_service.dart';
+import '../services/location_service.dart';
+import 'auth_buttons.dart';
+import 'ui.dart';
+
+/// Limite du serveur : 500 octets (UTF-8). On compte donc les octets pour ne
+/// jamais laisser publier une note que l'API refuserait.
+const int kMaxNoteBytes = 500;
+
+/// Ouvre le volet « Nouvelle note », ou le volet de connexion en mode invite.
+Future<void> openComposer(BuildContext context, {LatLng? position, VoidCallback? onCreated}) async {
+  final auth = context.read<AuthProvider>();
+  if (!auth.isLoggedIn) {
+    await showSignInSheet(context, reason: 'publier une note');
+    return;
+  }
+  final messages = context.read<MessagesProvider>();
+  final where = position ?? LocationService.lastKnownOrDefault;
+  await showCreateSheet(
+    context,
+    position: where,
+    pickedOnMap: position != null,
+    onCreated: onCreated ?? () => messages.loadNearby(where, radius: 1000),
+  );
+}
+
+/// Ouvre le volet « Nouvelle note » (maquette « 4. Écrire une note »).
+Future<void> showCreateSheet(
+  BuildContext context, {
+  required LatLng position,
+  required VoidCallback onCreated,
+  bool pickedOnMap = false,
+}) {
+  return showGnSheet<void>(
+    context,
+    builder: (_) => CreateSheet(
+      position: position,
+      onCreated: onCreated,
+      pickedOnMap: pickedOnMap,
+    ),
+  );
+}
 
 class CreateSheet extends StatefulWidget {
   final LatLng position;
   final VoidCallback onCreated;
 
-  const CreateSheet({super.key, required this.position, required this.onCreated});
+  /// Vrai si le lieu vient d'un appui long sur la carte (sinon : ma position).
+  final bool pickedOnMap;
+
+  const CreateSheet({
+    super.key,
+    required this.position,
+    required this.onCreated,
+    this.pickedOnMap = false,
+  });
 
   @override
   State<CreateSheet> createState() => _CreateSheetState();
@@ -18,353 +70,403 @@ class CreateSheet extends StatefulWidget {
 
 class _CreateSheetState extends State<CreateSheet> {
   final _controller = TextEditingController();
+  final _focus = FocusNode();
   String _visibility = 'public';
   String _messageType = 'standard';
   DateTime? _scheduledAt;
   bool _submitting = false;
-  bool _hasText = false;
+  String? _error;
+
+  static const _visibilityLabels = {
+    'public': 'Tout le monde',
+    'friends': 'Mes amis',
+    'private': 'Moi seulement',
+  };
+
+  static const _typeLabels = {
+    'standard': 'Normale',
+    'mystery': 'Mystère',
+    'capsule': 'Capsule',
+  };
+
+  static const _typeHelp = {
+    'standard': 'Visible 24 h, puis elle disparaît.',
+    'mystery': 'Les autres doivent venir sur place pour la lire.',
+    'capsule': "Cachée jusqu'à la date choisie.",
+  };
 
   @override
   void initState() {
     super.initState();
-    _controller.addListener(() {
-      final has = _controller.text.trim().isNotEmpty;
-      if (has != _hasText) setState(() => _hasText = has);
-    });
+    _controller.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _focus.dispose();
     super.dispose();
   }
+
+  int get _bytes => utf8.encode(_controller.text).length;
+  bool get _hasText => _controller.text.trim().isNotEmpty;
+  bool get _tooLong => _bytes > kMaxNoteBytes;
+  bool get _canPublish => !_submitting && _hasText && !_tooLong && (_messageType != 'capsule' || _scheduledAt != null);
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final date = await showDatePicker(
       context: context,
-      initialDate: now.add(const Duration(days: 1)),
+      initialDate: _scheduledAt ?? now.add(const Duration(days: 1)),
       firstDate: now,
       lastDate: now.add(const Duration(days: 365)),
+      helpText: "Date d'ouverture",
+      cancelText: 'Annuler',
+      confirmText: 'OK',
     );
-    if (date != null && mounted) {
-      final time = await showTimePicker(
-        context: context,
-        initialTime: TimeOfDay.now(),
-      );
-      if (time != null && mounted) {
-        setState(() {
-          _scheduledAt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
-        });
-      }
-    }
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_scheduledAt ?? now),
+      helpText: "Heure d'ouverture",
+      cancelText: 'Annuler',
+      confirmText: 'OK',
+    );
+    if (time == null || !mounted) return;
+    setState(() {
+      _scheduledAt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    });
+  }
+
+  void _setType(String type) {
+    setState(() => _messageType = type);
+    if (type == 'capsule' && _scheduledAt == null) _pickDate();
+  }
+
+  /// « Sujet » : ajoute un # pour ecrire un hashtag.
+  void _insertHashtag() {
+    final text = _controller.text;
+    final sel = _controller.selection;
+    final at = sel.isValid ? sel.start : text.length;
+    final needsSpace = at > 0 && text[at - 1] != ' ' && text[at - 1] != '\n';
+    final insert = needsSpace ? ' #' : '#';
+    final newText = text.replaceRange(at, sel.isValid ? sel.end : at, insert);
+    _controller.value = TextEditingValue(
+      text: newText,
+      selection: TextSelection.collapsed(offset: at + insert.length),
+    );
+    _focus.requestFocus();
   }
 
   Future<void> _submit() async {
-    final content = _controller.text.trim();
-    if (content.isEmpty) return;
-
-    setState(() => _submitting = true);
+    if (!_canPublish) return;
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
 
     try {
       await context.read<MessagesProvider>().create(
-            content: content,
+            content: _controller.text.trim(),
             latitude: widget.position.latitude,
             longitude: widget.position.longitude,
             visibility: _visibility,
             messageType: _messageType,
-            scheduledAt: _scheduledAt?.toUtc().toIso8601String(),
+            scheduledAt: _messageType == 'capsule' ? _scheduledAt?.toUtc().toIso8601String() : null,
           );
       widget.onCreated();
-      if (mounted) Navigator.pop(context);
-    } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        Navigator.pop(context);
+        messenger?.showSnackBar(const SnackBar(content: Text('Note publiée')));
       }
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Publication impossible. Vérifiez votre réseau et réessayez.');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
   }
 
+  String _formatDate(DateTime d) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return 'le ${two(d.day)}/${two(d.month)}/${d.year} à ${d.hour} h ${two(d.minute)}';
+  }
+
+  String get _title => switch (_messageType) {
+        'mystery' => 'Note mystère',
+        'capsule' => 'Capsule temporelle',
+        _ => 'Nouvelle note',
+      };
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Handle
-            Center(
-              child: Container(
-                width: 36, height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            // Title
-            Row(
+    final media = MediaQuery.of(context);
+    final coords = '${widget.position.latitude.toStringAsFixed(4)}, ${widget.position.longitude.toStringAsFixed(4)}'
+        .replaceAll('.', ',');
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final gap = media.padding.top > 0 ? 8.0 : 54.0;
+        final height = (constraints.maxHeight - gap).clamp(320.0, 900.0);
+        return Container(
+          height: height,
+          decoration: const BoxDecoration(
+            color: GeoNoteTheme.surface,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(GeoNoteTheme.radiusSheet)),
+            boxShadow: [BoxShadow(color: Color(0x1A000000), blurRadius: 24, offset: Offset(0, -6))],
+          ),
+          padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  _messageType == 'mystery' ? Icons.help_outline
-                    : _messageType == 'capsule' ? Icons.schedule
-                    : Icons.edit_location_alt,
-                  color: GeoNoteTheme.primary, size: 22,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  _messageType == 'mystery' ? 'Message mystere'
-                    : _messageType == 'capsule' ? 'Capsule temporelle'
-                    : 'Nouvelle note',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const Spacer(),
-                Text(
-                  '${widget.position.latitude.toStringAsFixed(4)}, ${widget.position.longitude.toStringAsFixed(4)}',
-                  style: TextStyle(fontSize: 11, color: Colors.grey[400]),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            // Message type selector
-            Row(
-              children: [
-                _TypeChip(
-                  label: 'Standard',
-                  icon: Icons.chat_bubble_outline,
-                  subtitle: '24h',
-                  selected: _messageType == 'standard',
-                  onTap: () => setState(() => _messageType = 'standard'),
-                ),
-                const SizedBox(width: 8),
-                _TypeChip(
-                  label: 'Mystere',
-                  icon: Icons.help_outline,
-                  subtitle: 'Sur place',
-                  selected: _messageType == 'mystery',
-                  onTap: () => setState(() => _messageType = 'mystery'),
-                ),
-                const SizedBox(width: 8),
-                _TypeChip(
-                  label: 'Capsule',
-                  icon: Icons.schedule,
-                  subtitle: 'Futur',
-                  selected: _messageType == 'capsule',
-                  onTap: () => setState(() {
-                    _messageType = 'capsule';
-                    if (_scheduledAt == null) _pickDate();
-                  }),
-                ),
-              ],
-            ),
-            // Info bubble explaining the selected type
-            const SizedBox(height: 8),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: Container(
-                key: ValueKey(_messageType),
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: _messageType == 'mystery'
-                      ? Colors.deepPurple.withOpacity(0.06)
-                      : _messageType == 'capsule'
-                          ? Colors.purple.withOpacity(0.06)
-                          : GeoNoteTheme.primary.withOpacity(0.06),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.info_outline,
-                      size: 14,
-                      color: _messageType == 'mystery'
-                          ? Colors.deepPurple
-                          : _messageType == 'capsule'
-                              ? Colors.purple
-                              : GeoNoteTheme.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _messageType == 'mystery'
-                            ? 'Les autres doivent se deplacer sur place pour lire votre message. Ideal pour des secrets ou des chasses au tresor !'
-                            : _messageType == 'capsule'
-                                ? 'Votre message restera cache et apparaitra a la date choisie. Parfait pour des surprises ou des souvenirs !'
-                                : 'Visible par tous pendant 24h puis disparait. Partagez ce qui se passe ici et maintenant !',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey[600],
-                          height: 1.3,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            // Capsule date display
-            if (_messageType == 'capsule') ...[
-              const SizedBox(height: 8),
-              GestureDetector(
-                onTap: _pickDate,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.purple.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+                const SheetHandle(),
+                SizedBox(
+                  height: 52,
                   child: Row(
                     children: [
-                      const Icon(Icons.event, size: 16, color: Colors.purple),
-                      const SizedBox(width: 8),
-                      Text(
-                        _scheduledAt != null
-                            ? 'Ouverture: ${_scheduledAt!.day}/${_scheduledAt!.month}/${_scheduledAt!.year} ${_scheduledAt!.hour}:${_scheduledAt!.minute.toString().padLeft(2, '0')}'
-                            : 'Choisir une date...',
-                        style: const TextStyle(fontSize: 13, color: Colors.purple),
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: TextButton.styleFrom(
+                          foregroundColor: GeoNoteTheme.textMuted,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w400),
+                        ),
+                        child: const Text('Annuler'),
+                      ),
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            _title,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: GeoNoteTheme.text,
+                            ),
+                          ),
+                        ),
+                      ),
+                      FilledButton(
+                        onPressed: _canPublish ? _submit : null,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                          shape: const StadiumBorder(),
+                          disabledBackgroundColor: GeoNoteTheme.separator,
+                          disabledForegroundColor: GeoNoteTheme.textSecondary,
+                          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        ),
+                        child: _submitting
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Text('Publier'),
                       ),
                     ],
                   ),
                 ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            // Input
-            TextField(
-              controller: _controller,
-              autofocus: true,
-              maxLines: 4,
-              maxLength: 500,
-              style: const TextStyle(fontSize: 15),
-              decoration: InputDecoration(
-                hintText: _messageType == 'mystery'
-                    ? 'Ecrivez un secret a decouvrir sur place...'
-                    : _messageType == 'capsule'
-                    ? 'Un message pour le futur...'
-                    : 'Quoi de neuf ici ? #hashtags...',
-                hintStyle: TextStyle(color: Colors.grey[400]),
-                filled: true,
-                fillColor: Colors.grey[50],
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: GeoNoteTheme.primary, width: 1.5),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            // Visibility chips
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _VisibilityChip(
-                  label: 'Public', icon: Icons.public,
-                  selected: _visibility == 'public',
-                  onTap: () => setState(() => _visibility = 'public'),
-                ),
-                _VisibilityChip(
-                  label: 'Amis', icon: Icons.group,
-                  selected: _visibility == 'friends',
-                  onTap: () => setState(() => _visibility = 'friends'),
-                ),
-                _VisibilityChip(
-                  label: 'Prive', icon: Icons.lock,
-                  selected: _visibility == 'private',
-                  onTap: () => setState(() => _visibility = 'private'),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 12),
+                        Semantics(
+                          label: 'Votre note',
+                          child: TextField(
+                            controller: _controller,
+                            focusNode: _focus,
+                            autofocus: true,
+                            minLines: 5,
+                            maxLines: 10,
+                            keyboardType: TextInputType.multiline,
+                            textCapitalization: TextCapitalization.sentences,
+                            style: const TextStyle(fontSize: 22, height: 30 / 22, color: GeoNoteTheme.text),
+                            decoration: InputDecoration(
+                              hintText: _messageType == 'mystery'
+                                  ? 'Un secret à découvrir sur place…'
+                                  : _messageType == 'capsule'
+                                      ? 'Un message pour plus tard…'
+                                      : "Qu'est-ce qui se passe ici ?",
+                              hintStyle:
+                                  const TextStyle(fontSize: 22, height: 30 / 22, color: GeoNoteTheme.textTertiary),
+                              filled: false,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            '$_bytes / $kMaxNoteBytes',
+                            semanticsLabel: '$_bytes caractères sur $kMaxNoteBytes',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: _tooLong ? GeoNoteTheme.error : GeoNoteTheme.textTertiary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: GeoNoteTheme.background,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              _Row(
+                                icon: Icons.location_on_outlined,
+                                iconColor: GeoNoteTheme.accent,
+                                title: 'Ici',
+                                subtitle: widget.pickedOnMap
+                                    ? 'Point choisi sur la carte · $coords'
+                                    : 'Votre position · $coords',
+                              ),
+                              const _Separator(),
+                              _ChoiceRow(
+                                icon: Icons.public,
+                                title: 'Qui peut la voir',
+                                value: _visibility,
+                                labels: _visibilityLabels,
+                                onSelected: (v) => setState(() => _visibility = v),
+                              ),
+                              const _Separator(),
+                              _ChoiceRow(
+                                icon: Icons.auto_awesome_outlined,
+                                title: 'Type de note',
+                                value: _messageType,
+                                labels: _typeLabels,
+                                onSelected: _setType,
+                              ),
+                              if (_messageType == 'capsule') ...[
+                                const _Separator(),
+                                _Row(
+                                  icon: Icons.event_outlined,
+                                  title: 'Ouverture',
+                                  trailing: _scheduledAt != null ? _formatDate(_scheduledAt!) : 'Choisir',
+                                  onTap: _pickDate,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                          child: Text(
+                            _typeHelp[_messageType]!,
+                            style: const TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: _insertHashtag,
+                              icon: const Icon(Icons.tag, size: 18),
+                              label: const Text('Sujet'),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 44),
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                foregroundColor: GeoNoteTheme.text,
+                                side: const BorderSide(color: GeoNoteTheme.border),
+                                shape: const StadiumBorder(),
+                                textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 16),
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(_error!, style: const TextStyle(fontSize: 15, color: GeoNoteTheme.error)),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            // Submit
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _submitting || !_hasText ||
-                    (_messageType == 'capsule' && _scheduledAt == null) ? null : _submit,
-                icon: _submitting
-                    ? const SizedBox(
-                        width: 16, height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
-                    : Icon(
-                        _messageType == 'mystery' ? Icons.lock
-                          : _messageType == 'capsule' ? Icons.schedule_send
-                          : Icons.send,
-                        size: 18,
-                      ),
-                label: Text(
-                  _messageType == 'mystery' ? 'Cacher le message'
-                    : _messageType == 'capsule' ? 'Programmer'
-                    : 'Publier',
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: _messageType == 'mystery' ? Colors.deepPurple
-                    : _messageType == 'capsule' ? Colors.purple
-                    : null,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
 
-class _TypeChip extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final String subtitle;
-  final bool selected;
-  final VoidCallback onTap;
+class _Separator extends StatelessWidget {
+  const _Separator();
 
-  const _TypeChip({
-    required this.label, required this.icon, required this.subtitle,
-    required this.selected, required this.onTap,
+  @override
+  Widget build(BuildContext context) =>
+      const Divider(height: 1, thickness: 1, indent: 50, color: GeoNoteTheme.separator);
+}
+
+class _Row extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String? subtitle;
+  final String? trailing;
+  final VoidCallback? onTap;
+
+  const _Row({
+    required this.icon,
+    required this.title,
+    this.iconColor = GeoNoteTheme.text,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? GeoNoteTheme.primary.withOpacity(0.1) : Colors.grey[50],
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected ? GeoNoteTheme.primary : Colors.grey[200]!,
-              width: 1.5,
-            ),
-          ),
-          child: Column(
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
             children: [
-              Icon(icon, size: 20, color: selected ? GeoNoteTheme.primary : Colors.grey[500]),
-              const SizedBox(height: 4),
-              Text(label, style: TextStyle(
-                fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-                color: selected ? GeoNoteTheme.primary : Colors.grey[700],
-              )),
-              Text(subtitle, style: TextStyle(fontSize: 9, color: Colors.grey[400])),
+              Icon(icon, size: 22, color: iconColor),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: GeoNoteTheme.text)),
+                    if (subtitle != null)
+                      Text(subtitle!, style: const TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary)),
+                  ],
+                ),
+              ),
+              if (trailing != null)
+                Flexible(
+                  child: Text(
+                    trailing!,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(fontSize: 16, color: GeoNoteTheme.textSecondary),
+                  ),
+                ),
+              if (onTap != null) ...[
+                const SizedBox(width: 4),
+                const Icon(Icons.chevron_right, size: 20, color: GeoNoteTheme.chevron),
+              ],
             ],
           ),
         ),
@@ -373,43 +475,41 @@ class _TypeChip extends StatelessWidget {
   }
 }
 
-class _VisibilityChip extends StatelessWidget {
-  final String label;
+class _ChoiceRow extends StatelessWidget {
   final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
+  final String title;
+  final String value;
+  final Map<String, String> labels;
+  final ValueChanged<String> onSelected;
 
-  const _VisibilityChip({
-    required this.label, required this.icon,
-    required this.selected, required this.onTap,
+  const _ChoiceRow({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.labels,
+    required this.onSelected,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? GeoNoteTheme.primary.withOpacity(0.12) : Colors.grey[100],
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: selected ? GeoNoteTheme.primary : Colors.transparent,
-            width: 1.5,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: selected ? GeoNoteTheme.primary : Colors.grey[500]),
-            const SizedBox(width: 4),
-            Text(label, style: TextStyle(
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-              color: selected ? GeoNoteTheme.primary : Colors.grey[600],
-            )),
-          ],
+    return PopupMenuButton<String>(
+      tooltip: title,
+      initialValue: value,
+      onSelected: onSelected,
+      position: PopupMenuPosition.under,
+      itemBuilder: (_) => labels.entries
+          .map((e) => CheckedPopupMenuItem<String>(
+                value: e.key,
+                checked: e.key == value,
+                child: Text(e.value),
+              ))
+          .toList(),
+      child: IgnorePointer(
+        child: _Row(
+          icon: icon,
+          title: title,
+          trailing: labels[value],
+          onTap: () {},
         ),
       ),
     );

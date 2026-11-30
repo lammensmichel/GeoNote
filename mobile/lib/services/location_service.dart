@@ -25,6 +25,19 @@ class LocationService {
 
   static LatLng? _lastKnown;
 
+  /// Position actuelle, sans jamais bloquer : apres [timeout], ou si la
+  /// localisation est refusee ou en erreur, renvoie la derniere position
+  /// connue ou la position par defaut.
+  static Future<LatLng> currentOrDefault({
+    Duration timeout = const Duration(seconds: 8),
+  }) async {
+    try {
+      return await getCurrentLocation().timeout(timeout) ?? lastKnownOrDefault;
+    } catch (_) {
+      return lastKnownOrDefault;
+    }
+  }
+
   /// Derniere position obtenue, sinon la position par defaut.
   static LatLng get lastKnownOrDefault => _lastKnown ?? defaultLocation;
 

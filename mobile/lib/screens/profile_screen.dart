@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
+import '../models/message.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
-import '../models/message.dart';
-import '../widgets/message_card.dart';
+import '../services/external_sign_in.dart';
+import '../widgets/auth_buttons.dart';
+import '../widgets/message_popup.dart';
+import '../widgets/ui.dart';
 
+/// Onglet « Moi » (maquette « 5. Profil »).
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -19,31 +23,149 @@ class _ProfileScreenState extends State<ProfileScreen> {
   List<Message> _myMessages = [];
   Map<String, dynamic>? _profile;
   bool _loading = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadAll();
-  }
+  bool _error = false;
+  String? _loadedFor;
 
   Future<void> _loadAll() async {
-    final auth = context.read<AuthProvider>();
-    if (auth.user == null) return;
-
-    setState(() => _loading = true);
+    final user = context.read<AuthProvider>().user;
+    if (user == null) return;
+    _loadedFor = user.id;
+    setState(() {
+      _loading = true;
+      _error = false;
+    });
     try {
       final results = await Future.wait([
-        _api.getUserMessages(auth.user!.id),
+        _api.getUserMessages(user.id),
         _api.getMyProfile(),
-      ]);
-      _myMessages = results[0] as List<Message>;
-      _profile = results[1] as Map<String, dynamic>;
-    } catch (_) {}
-    if (mounted) setState(() => _loading = false);
+      ]).timeout(const Duration(seconds: 15));
+      if (!mounted) return;
+      setState(() {
+        _myMessages = results[0] as List<Message>;
+        _profile = results[1] as Map<String, dynamic>;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _error = true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
-  /// Suppression definitive du compte (RGPD) : confirmation par mot de passe.
+  Map<String, dynamic>? get _streak => _profile?['streak'] as Map<String, dynamic>?;
+
+  void _openSettings() {
+    final auth = context.read<AuthProvider>();
+    showGnSheet<void>(
+      context,
+      builder: (sheetContext) => SheetContainer(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SheetHandle(),
+            const SizedBox(height: 16),
+            const Text('Réglages',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: GeoNoteTheme.text)),
+            if (auth.user?.email != null) ...[
+              const SizedBox(height: 4),
+              Text(auth.user!.email!, style: const TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary)),
+            ],
+            const SizedBox(height: 16),
+            _Group(children: [
+              _GroupRow(
+                icon: Icons.emoji_events_outlined,
+                label: 'Ma série et mes badges',
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _openBadges();
+                },
+              ),
+              _GroupRow(
+                icon: Icons.logout_rounded,
+                label: 'Se déconnecter',
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  auth.logout();
+                },
+              ),
+            ]),
+            const SizedBox(height: 16),
+            _Group(children: [
+              _GroupRow(
+                icon: Icons.delete_outline_rounded,
+                label: 'Supprimer mon compte',
+                destructive: true,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _confirmDeleteAccount();
+                },
+              ),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openBadges() {
+    final streak = _streak;
+    final badges = (_profile?['badges'] as List<dynamic>?) ?? [];
+    final current = (streak?['current_streak'] as num?)?.toInt() ?? 0;
+    final best = (streak?['max_streak'] as num?)?.toInt() ?? 0;
+    final unlocks = (streak?['total_unlocks'] as num?)?.toInt() ?? 0;
+
+    showGnSheet<void>(
+      context,
+      builder: (_) => SheetContainer(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SheetHandle(),
+              const SizedBox(height: 16),
+              const Text('Ma série et mes badges',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: GeoNoteTheme.text)),
+              const SizedBox(height: 16),
+              _Group(children: [
+                _InfoRow(label: 'Série en cours', value: '$current jour${current > 1 ? 's' : ''}'),
+                _InfoRow(label: 'Meilleure série', value: '$best jour${best > 1 ? 's' : ''}'),
+                _InfoRow(label: 'Notes mystère ouvertes', value: '$unlocks'),
+              ]),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
+                child: Text('Publiez au moins une note par jour pour garder votre série.',
+                    style: TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary)),
+              ),
+              const SizedBox(height: 20),
+              Text('Badges (${badges.length})',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: GeoNoteTheme.text)),
+              const SizedBox(height: 10),
+              if (badges.isEmpty)
+                const Text('Pas encore de badge. Le premier arrive avec votre première note.',
+                    style: TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary))
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: badges
+                      .map((b) => _BadgeChip(type: (b as Map<String, dynamic>)['badge_type'] as String? ?? ''))
+                      .toList(),
+                ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Suppression definitive du compte (RGPD) : confirmation par mot de
+  /// passe, ou par une reconnexion Google pour un compte sans mot de passe.
   Future<void> _confirmDeleteAccount() async {
+    final user = context.read<AuthProvider>().user;
+    if (user != null && !user.hasPassword) return _confirmDeleteGoogleAccount();
+
     final controller = TextEditingController();
     String? error;
     bool busy = false;
@@ -59,28 +181,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Ton compte, tes messages, commentaires, reactions et badges seront '
-                'supprimes definitivement. Cette action est irreversible.',
+                'Votre compte, vos notes, commentaires, réactions et badges seront '
+                'supprimés définitivement. Cette action est irréversible.',
               ),
               const SizedBox(height: 16),
               TextField(
                 controller: controller,
                 obscureText: true,
                 autofocus: true,
-                decoration: InputDecoration(
-                  labelText: 'Mot de passe',
-                  errorText: error,
-                ),
+                decoration: InputDecoration(labelText: 'Mot de passe', errorText: error),
               ),
             ],
           ),
           actions: [
             TextButton(
               onPressed: busy ? null : () => Navigator.of(dialogContext).pop(),
+              style: TextButton.styleFrom(foregroundColor: GeoNoteTheme.textMuted),
               child: const Text('Annuler'),
             ),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: GeoNoteTheme.error),
               onPressed: busy
                   ? null
                   : () async {
@@ -103,11 +223,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       } catch (_) {
                         setDialogState(() {
                           busy = false;
-                          error = 'Erreur reseau, reessaie';
+                          error = 'Erreur réseau, réessayez';
                         });
                       }
                     },
-              child: const Text('Supprimer'),
+              child: const Text('Supprimer', style: TextStyle(fontWeight: FontWeight.w600)),
             ),
           ],
         ),
@@ -116,272 +236,226 @@ class _ProfileScreenState extends State<ProfileScreen> {
     controller.dispose();
   }
 
-  Future<void> _deleteMessage(String id) async {
-    final confirm = await showDialog<bool>(
+  Future<void> _confirmDeleteGoogleAccount() async {
+    String? error;
+    bool busy = false;
+
+    await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Supprimer'),
-        content: const Text('Supprimer cette note ?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Supprimer', style: TextStyle(color: Colors.red)),
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Supprimer mon compte ?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Votre compte, vos notes, commentaires, réactions et badges seront '
+                'supprimés définitivement. Cette action est irréversible.',
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Pour confirmer, reconnectez-vous avec Google.',
+                style: TextStyle(color: GeoNoteTheme.textSecondary),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                Text(error!, style: const TextStyle(color: GeoNoteTheme.error)),
+              ],
+            ],
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: busy ? null : () => Navigator.of(dialogContext).pop(),
+              style: TextButton.styleFrom(foregroundColor: GeoNoteTheme.textMuted),
+              child: const Text('Annuler'),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: GeoNoteTheme.error),
+              onPressed: busy
+                  ? null
+                  : () async {
+                      setDialogState(() {
+                        busy = true;
+                        error = null;
+                      });
+                      try {
+                        await context.read<AuthProvider>().deleteAccountWithGoogle();
+                        if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+                        return;
+                      } on ExternalSignInCancelled {
+                        // Fenetre Google fermee : on reste sur la confirmation.
+                      } on ExternalSignInException catch (e) {
+                        error = e.message;
+                      } on ApiException catch (e) {
+                        error = switch (e.code) {
+                          'WRONG_ACCOUNT' => 'Choisissez le compte Google utilisé pour GeoNote.',
+                          'REAUTH_REQUIRED' => 'Reconnectez-vous avec Google, puis réessayez.',
+                          _ => e.message,
+                        };
+                      } catch (_) {
+                        error = 'Erreur réseau, réessayez';
+                      }
+                      if (dialogContext.mounted) setDialogState(() => busy = false);
+                    },
+              child: const Text('Confirmer avec Google', style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
       ),
     );
-    if (confirm != true) return;
-
-    try {
-      await _api.deleteMessage(id);
-      _loadAll();
-    } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
-    final user = auth.user;
-    final streak = _profile?['streak'] as Map<String, dynamic>?;
-    final badges = (_profile?['badges'] as List<dynamic>?) ?? [];
+    final user = context.watch<AuthProvider>().user;
+    final topInset = MediaQuery.of(context).padding.top;
 
-    return Scaffold(
-      body: user == null
-          ? const Center(child: Text('Non connecte'))
-          : RefreshIndicator(
-              color: GeoNoteTheme.primary,
-              onRefresh: _loadAll,
-              child: CustomScrollView(
-                slivers: [
-                  // Profile header
-                  SliverToBoxAdapter(
-                    child: Container(
-                      width: double.infinity,
-                      padding: EdgeInsets.only(
-                        top: MediaQuery.of(context).padding.top + 24,
-                        bottom: 24,
-                        left: 24,
-                        right: 24,
-                      ),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [GeoNoteTheme.primary, GeoNoteTheme.primaryDark],
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              IconButton(
-                                tooltip: 'Supprimer mon compte',
-                                icon: const Icon(Icons.delete_forever_outlined, color: Colors.white70),
-                                onPressed: _confirmDeleteAccount,
-                              ),
-                              IconButton(
-                                tooltip: 'Se deconnecter',
-                                icon: const Icon(Icons.logout, color: Colors.white70),
-                                onPressed: () async {
-                                  await auth.logout();
-                                },
-                              ),
-                            ],
-                          ),
-                          CircleAvatar(
-                            radius: 40,
-                            backgroundColor: Colors.white24,
-                            child: Text(
-                              user.username[0].toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 32,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            '@${user.username}',
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            user.email ?? '',
-                            style: const TextStyle(color: Colors.white60, fontSize: 14),
-                          ),
-                          const SizedBox(height: 20),
-                          // Stats row
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              _Stat(value: '${_myMessages.length}', label: 'Notes'),
-                              const SizedBox(width: 24),
-                              _Stat(
-                                value: '${_myMessages.fold<int>(0, (sum, m) => sum + m.likesCount)}',
-                                label: 'Likes',
-                              ),
-                              const SizedBox(width: 24),
-                              _Stat(
-                                value: '${streak?['current_streak'] ?? 0}',
-                                label: 'Streak',
-                                icon: Icons.local_fire_department,
-                              ),
-                              const SizedBox(width: 24),
-                              _Stat(
-                                value: '${streak?['total_zones'] ?? 0}',
-                                label: 'Zones',
-                                icon: Icons.explore,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+    if (user == null) {
+      _loadedFor = null;
+      return Scaffold(
+        backgroundColor: GeoNoteTheme.background,
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: GeoNoteTheme.maxContentWidth - 48),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Connectez-vous pour voir votre profil',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: GeoNoteTheme.text),
                     ),
-                  ),
-
-                  // Streak bar
-                  if (streak != null)
-                    SliverToBoxAdapter(
-                      child: Container(
-                        margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.orange.withOpacity(0.08),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.orange.withOpacity(0.2)),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 44, height: 44,
-                              decoration: BoxDecoration(
-                                color: Colors.orange.withOpacity(0.15),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(Icons.local_fire_department, color: Colors.orange, size: 24),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Text(
-                                        '${streak['current_streak'] ?? 0} jour${(streak['current_streak'] ?? 0) != 1 ? 's' : ''} de streak',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Tooltip(
-                                        message: 'Postez chaque jour pour maintenir votre streak !',
-                                        child: Icon(Icons.info_outline, size: 14, color: Colors.grey[400]),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Record: ${streak['max_streak'] ?? 0} jours  ·  ${streak['total_unlocks'] ?? 0} unlocks',
-                                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                  // Badges
-                  if (badges.isNotEmpty)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(Icons.emoji_events, size: 18, color: Colors.amber),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'Badges (${badges.length})',
-                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey[800]),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: badges.map<Widget>((b) {
-                                final badge = b as Map<String, dynamic>;
-                                final type = badge['badge_type'] as String? ?? '';
-                                return _BadgeChip(badgeType: type);
-                              }).toList(),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                  // Title
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-                      child: Text(
-                        'Mes notes',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.grey[800]),
-                      ),
-                    ),
-                  ),
-                  // Messages list
-                  if (_loading)
-                    const SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.all(32),
-                        child: Center(child: CircularProgressIndicator()),
-                      ),
-                    )
-                  else if (_myMessages.isEmpty)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Center(
-                          child: Column(
-                            children: [
-                              Icon(Icons.note_add_outlined, size: 48, color: Colors.grey[300]),
-                              const SizedBox(height: 12),
-                              Text(
-                                'Aucune note pour le moment',
-                                style: TextStyle(color: Colors.grey[400]),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, i) => MessageCard(
-                          message: _myMessages[i],
-                          showDelete: true,
-                          onDelete: () => _deleteMessage(_myMessages[i].id),
-                        ),
-                        childCount: _myMessages.length,
-                      ),
-                    ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 80)),
-                ],
+                    SizedBox(height: 24),
+                    AuthButtons(),
+                  ],
+                ),
               ),
             ),
+          ),
+        ),
+      );
+    }
+
+    if (_loadedFor != user.id) {
+      _loadedFor = user.id;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadAll();
+      });
+    }
+
+    final likes = _myMessages.fold<int>(0, (sum, m) => sum + m.likesCount);
+    final zones = (_streak?['total_zones'] as num?)?.toInt() ?? 0;
+
+    return Scaffold(
+      backgroundColor: GeoNoteTheme.background,
+      body: RefreshIndicator(
+        color: GeoNoteTheme.accentText,
+        onRefresh: _loadAll,
+        child: ContentWidth(
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(16, topInset + 14, 16, 24),
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: RoundIconButton(
+                  icon: Icons.settings_outlined,
+                  tooltip: 'Réglages',
+                  onPressed: _openSettings,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Center(child: GnAvatar(name: user.username, size: 96, color: GeoNoteTheme.accent)),
+              const SizedBox(height: 14),
+              Semantics(
+                header: true,
+                child: Text(
+                  user.username,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                    color: GeoNoteTheme.text,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Membre depuis ${monthYear(user.createdAt)}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary),
+              ),
+              const SizedBox(height: 22),
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                decoration: BoxDecoration(
+                  color: GeoNoteTheme.surface,
+                  borderRadius: BorderRadius.circular(GeoNoteTheme.radiusCard),
+                ),
+                child: Row(
+                  children: [
+                    _Stat(value: '${_myMessages.length}', label: 'Notes'),
+                    _Stat(value: '$likes', label: "J'aime reçus"),
+                    _Stat(value: '$zones', label: 'Quartiers'),
+                  ],
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(4, 24, 4, 10),
+                child: Text('Mes notes',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: GeoNoteTheme.text)),
+              ),
+              if (_loading && _myMessages.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_error && _myMessages.isEmpty)
+                EmptyState(
+                  icon: Icons.cloud_off_rounded,
+                  title: 'Impossible de charger vos notes',
+                  message: 'Vérifiez votre connexion et réessayez.',
+                  actionLabel: 'Réessayer',
+                  onAction: _loadAll,
+                )
+              else if (_myMessages.isEmpty)
+                const EmptyState(
+                  icon: Icons.edit_note_rounded,
+                  title: 'Aucune note pour le moment',
+                  message: 'Touchez + pour laisser votre première note.',
+                )
+              else
+                Container(
+                  decoration: BoxDecoration(
+                    color: GeoNoteTheme.surface,
+                    borderRadius: BorderRadius.circular(GeoNoteTheme.radiusCard),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < _myMessages.length; i++) ...[
+                          if (i > 0) const Divider(height: 1, indent: 68),
+                          _MyNoteRow(
+                            message: _myMessages[i],
+                            onTap: () => showMessageSheet(context, _myMessages[i], onRefresh: _loadAll),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -389,62 +463,184 @@ class _ProfileScreenState extends State<ProfileScreen> {
 class _Stat extends StatelessWidget {
   final String value;
   final String label;
-  final IconData? icon;
-  const _Stat({required this.value, required this.label, this.icon});
+  const _Stat({required this.value, required this.label});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        if (icon != null) ...[
-          Icon(icon, size: 16, color: Colors.white70),
-          const SizedBox(height: 2),
-        ],
-        Text(
-          value,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+    return Expanded(
+      child: Semantics(
+        label: '$value $label',
+        excludeSemantics: true,
+        child: Column(
+          children: [
+            Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: GeoNoteTheme.text)),
+            const SizedBox(height: 2),
+            Text(label, style: const TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary)),
+          ],
         ),
-        const SizedBox(height: 2),
-        Text(label, style: const TextStyle(color: Colors.white60, fontSize: 12)),
-      ],
+      ),
+    );
+  }
+}
+
+class _MyNoteRow extends StatelessWidget {
+  final Message message;
+  final VoidCallback onTap;
+  const _MyNoteRow({required this.message, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final m = message;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: GeoNoteTheme.accentSoft, borderRadius: BorderRadius.circular(12)),
+              child: Icon(
+                m.isMystery
+                    ? Icons.lock_outline
+                    : m.isCapsule
+                        ? Icons.schedule
+                        : Icons.location_on_outlined,
+                size: 20,
+                color: GeoNoteTheme.accent,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    m.content.replaceAll('\n', ' '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: GeoNoteTheme.text),
+                  ),
+                  Text(
+                    "${timeAgo(m.createdAt)} · ${m.likesCount} j'aime",
+                    style: const TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, size: 22, color: GeoNoteTheme.chevron),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Group extends StatelessWidget {
+  final List<Widget> children;
+  const _Group({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(color: GeoNoteTheme.background, borderRadius: BorderRadius.circular(16)),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) const Divider(height: 1, indent: 50),
+              children[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GroupRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool destructive;
+
+  const _GroupRow({required this.icon, required this.label, required this.onTap, this.destructive = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = destructive ? GeoNoteTheme.error : GeoNoteTheme.text;
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Icon(icon, size: 22, color: color),
+              const SizedBox(width: 12),
+              Expanded(child: Text(label, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: color))),
+              if (!destructive) const Icon(Icons.chevron_right_rounded, size: 22, color: GeoNoteTheme.chevron),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  final String label;
+  final String value;
+  const _InfoRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 16, color: GeoNoteTheme.text))),
+          Text(value, style: const TextStyle(fontSize: 16, color: GeoNoteTheme.textSecondary)),
+        ],
+      ),
     );
   }
 }
 
 class _BadgeChip extends StatelessWidget {
-  final String badgeType;
-  const _BadgeChip({required this.badgeType});
+  final String type;
+  const _BadgeChip({required this.type});
 
   @override
   Widget build(BuildContext context) {
-    final (String label, IconData icon, Color color) = switch (badgeType) {
-      'first_post' => ('Premier post', Icons.star, Colors.amber),
-      'explorer_5' => ('Explorateur 5', Icons.explore, Colors.green),
-      'explorer_10' => ('Explorateur 10', Icons.explore, Colors.teal),
-      'explorer_25' => ('Explorateur 25', Icons.explore, Colors.blue),
-      'streak_3' => ('Streak 3j', Icons.local_fire_department, Colors.orange),
-      'streak_7' => ('Streak 7j', Icons.local_fire_department, Colors.deepOrange),
-      'streak_30' => ('Streak 30j', Icons.local_fire_department, Colors.red),
-      'mystery_hunter_5' => ('Chasseur 5', Icons.search, Colors.deepPurple),
-      'mystery_hunter_25' => ('Chasseur 25', Icons.search, Colors.purple),
-      'capsule_creator' => ('Capsule', Icons.schedule, Colors.purple),
-      'local_legend' => ('Legende locale', Icons.emoji_events, Colors.amber),
-      _ => (badgeType, Icons.military_tech, Colors.grey),
+    final (String label, IconData icon) = switch (type) {
+      'first_post' => ('Première note', Icons.star_outline_rounded),
+      'explorer_5' => ('Explorateur 5', Icons.explore_outlined),
+      'explorer_10' => ('Explorateur 10', Icons.explore_outlined),
+      'explorer_25' => ('Explorateur 25', Icons.explore_outlined),
+      'streak_3' => ('Série de 3 jours', Icons.local_fire_department_outlined),
+      'streak_7' => ('Série de 7 jours', Icons.local_fire_department_outlined),
+      'streak_30' => ('Série de 30 jours', Icons.local_fire_department_outlined),
+      'mystery_hunter_5' => ('Chasseur de mystères 5', Icons.search_rounded),
+      'mystery_hunter_25' => ('Chasseur de mystères 25', Icons.search_rounded),
+      'capsule_creator' => ('Capsule', Icons.schedule_rounded),
+      'local_legend' => ('Légende locale', Icons.emoji_events_outlined),
+      _ => (type, Icons.military_tech_outlined),
     };
-
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(0.3)),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(color: GeoNoteTheme.accentSoft, borderRadius: BorderRadius.circular(18)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: color),
+          Icon(icon, size: 16, color: GeoNoteTheme.accentText),
           const SizedBox(width: 6),
-          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color)),
+          Text(label,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: GeoNoteTheme.accentText)),
         ],
       ),
     );
