@@ -101,7 +101,8 @@ func TestVerifyValidToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("valid token refused: %v", err)
 	}
-	want := Identity{UID: "firebase-uid-1", Email: "alice@example.com", EmailVerified: true, Name: "Alice Martin", Provider: "google.com"}
+	want := Identity{UID: "firebase-uid-1", Email: "alice@example.com", EmailVerified: true, Name: "Alice Martin", Provider: "google.com",
+		AuthTime: time.Unix(now.Add(-2*time.Minute).Unix(), 0)}
 	if *id != want {
 		t.Fatalf("got %+v, want %+v", *id, want)
 	}
@@ -195,4 +196,3 @@ func TestMaxAge(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
-

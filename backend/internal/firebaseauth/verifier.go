@@ -45,6 +45,9 @@ type Identity struct {
 	Name          string
 	// Provider is firebase.sign_in_provider, e.g. "google.com".
 	Provider string
+	// AuthTime is when the user last signed in with the provider (not
+	// when the token was refreshed): used to require a recent sign-in.
+	AuthTime time.Time
 }
 
 type claims struct {
@@ -126,6 +129,7 @@ func (v *Verifier) Verify(ctx context.Context, idToken string) (*Identity, error
 		EmailVerified: c.EmailVerified,
 		Name:          strings.TrimSpace(c.Name),
 		Provider:      c.Firebase.SignInProvider,
+		AuthTime:      time.Unix(*c.AuthTime, 0),
 	}, nil
 }
 

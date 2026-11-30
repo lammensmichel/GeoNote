@@ -3,10 +3,12 @@ package service
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"math/big"
 	"strings"
+	"time"
 
 	"github.com/mimi6060/GeoNote/backend/internal/firebaseauth"
 	"github.com/mimi6060/GeoNote/backend/internal/model"
@@ -25,7 +27,16 @@ var (
 	// pas etre lie (e-mail non verifie par le fournisseur, ou deja lie a un
 	// autre compte Firebase).
 	ErrExternalEmailInUse = errors.New("e-mail deja utilise")
+	// ErrReauthRequired : suppression avec un jeton dont la connexion date
+	// de plus de reauthMaxAge.
+	ErrReauthRequired = errors.New("reconnexion recente requise")
+	// ErrWrongExternalAccount : le jeton est celui d'un autre utilisateur
+	// (ou le compte n'est lie a aucun compte Firebase).
+	ErrWrongExternalAccount = errors.New("jeton d'un autre compte")
 )
+
+// reauthMaxAge : age maximal de la connexion Google pour supprimer un compte.
+const reauthMaxAge = 5 * time.Minute
 
 // TokenVerifier checks a Firebase ID token. *firebaseauth.Verifier
 // implements it; tests use a fake.
@@ -37,8 +48,9 @@ type TokenVerifier interface {
 // FirebaseLogin. *repository.UserRepo implements it.
 type FirebaseUserStore interface {
 	GetByFirebaseUID(ctx context.Context, uid string) (*model.User, error)
-	LinkFirebaseByEmail(ctx context.Context, email, uid string) (*model.User, error)
+	LinkFirebaseByEmail(ctx context.Context, email, uid, provider string) (*model.User, error)
 	CreateExternal(ctx context.Context, user *model.User, uid, provider string) error
+	GetFirebaseUID(ctx context.Context, id string) (string, error)
 }
 
 type firebaseLogin struct {
@@ -102,7 +114,45 @@ func (s *AuthService) findOrLink(ctx context.Context, id *firebaseauth.Identity)
 	if !id.EmailVerified || id.Email == "" {
 		return nil, repository.ErrNotFound
 	}
-	return s.firebase.store.LinkFirebaseByEmail(ctx, id.Email, id.UID)
+	return s.firebase.store.LinkFirebaseByEmail(ctx, id.Email, id.UID, providerName(id))
+}
+
+func providerName(id *firebaseauth.Identity) string {
+	if id.Provider == "" {
+		return "firebase"
+	}
+	return id.Provider
+}
+
+// DeleteAccountWithToken deletes an account (like DeleteAccount) after
+// checking a Firebase ID token instead of the password: the token must
+// belong to the account's linked Firebase user and come from a sign-in
+// made less than 5 minutes ago, so an old session cannot erase the account.
+func (s *AuthService) DeleteAccountWithToken(ctx context.Context, userID, idToken string) error {
+	if s.firebase == nil {
+		return ErrExternalAuthDisabled
+	}
+	id, err := s.firebase.verifier.Verify(ctx, idToken)
+	if err != nil {
+		if errors.Is(err, firebaseauth.ErrInvalidToken) {
+			return fmt.Errorf("%w: %v", ErrInvalidExternalToken, err)
+		}
+		return err
+	}
+	uid, err := s.firebase.store.GetFirebaseUID(ctx, userID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return ErrUserNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if uid == "" || subtle.ConstantTimeCompare([]byte(uid), []byte(id.UID)) != 1 {
+		return ErrWrongExternalAccount
+	}
+	if s.now().Sub(id.AuthTime) > reauthMaxAge {
+		return ErrReauthRequired
+	}
+	return s.deleteUser(ctx, userID)
 }
 
 func (s *AuthService) createExternal(ctx context.Context, id *firebaseauth.Identity, req model.FirebaseLoginRequest) (*model.User, error) {
@@ -112,10 +162,7 @@ func (s *AuthService) createExternal(ctx context.Context, id *firebaseauth.Ident
 	if id.Email == "" {
 		return nil, ErrExternalEmailMissing
 	}
-	provider := id.Provider
-	if provider == "" {
-		provider = "firebase"
-	}
+	provider := providerName(id)
 
 	base := DeriveUsername(id.Name, id.Email)
 	for attempt := 0; attempt < maxUsernameAttempts; attempt++ {

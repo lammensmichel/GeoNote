@@ -9,6 +9,10 @@ type User struct {
 	PasswordHash string    `json:"-"`
 	AvatarURL    *string   `json:"avatar_url,omitempty"`
 	IsAnonymous  bool      `json:"is_anonymous"`
+	// AuthProvider : "email" (mot de passe) ou le fournisseur Firebase
+	// ("google.com"...). Un compte non "email" n'a pas de mot de passe :
+	// l'appli confirme alors la suppression par une reconnexion Google.
+	AuthProvider string    `json:"auth_provider"`
 	CreatedAt    time.Time `json:"created_at"`
 }
 
@@ -72,15 +76,18 @@ type AuthResponse struct {
 	User  User   `json:"user"`
 }
 
-// DeleteAccountRequest confirms an account deletion with the password.
+// DeleteAccountRequest confirms an account deletion with the password or,
+// for an account without password (Google...), with a Firebase ID token
+// from a sign-in made less than 5 minutes ago.
 type DeleteAccountRequest struct {
 	Password string `json:"password"`
+	IDToken  string `json:"id_token"`
 }
 
 func (r DeleteAccountRequest) Validate() map[string]string {
 	errs := make(map[string]string)
-	if r.Password == "" {
-		errs["password"] = "requis"
+	if r.Password == "" && r.IDToken == "" {
+		errs["password"] = "requis (ou id_token)"
 	}
 	return errs
 }

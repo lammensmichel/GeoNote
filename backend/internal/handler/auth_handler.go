@@ -124,7 +124,8 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 
 // DeleteAccount handles DELETE /api/v1/me: permanently deletes the
 // authenticated user's account and all their data (GDPR right to erasure).
-// Body: {"password": "..."}.
+// Body: {"password": "..."} or, for an account without password,
+// {"id_token": "..."} from a Google sign-in made less than 5 minutes ago.
 func (h *AuthHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r.Context())
 
@@ -138,12 +139,26 @@ func (h *AuthHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := h.svc.DeleteAccount(r.Context(), userID, req.Password)
+	var err error
+	if req.IDToken != "" {
+		err = h.svc.DeleteAccountWithToken(r.Context(), userID, req.IDToken)
+	} else {
+		err = h.svc.DeleteAccount(r.Context(), userID, req.Password)
+	}
 	switch {
 	case err == nil:
 		WriteJSON(w, http.StatusOK, map[string]bool{"deleted": true})
 	case errors.Is(err, service.ErrWrongPassword):
 		WriteError(w, http.StatusUnauthorized, "WRONG_PASSWORD", "Mot de passe incorrect")
+	case errors.Is(err, service.ErrExternalAuthDisabled):
+		WriteError(w, http.StatusServiceUnavailable, "EXTERNAL_AUTH_DISABLED", "Connexion externe non configuree")
+	case errors.Is(err, service.ErrInvalidExternalToken):
+		log.Printf("delete account: %v", err)
+		WriteError(w, http.StatusUnauthorized, "INVALID_TOKEN", "Confirmation refusee, reessayez")
+	case errors.Is(err, service.ErrReauthRequired):
+		WriteError(w, http.StatusUnauthorized, "REAUTH_REQUIRED", "Reconnectez-vous avec Google pour confirmer")
+	case errors.Is(err, service.ErrWrongExternalAccount):
+		WriteError(w, http.StatusForbidden, "WRONG_ACCOUNT", "Ce compte Google n'est pas celui de ce compte GeoNote")
 	case errors.Is(err, service.ErrUserNotFound):
 		WriteError(w, http.StatusNotFound, "USER_NOT_FOUND", "Utilisateur introuvable")
 	default:

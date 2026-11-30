@@ -45,11 +45,16 @@ class ApiService {
   }
 
   /// Supprime definitivement le compte et toutes ses donnees (RGPD).
-  Future<void> deleteAccount(String password) async {
+  /// Confirmation par le mot de passe, ou par un jeton Firebase tout juste
+  /// obtenu (compte Google, sans mot de passe).
+  Future<void> deleteAccount({String? password, String? idToken}) async {
     final response = await http.delete(
       Uri.parse('${ApiConfig.baseUrl}/me'),
       headers: _headers,
-      body: jsonEncode({'password': password}),
+      body: jsonEncode({
+        if (password != null) 'password': password,
+        if (idToken != null) 'id_token': idToken,
+      }),
     );
     _checkError(response);
   }

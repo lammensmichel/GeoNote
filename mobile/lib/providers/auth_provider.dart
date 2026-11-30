@@ -118,7 +118,16 @@ class AuthProvider extends ChangeNotifier {
   /// Supprime le compte sur le serveur, puis deconnecte. Leve ApiException
   /// (mot de passe incorrect, reseau) sans deconnecter.
   Future<void> deleteAccount(String password) async {
-    await _api.deleteAccount(password);
+    await _api.deleteAccount(password: password);
+    await logout();
+  }
+
+  /// Compte Google : refait la connexion Google (connexion recente exigee
+  /// par l'API), puis supprime le compte et deconnecte. Leve
+  /// ExternalSignInCancelled, ExternalSignInException ou ApiException.
+  Future<void> deleteAccountWithGoogle() async {
+    final idToken = await _external.googleIdToken();
+    await _api.deleteAccount(idToken: idToken);
     await logout();
   }
 

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mimi6060/GeoNote/backend/internal/firebaseauth"
+	"github.com/mimi6060/GeoNote/backend/internal/middleware"
 	"github.com/mimi6060/GeoNote/backend/internal/model"
 	"github.com/mimi6060/GeoNote/backend/internal/repository"
 	"github.com/mimi6060/GeoNote/backend/internal/service"
@@ -21,7 +22,7 @@ func (okVerifier) Verify(_ context.Context, tok string) (*firebaseauth.Identity,
 	if tok != "good" {
 		return nil, firebaseauth.ErrInvalidToken
 	}
-	return &firebaseauth.Identity{UID: "g1", Email: "new@example.com", EmailVerified: true, Name: "New User", Provider: "google.com"}, nil
+	return &firebaseauth.Identity{UID: "g1", Email: "new@example.com", EmailVerified: true, Name: "New User", Provider: "google.com", AuthTime: time.Now()}, nil
 }
 
 // newAccountStore has no account: every sign-in creates one.
@@ -33,8 +34,14 @@ func (s *newAccountStore) GetByFirebaseUID(context.Context, string) (*model.User
 	}
 	return nil, repository.ErrNotFound
 }
-func (s *newAccountStore) LinkFirebaseByEmail(context.Context, string, string) (*model.User, error) {
+func (s *newAccountStore) LinkFirebaseByEmail(context.Context, string, string, string) (*model.User, error) {
 	return nil, repository.ErrNotFound
+}
+func (s *newAccountStore) GetFirebaseUID(_ context.Context, id string) (string, error) {
+	if id == "u-google" {
+		return "g1", nil
+	}
+	return "", nil
 }
 func (s *newAccountStore) CreateExternal(_ context.Context, u *model.User, _, _ string) error {
 	u.ID, u.CreatedAt = "u-new", time.Now()
@@ -89,6 +96,50 @@ func TestFirebaseLoginHandler(t *testing.T) {
 			}
 			if uid, err := svc.ValidateToken(resp.Data.Token); err != nil || uid != "u-new" {
 				t.Fatalf("returned token is not a GeoNote session: %v %q", err, uid)
+			}
+		})
+	}
+}
+
+func TestDeleteAccountWithTokenHandler(t *testing.T) {
+	tests := []struct {
+		name       string
+		enabled    bool
+		userID     string
+		body       string
+		wantStatus int
+		wantCode   string
+	}{
+		{"not configured", false, "u-google", `{"id_token":"good"}`, http.StatusServiceUnavailable, "EXTERNAL_AUTH_DISABLED"},
+		{"bad token", true, "u-google", `{"id_token":"forged"}`, http.StatusUnauthorized, "INVALID_TOKEN"},
+		{"token of another account", true, "u-other", `{"id_token":"good"}`, http.StatusForbidden, "WRONG_ACCOUNT"},
+		{"deleted", true, "u-google", `{"id_token":"good"}`, http.StatusOK, ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &memUserStore{hashes: map[string]string{"u-google": "", "u-other": ""}}
+			svc := service.NewAuthService(store, "secret", time.Hour)
+			if tc.enabled {
+				svc.EnableFirebase(okVerifier{}, &newAccountStore{})
+			}
+			req := httptest.NewRequest(http.MethodDelete, "/api/v1/me", strings.NewReader(tc.body))
+			req = req.WithContext(context.WithValue(req.Context(), middleware.UserIDKey, tc.userID))
+			rec := httptest.NewRecorder()
+			NewAuthHandler(svc).DeleteAccount(rec, req)
+
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("status = %d, want %d (body %s)", rec.Code, tc.wantStatus, rec.Body.String())
+			}
+			var resp model.APIResponse
+			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+				t.Fatal(err)
+			}
+			if tc.wantCode != "" && (resp.Error == nil || resp.Error.Code != tc.wantCode) {
+				t.Fatalf("error = %+v, want %s", resp.Error, tc.wantCode)
+			}
+			_, still := store.hashes[tc.userID]
+			if still == (tc.wantStatus == http.StatusOK) {
+				t.Fatalf("still present = %v after status %d", still, rec.Code)
 			}
 		})
 	}

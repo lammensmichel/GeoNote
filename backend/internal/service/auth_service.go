@@ -36,6 +36,7 @@ type AuthService struct {
 	jwtExpiry        time.Duration
 	onAccountDeleted func(ctx context.Context)
 	firebase         *firebaseLogin
+	now              func() time.Time
 }
 
 func NewAuthService(userRepo UserStore, secret string, expiry time.Duration) *AuthService {
@@ -43,6 +44,7 @@ func NewAuthService(userRepo UserStore, secret string, expiry time.Duration) *Au
 		userRepo:  userRepo,
 		jwtSecret: []byte(secret),
 		jwtExpiry: expiry,
+		now:       time.Now,
 	}
 }
 
@@ -144,9 +146,16 @@ func (s *AuthService) DeleteAccount(ctx context.Context, userID, password string
 	if err != nil {
 		return err
 	}
-	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
+	// Compte sans mot de passe (Google) : bcrypt refuse un hash vide ;
+	// la suppression passe alors par DeleteAccountWithToken.
+	if hash == "" || bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
 		return ErrWrongPassword
 	}
+	return s.deleteUser(ctx, userID)
+}
+
+// deleteUser removes the account once the caller has been re-authenticated.
+func (s *AuthService) deleteUser(ctx context.Context, userID string) error {
 	if err := s.userRepo.Delete(ctx, userID); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return ErrUserNotFound

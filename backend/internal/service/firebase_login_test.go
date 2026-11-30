@@ -82,7 +82,15 @@ func (m *memAccounts) GetPasswordHash(_ context.Context, id string) (string, err
 	}
 	return a.hash, nil
 }
-func (m *memAccounts) Delete(context.Context, string) error { return nil }
+func (m *memAccounts) Delete(_ context.Context, id string) error {
+	for i, a := range m.rows {
+		if a.user.ID == id {
+			m.rows = append(m.rows[:i], m.rows[i+1:]...)
+			return nil
+		}
+	}
+	return repository.ErrNotFound
+}
 
 func (m *memAccounts) GetByFirebaseUID(_ context.Context, uid string) (*model.User, error) {
 	a := m.find(func(a *memAccount) bool { return a.firebaseUID == uid })
@@ -92,14 +100,22 @@ func (m *memAccounts) GetByFirebaseUID(_ context.Context, uid string) (*model.Us
 	u := a.user
 	return &u, nil
 }
-func (m *memAccounts) LinkFirebaseByEmail(_ context.Context, email, uid string) (*model.User, error) {
+func (m *memAccounts) LinkFirebaseByEmail(_ context.Context, email, uid, provider string) (*model.User, error) {
 	a := m.find(func(a *memAccount) bool { return strings.EqualFold(a.user.Email, email) && a.firebaseUID == "" })
 	if a == nil {
 		return nil, repository.ErrNotFound
 	}
-	a.firebaseUID = uid
+	a.firebaseUID, a.hash, a.provider = uid, "", provider
+	a.user.AuthProvider = provider
 	u := a.user
 	return &u, nil
+}
+func (m *memAccounts) GetFirebaseUID(_ context.Context, id string) (string, error) {
+	a := m.find(func(a *memAccount) bool { return a.user.ID == id })
+	if a == nil {
+		return "", repository.ErrNotFound
+	}
+	return a.firebaseUID, nil
 }
 func (m *memAccounts) CreateExternal(_ context.Context, u *model.User, uid, provider string) error {
 	return m.insert(u, "", uid, provider)
@@ -167,9 +183,13 @@ func TestFirebaseLoginLinksVerifiedEmail(t *testing.T) {
 	if len(store.rows) != 1 || store.rows[0].firebaseUID != "g1" {
 		t.Fatal("existing account must be linked, not duplicated")
 	}
-	// The password still works: linking does not change it.
-	if _, err := svc.Login(context.Background(), model.LoginRequest{Email: "alice@example.com", Password: "password123"}); err != nil {
-		t.Fatalf("password login broken after linking: %v", err)
+	if resp.User.AuthProvider != "google.com" {
+		t.Fatalf("auth_provider = %q, want google.com", resp.User.AuthProvider)
+	}
+	// Linking erases the password: whoever created the account with this
+	// email (maybe not its owner) loses access.
+	if _, err := svc.Login(context.Background(), model.LoginRequest{Email: "alice@example.com", Password: "password123"}); err == nil {
+		t.Fatal("old password still accepted after linking")
 	}
 
 	// Next time, found by firebase_uid.
@@ -281,4 +301,103 @@ func TestDeriveUsername(t *testing.T) {
 			}
 		}
 	}
+}
+
+// tokenVerifier maps tokens to identities.
+type tokenVerifier map[string]firebaseauth.Identity
+
+func (v tokenVerifier) Verify(_ context.Context, tok string) (*firebaseauth.Identity, error) {
+	id, ok := v[tok]
+	if !ok {
+		return nil, firebaseauth.ErrInvalidToken
+	}
+	return &id, nil
+}
+
+func TestDeleteAccountWithToken(t *testing.T) {
+	ctx := context.Background()
+	now := time.Now()
+	setup := func(t *testing.T) (*AuthService, *memAccounts, string) {
+		t.Helper()
+		store := &memAccounts{}
+		g := &model.User{Username: "gina", Email: "gina@example.com"}
+		if err := store.CreateExternal(ctx, g, "uid-gina", "google.com"); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.CreateExternal(ctx, &model.User{Username: "mallory", Email: "m@example.com"}, "uid-mallory", "google.com"); err != nil {
+			t.Fatal(err)
+		}
+		pw := &model.User{Username: "paul", Email: "paul@example.com", PasswordHash: "x"}
+		if err := store.Create(ctx, pw); err != nil {
+			t.Fatal(err)
+		}
+		svc := NewAuthService(store, "secret", time.Hour)
+		svc.now = func() time.Time { return now }
+		svc.EnableFirebase(tokenVerifier{
+			"fresh":       {UID: "uid-gina", AuthTime: now.Add(-time.Minute)},
+			"old":         {UID: "uid-gina", AuthTime: now.Add(-6 * time.Minute)},
+			"other-user":  {UID: "uid-mallory", AuthTime: now.Add(-time.Minute)},
+			"no-firebase": {UID: "uid-nobody", AuthTime: now.Add(-time.Minute)},
+		}, store)
+		return svc, store, g.ID
+	}
+	gone := func(store *memAccounts, id string) bool {
+		_, err := store.GetByID(ctx, id)
+		return errors.Is(err, repository.ErrNotFound)
+	}
+
+	t.Run("recent sign-in of the same user deletes", func(t *testing.T) {
+		svc, store, gina := setup(t)
+		hook := 0
+		svc.OnAccountDeleted(func(context.Context) { hook++ })
+		if err := svc.DeleteAccountWithToken(ctx, gina, "fresh"); err != nil {
+			t.Fatal(err)
+		}
+		if !gone(store, gina) || hook != 1 {
+			t.Fatal("account not deleted or hook not run")
+		}
+	})
+	t.Run("token of another user is refused", func(t *testing.T) {
+		svc, store, gina := setup(t)
+		if err := svc.DeleteAccountWithToken(ctx, gina, "other-user"); !errors.Is(err, ErrWrongExternalAccount) {
+			t.Fatalf("got %v, want ErrWrongExternalAccount", err)
+		}
+		if gone(store, gina) {
+			t.Fatal("deleted with another user's token")
+		}
+	})
+	t.Run("sign-in older than 5 minutes is refused", func(t *testing.T) {
+		svc, store, gina := setup(t)
+		if err := svc.DeleteAccountWithToken(ctx, gina, "old"); !errors.Is(err, ErrReauthRequired) {
+			t.Fatalf("got %v, want ErrReauthRequired", err)
+		}
+		if gone(store, gina) {
+			t.Fatal("deleted with an old sign-in")
+		}
+	})
+	t.Run("password account cannot be deleted with a token", func(t *testing.T) {
+		svc, store, _ := setup(t)
+		paul := store.rows[2].user.ID
+		if err := svc.DeleteAccountWithToken(ctx, paul, "no-firebase"); !errors.Is(err, ErrWrongExternalAccount) {
+			t.Fatalf("got %v, want ErrWrongExternalAccount", err)
+		}
+	})
+	t.Run("invalid token", func(t *testing.T) {
+		svc, _, gina := setup(t)
+		if err := svc.DeleteAccountWithToken(ctx, gina, "forged"); !errors.Is(err, ErrInvalidExternalToken) {
+			t.Fatalf("got %v, want ErrInvalidExternalToken", err)
+		}
+	})
+	t.Run("unknown user", func(t *testing.T) {
+		svc, _, _ := setup(t)
+		if err := svc.DeleteAccountWithToken(ctx, "ghost", "fresh"); !errors.Is(err, ErrUserNotFound) {
+			t.Fatalf("got %v, want ErrUserNotFound", err)
+		}
+	})
+	t.Run("firebase not configured", func(t *testing.T) {
+		svc := NewAuthService(&memAccounts{}, "secret", time.Hour)
+		if err := svc.DeleteAccountWithToken(ctx, "x", "fresh"); !errors.Is(err, ErrExternalAuthDisabled) {
+			t.Fatalf("got %v, want ErrExternalAuthDisabled", err)
+		}
+	})
 }

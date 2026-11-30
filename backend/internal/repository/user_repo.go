@@ -25,6 +25,7 @@ func (r *UserRepo) Create(ctx context.Context, user *model.User) error {
 		 RETURNING id, created_at`,
 		user.Username, user.Email, user.PasswordHash, model.TermsVersion,
 	).Scan(&user.ID, &user.CreatedAt)
+	user.AuthProvider = "email" // column default
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
 		return ErrUserExists
@@ -35,10 +36,10 @@ func (r *UserRepo) Create(ctx context.Context, user *model.User) error {
 func (r *UserRepo) GetByEmail(ctx context.Context, email string) (*model.User, error) {
 	u := &model.User{}
 	err := r.pool.QueryRow(ctx,
-		`SELECT id, username, email, password_hash, avatar_url, is_anonymous, created_at
+		`SELECT id, username, email, password_hash, avatar_url, is_anonymous, auth_provider, created_at
 		 FROM users WHERE email = $1`,
 		email,
-	).Scan(&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.AvatarURL, &u.IsAnonymous, &u.CreatedAt)
+	).Scan(&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.AvatarURL, &u.IsAnonymous, &u.AuthProvider, &u.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -48,10 +49,10 @@ func (r *UserRepo) GetByEmail(ctx context.Context, email string) (*model.User, e
 func (r *UserRepo) GetByID(ctx context.Context, id string) (*model.User, error) {
 	u := &model.User{}
 	err := r.pool.QueryRow(ctx,
-		`SELECT id, username, email, avatar_url, is_anonymous, created_at
+		`SELECT id, username, email, avatar_url, is_anonymous, auth_provider, created_at
 		 FROM users WHERE id = $1`,
 		id,
-	).Scan(&u.ID, &u.Username, &u.Email, &u.AvatarURL, &u.IsAnonymous, &u.CreatedAt)
+	).Scan(&u.ID, &u.Username, &u.Email, &u.AvatarURL, &u.IsAnonymous, &u.AuthProvider, &u.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -118,11 +119,11 @@ func (r *UserRepo) Delete(ctx context.Context, id string) error {
 	return tx.Commit(ctx)
 }
 
-const userColumns = `id, username, email, avatar_url, is_anonymous, created_at`
+const userColumns = `id, username, email, avatar_url, is_anonymous, auth_provider, created_at`
 
 func scanUser(row pgx.Row) (*model.User, error) {
 	u := &model.User{}
-	err := row.Scan(&u.ID, &u.Username, &u.Email, &u.AvatarURL, &u.IsAnonymous, &u.CreatedAt)
+	err := row.Scan(&u.ID, &u.Username, &u.Email, &u.AvatarURL, &u.IsAnonymous, &u.AuthProvider, &u.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -143,11 +144,27 @@ func (r *UserRepo) GetByFirebaseUID(ctx context.Context, uid string) (*model.Use
 // this email (case-insensitive), only if that account is not linked yet.
 // Returns ErrNotFound when there is no such unlinked account. The caller
 // must only call it with an email the provider has verified.
-func (r *UserRepo) LinkFirebaseByEmail(ctx context.Context, email, uid string) (*model.User, error) {
+//
+// The password is erased: GeoNote never verified the email of password
+// accounts, so the account may have been created by someone else with the
+// victim's address, waiting for the victim to sign in with Google. Erasing
+// it cuts that person off; the owner keeps signing in with the provider.
+func (r *UserRepo) LinkFirebaseByEmail(ctx context.Context, email, uid, provider string) (*model.User, error) {
 	return scanUser(r.pool.QueryRow(ctx,
-		`UPDATE users SET firebase_uid = $2
+		`UPDATE users SET firebase_uid = $2, password_hash = '', auth_provider = $3
 		 WHERE lower(email) = lower($1) AND firebase_uid IS NULL
-		 RETURNING `+userColumns, email, uid))
+		 RETURNING `+userColumns, email, uid, provider))
+}
+
+// GetFirebaseUID returns the Firebase uid linked to an account ("" if
+// none), or ErrNotFound.
+func (r *UserRepo) GetFirebaseUID(ctx context.Context, id string) (string, error) {
+	var uid string
+	err := r.pool.QueryRow(ctx, `SELECT COALESCE(firebase_uid, '') FROM users WHERE id = $1`, id).Scan(&uid)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return uid, err
 }
 
 // CreateExternal creates an account for a Firebase user, with an empty
@@ -162,6 +179,7 @@ func (r *UserRepo) CreateExternal(ctx context.Context, user *model.User, uid, pr
 		 RETURNING id, created_at`,
 		user.Username, user.Email, uid, provider, model.TermsVersion,
 	).Scan(&user.ID, &user.CreatedAt)
+	user.AuthProvider = provider
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
 		switch pgErr.ConstraintName {

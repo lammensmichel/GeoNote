@@ -41,11 +41,17 @@ func TestUserRepoFirebase(t *testing.T) {
 		t.Fatalf("got %v, want ErrNotFound", err)
 	}
 	// Linking is case-insensitive on the email and happens once.
-	linked, err := repo.LinkFirebaseByEmail(ctx, "FB_Password@Example.invalid", "fb-uid-1")
-	if err != nil || linked.ID != pw.ID {
+	linked, err := repo.LinkFirebaseByEmail(ctx, "FB_Password@Example.invalid", "fb-uid-1", "google.com")
+	if err != nil || linked.ID != pw.ID || linked.AuthProvider != "google.com" {
 		t.Fatalf("link: %v %+v", err, linked)
 	}
-	if _, err := repo.LinkFirebaseByEmail(ctx, "fb_password@example.invalid", "fb-uid-2"); !errors.Is(err, ErrNotFound) {
+	if uid, err := repo.GetFirebaseUID(ctx, pw.ID); err != nil || uid != "fb-uid-1" {
+		t.Fatalf("GetFirebaseUID: %v %q", err, uid)
+	}
+	if _, err := repo.GetFirebaseUID(ctx, "d0000000-0000-0000-0000-000000000000"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetFirebaseUID unknown: %v", err)
+	}
+	if _, err := repo.LinkFirebaseByEmail(ctx, "fb_password@example.invalid", "fb-uid-2", "google.com"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("relink to another uid: got %v, want ErrNotFound", err)
 	}
 	if got, err := repo.GetByFirebaseUID(ctx, "fb-uid-1"); err != nil || got.ID != pw.ID {
@@ -63,8 +69,8 @@ func TestUserRepoFirebase(t *testing.T) {
 	if hash != "" || provider != "google.com" {
 		t.Fatalf("hash %q provider %q", hash, provider)
 	}
-	if provider := ""; pool.QueryRow(ctx, `SELECT auth_provider FROM users WHERE id = $1`, pw.ID).Scan(&provider) != nil || provider != "email" {
-		t.Fatalf("default auth_provider = %q, want email", provider)
+	if u, err := repo.GetByEmail(ctx, "fb_google@example.invalid"); err != nil || u.AuthProvider != "google.com" || u.PasswordHash != "" {
+		t.Fatalf("GetByEmail: %v %+v", err, u)
 	}
 
 	for _, tc := range []struct {
