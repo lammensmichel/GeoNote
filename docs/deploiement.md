@@ -77,7 +77,7 @@ Si tu ne vois que `KV_REST_API_URL`, copie dans la console Upstash l'URL
 
 Redis sur la même machine que l'API (hors Vercel, par ex. un serveur avec
 `APP_ENV=production`) : en production, l'API ignore exprès un `REDIS_ADDR`
-local (`localhost` ou `127.0.0.1`, valeur de développement) et affiche
+local (`localhost`, `127.0.0.1` ou `::1`, valeur de développement) et affiche
 `REDIS_URL/KV_URL absente`. Pour utiliser ce Redis local, mets
 `REDIS_URL=redis://127.0.0.1:6379` (avec le mot de passe s'il y en a un :
 `redis://:<mot de passe>@127.0.0.1:6379`).
