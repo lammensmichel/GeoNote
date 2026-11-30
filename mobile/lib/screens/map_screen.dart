@@ -8,16 +8,20 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
+import '../models/message.dart';
 import '../providers/auth_provider.dart';
 import '../providers/events_provider.dart';
 import '../providers/messages_provider.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../services/zone_watcher.dart';
-import '../widgets/message_popup.dart';
+import '../widgets/auth_buttons.dart';
 import '../widgets/create_sheet.dart';
-import '../models/message.dart';
+import '../widgets/message_popup.dart';
+import '../widgets/search_bar_widget.dart';
+import '../widgets/ui.dart';
 
+/// Onglet Carte (maquette « 2. Carte »).
 class MapScreen extends StatefulWidget {
   /// Vrai quand l'onglet Carte est affiche : on ne verifie les changements
   /// que dans ce cas (economise la batterie et le quota Redis).
@@ -34,6 +38,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   final ApiService _api = ApiService();
   LatLng _center = LocationService.defaultLocation;
   LatLng _lastLoadCenter = LocationService.defaultLocation;
+  LatLng? _myLocation;
   late final ZoneWatcher _zoneWatcher = ZoneWatcher(
     fetchVersion: (c) => _api.getZoneVersion(c.latitude, c.longitude, radius: 1000),
     onChanged: () {
@@ -44,6 +49,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   DateTime _lastLoad = DateTime.fromMillisecondsSinceEpoch(0);
   bool _showHeatmap = false;
   List<Map<String, dynamic>> _heatmapPoints = [];
+
+  /// Note choisie sur la carte (fiche en bas).
+  Message? _selected;
+  bool? _selectedLiked;
+  int? _selectedLikes;
+  bool _liking = false;
+
+  /// Filtre par sujet (choisi dans la recherche).
+  String? _hashtag;
 
   static const double _minReloadDistanceMeters = 100;
   static const Duration _minReloadInterval = Duration(seconds: 5);
@@ -81,8 +95,6 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      // Retour d'un vrai passage en arriere-plan seulement (pas d'un simple
-      // dialogue systeme), et seulement si l'onglet Carte est affiche.
       if (!widget.active || _zoneWatcher.isRunning) return;
       _forceLoadMessages();
       _zoneWatcher.start();
@@ -92,10 +104,21 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _initLocation() async {
-    final location = await LocationService.getCurrentLocation();
-    if (location != null && mounted) {
-      setState(() => _center = location);
-      _mapController.move(_center, 15);
+    LatLng? location;
+    try {
+      location = await LocationService.getCurrentLocation().timeout(const Duration(seconds: 10));
+    } catch (_) {
+      location = null;
+    }
+    if (!mounted) return;
+    if (location != null) {
+      setState(() {
+        _center = location!;
+        _myLocation = location;
+      });
+      _mapController.move(location, 15);
+    } else if (_myLocation == null) {
+      showToast(context, 'Position indisponible : la carte est centrée sur Bruxelles.');
     }
     _forceLoadMessages();
   }
@@ -120,6 +143,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   void _toggleHeatmap() {
     setState(() => _showHeatmap = !_showHeatmap);
     if (_showHeatmap) _loadHeatmap();
+    showToast(context, _showHeatmap ? "Zones d'activité affichées" : "Zones d'activité masquées");
   }
 
   /// Smart reload: only if moved > 100m AND at least 5s since last load.
@@ -128,7 +152,6 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _debounce = Timer(const Duration(milliseconds: 500), () {
       final dist = _distanceMeters(_center, _lastLoadCenter);
       final elapsed = DateTime.now().difference(_lastLoad);
-
       if (dist >= _minReloadDistanceMeters && elapsed >= _minReloadInterval) {
         _forceLoadMessages();
       }
@@ -136,257 +159,152 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   }
 
   double _distanceMeters(LatLng a, LatLng b) {
-    const R = 6371000.0;
+    const r = 6371000.0;
     final dLat = _rad(b.latitude - a.latitude);
     final dLng = _rad(b.longitude - a.longitude);
     final x = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(_rad(a.latitude)) *
-            math.cos(_rad(b.latitude)) *
-            math.sin(dLng / 2) *
-            math.sin(dLng / 2);
-    return R * 2 * math.atan2(math.sqrt(x), math.sqrt(1 - x));
+        math.cos(_rad(a.latitude)) * math.cos(_rad(b.latitude)) * math.sin(dLng / 2) * math.sin(dLng / 2);
+    return r * 2 * math.atan2(math.sqrt(x), math.sqrt(1 - x));
   }
 
   double _rad(double deg) => deg * math.pi / 180;
 
-  void _showMessageSheet(Message message) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => MessagePopup(message: message, onRefresh: _forceLoadMessages),
-    );
+  void _select(Message m) {
+    setState(() {
+      _selected = m;
+      _selectedLiked = null;
+      _selectedLikes = m.likesCount;
+    });
   }
 
-  void _showCreateSheet({LatLng? position}) {
-    final auth = context.read<AuthProvider>();
-    if (!auth.isLoggedIn) return;
+  void _openSelected() {
+    final m = _selected;
+    if (m != null) showMessageSheet(context, m, onRefresh: _forceLoadMessages);
+  }
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => CreateSheet(
-        position: position ?? _center,
-        onCreated: _forceLoadMessages,
-      ),
-    );
+  Future<void> _likeSelected() async {
+    final m = _selected;
+    if (m == null || _liking) return;
+    if (!context.read<AuthProvider>().isLoggedIn) {
+      showSignInSheet(context, reason: 'aimer les notes');
+      return;
+    }
+    setState(() => _liking = true);
+    try {
+      final data = await context.read<MessagesProvider>().toggleLikeAndReturn(m.id);
+      if (!mounted || _selected?.id != m.id) return;
+      setState(() {
+        _selectedLiked = data['liked'] as bool?;
+        final count = data['likes_count'];
+        if (count is int) {
+          _selectedLikes = count;
+        } else if (_selectedLiked != null) {
+          _selectedLikes = (_selectedLikes ?? 0) + (_selectedLiked! ? 1 : -1);
+        }
+      });
+    } catch (_) {
+      if (mounted) showToast(context, "Le j'aime n'a pas pu être enregistré.");
+    } finally {
+      if (mounted) setState(() => _liking = false);
+    }
   }
 
   void _showEventSheet(GeoEvent event) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (_) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+    showGnSheet<void>(
+      context,
+      builder: (_) => SheetContainer(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 36, height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
+            const SheetHandle(),
             const SizedBox(height: 16),
             Row(
               children: [
                 Container(
-                  width: 40, height: 40,
-                  decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.local_fire_department, color: Colors.red, size: 22),
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(color: GeoNoteTheme.accentSoft, shape: BoxShape.circle),
+                  child: const Icon(Icons.local_fire_department_outlined, color: GeoNoteTheme.accent),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('EVENT DETECTED',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.red)),
-                      Text(event.subtitle,
-                          style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+                      const Text('Ça bouge ici',
+                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: GeoNoteTheme.text)),
+                      Text(
+                        event.subtitle == 'En cours' ? 'En ce moment' : 'Dernière note ${event.subtitle}',
+                        style: const TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary),
+                      ),
                     ],
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                _EventStat(icon: Icons.chat_bubble_outline, value: '${event.messageCount}', label: 'messages'),
-                const SizedBox(width: 24),
-                _EventStat(icon: Icons.people_outline, value: '${event.userCount}', label: 'personnes'),
-              ],
+            Text(
+              '${event.messageCount} notes de ${event.userCount} personne${event.userCount > 1 ? 's' : ''} dans les 2 dernières heures.',
+              style: const TextStyle(fontSize: 16, color: GeoNoteTheme.text),
             ),
             if (event.topHashtags.isNotEmpty) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Wrap(
-                spacing: 6,
-                children: event.topHashtags.map((tag) => Chip(
-                  label: Text('#$tag', style: const TextStyle(fontSize: 11)),
-                  backgroundColor: Colors.red.withOpacity(0.08),
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.compact,
-                )).toList(),
+                spacing: 10,
+                children: event.topHashtags
+                    .map((t) => Text('#$t',
+                        style:
+                            const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: GeoNoteTheme.accentText)))
+                    .toList(),
               ),
             ],
+            const SizedBox(height: 8),
           ],
         ),
       ),
     );
   }
 
+  List<Message> _visible(List<Message> all) {
+    if (_hashtag == null) return all;
+    final tag = _hashtag!.toLowerCase();
+    return all.where((m) => m.hashtags.any((h) => h.toLowerCase() == tag)).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final messagesProvider = context.watch<MessagesProvider>();
     final eventsProvider = context.watch<EventsProvider>();
+    final messages = _visible(messagesProvider.messages);
+    final topInset = MediaQuery.of(context).padding.top;
 
-    final markers = messagesProvider.messages.map((msg) {
-      final Color markerColor;
-      final Widget markerIcon;
-
-      if (msg.isMystery) {
-        markerColor = Colors.deepPurple;
-        markerIcon = msg.isLocked
-            ? const Text('???',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold))
-            : const Icon(Icons.help_outline, color: Colors.white, size: 20);
-      } else if (msg.isCapsule) {
-        markerColor = Colors.purple;
-        markerIcon =
-            const Icon(Icons.schedule, color: Colors.white, size: 20);
-      } else {
-        markerColor = GeoNoteTheme.primary;
-        markerIcon =
-            const Icon(Icons.chat_bubble, color: Colors.white, size: 20);
-      }
-
-      return Marker(
-        point: LatLng(msg.latitude, msg.longitude),
-        width: 44,
-        height: 44,
-        child: GestureDetector(
-          onTap: () => _showMessageSheet(msg),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: markerColor,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2.5),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.2),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Center(child: markerIcon),
+    final markers = messages
+        .map((msg) => Marker(
+              point: LatLng(msg.latitude, msg.longitude),
+              width: 200,
+              height: 54,
+              alignment: Alignment.topCenter,
+              child: _NotePin(
+                message: msg,
+                selected: _selected?.id == msg.id,
+                onTap: () => _select(msg),
               ),
-              // Badge overlay for locked mystery messages
-              if (msg.isMystery && msg.isLocked)
-                Positioned(
-                  top: -4,
-                  right: -4,
-                  child: Container(
-                    width: 20,
-                    height: 20,
-                    decoration: BoxDecoration(
-                      color: Colors.amber,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 1.5),
-                    ),
-                    child: const Center(
-                      child: Text('?',
-                          style: TextStyle(
-                              color: Colors.black,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold)),
-                    ),
-                  ),
-                ),
-              // Red countdown badge for ephemeral standard messages
-              if (!msg.isMystery && !msg.isCapsule && msg.isEphemeral)
-                Positioned(
-                  top: -4,
-                  right: -4,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.red,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white, width: 1.5),
-                    ),
-                    child: Text(
-                      msg.timeRemaining,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 8,
-                          fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      );
-    }).toList();
+            ))
+        .toList();
 
-    final eventMarkers = eventsProvider.events.map((event) {
-      return Marker(
-        point: LatLng(event.lat, event.lng),
-        width: 60,
-        height: 60,
-        child: GestureDetector(
-          onTap: () => _showEventSheet(event),
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.red,
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 3),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.red.withOpacity(0.4),
-                  blurRadius: 12,
-                  spreadRadius: 2,
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.local_fire_department, color: Colors.white, size: 18),
-                Text(
-                  '${event.messageCount}',
-                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }).toList();
+    final eventMarkers = eventsProvider.events
+        .map((event) => Marker(
+              point: LatLng(event.lat, event.lng),
+              width: 200,
+              height: 54,
+              alignment: Alignment.topCenter,
+              child: _EventPin(event: event, onTap: () => _showEventSheet(event)),
+            ))
+        .toList();
 
     return Scaffold(
+      backgroundColor: GeoNoteTheme.mapBackground,
       body: Stack(
         children: [
           FlutterMap(
@@ -396,18 +314,18 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               initialZoom: 13,
               minZoom: 3,
               maxZoom: 19,
-              interactionOptions: const InteractionOptions(
-                flags: InteractiveFlag.all,
-              ),
+              backgroundColor: GeoNoteTheme.mapBackground,
+              interactionOptions: const InteractionOptions(flags: InteractiveFlag.all),
               onPositionChanged: (pos, _) {
                 _center = pos.center ?? _center;
               },
               onMapEvent: (event) {
                 if (event is MapEventMoveEnd) _onMapMoved();
               },
-              onLongPress: (tapPos, latlng) {
-                _showCreateSheet(position: latlng);
+              onTap: (_, __) {
+                if (_selected != null) setState(() => _selected = null);
               },
+              onLongPress: (_, latlng) => openComposer(context, position: latlng, onCreated: _forceLoadMessages),
             ),
             children: [
               TileLayer(
@@ -415,199 +333,484 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 userAgentPackageName: 'com.geonote.app',
                 maxZoom: 19,
               ),
-              // Heatmap layer
               if (_showHeatmap && _heatmapPoints.isNotEmpty)
                 CircleLayer(
                   circles: _heatmapPoints.map((p) {
                     final intensity = (p['intensity'] as num?)?.toInt() ?? 1;
-                    final opacity = (intensity / 10).clamp(0.15, 0.6);
+                    final opacity = (intensity / 10).clamp(0.15, 0.5).toDouble();
                     final radius = (30 + intensity * 8).clamp(30, 120).toDouble();
                     return CircleMarker(
-                      point: LatLng(
-                        (p['lat'] as num).toDouble(),
-                        (p['lng'] as num).toDouble(),
-                      ),
+                      point: LatLng((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble()),
                       radius: radius,
-                      color: Colors.orange.withOpacity(opacity),
-                      borderColor: Colors.orange.withOpacity(opacity * 0.5),
+                      color: GeoNoteTheme.accent.withValues(alpha: opacity),
+                      borderColor: GeoNoteTheme.accent.withValues(alpha: opacity * 0.5),
                       borderStrokeWidth: 1,
                     );
                   }).toList(),
                 ),
+              if (_myLocation != null)
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: _myLocation!,
+                      width: 50,
+                      height: 50,
+                      child: const _MyLocationDot(),
+                    ),
+                  ],
+                ),
               MarkerClusterLayerWidget(
                 options: MarkerClusterLayerOptions(
-                  maxClusterRadius: 45,
-                  size: const Size(44, 44),
+                  maxClusterRadius: 60,
+                  size: const Size(48, 48),
                   markers: [...markers, ...eventMarkers],
-                  builder: (context, clusterMarkers) {
-                    return Container(
-                      decoration: BoxDecoration(
-                        color: GeoNoteTheme.primaryDark,
+                  builder: (context, clusterMarkers) => Semantics(
+                    label: '${clusterMarkers.length} notes ici, toucher pour zoomer',
+                    button: true,
+                    excludeSemantics: true,
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        color: GeoNoteTheme.surface,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 3),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.2),
-                            blurRadius: 6,
-                          ),
-                        ],
+                        boxShadow: [BoxShadow(color: Color(0x24000000), blurRadius: 18, offset: Offset(0, 6))],
                       ),
-                      child: Center(
-                        child: Text(
-                          '${clusterMarkers.length}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                        ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '${clusterMarkers.length}',
+                        style:
+                            const TextStyle(color: GeoNoteTheme.accentText, fontWeight: FontWeight.w700, fontSize: 16),
                       ),
-                    );
-                  },
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
-          // Top bar
+
+          // Barre de recherche + bouton de position.
           Positioned(
-            top: MediaQuery.of(context).padding.top + 8,
-            left: 12,
-            right: 12,
-            child: Row(
-              children: [
-                // Message count
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.1),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
+            top: topInset + 12,
+            left: 16,
+            right: 16,
+            child: ContentWidth(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: SearchBarWidget(
+                          floating: true,
+                          busy: messagesProvider.loading,
+                          onHashtagSelected: (tag) => setState(() {
+                            _hashtag = tag;
+                            _selected = null;
+                          }),
+                          onUserSelected: (_, username) => showToast(context, 'Profil de $username'),
+                          onClear: () => setState(() => _hashtag = null),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Column(
+                        children: [
+                          RoundIconButton(
+                            icon: Icons.near_me_rounded,
+                            tooltip: 'Ma position',
+                            iconColor: GeoNoteTheme.accent,
+                            size: 48,
+                            shadow: true,
+                            onPressed: _initLocation,
+                          ),
+                          const SizedBox(height: 10),
+                          RoundIconButton(
+                            icon: _showHeatmap ? Icons.layers : Icons.layers_outlined,
+                            tooltip: _showHeatmap ? "Masquer les zones d'activité" : "Afficher les zones d'activité",
+                            iconColor: _showHeatmap ? GeoNoteTheme.accent : GeoNoteTheme.text,
+                            size: 48,
+                            shadow: true,
+                            onPressed: _toggleHeatmap,
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.chat_bubble_outline, size: 16, color: GeoNoteTheme.primary),
-                      const SizedBox(width: 6),
-                      if (messagesProvider.loading)
-                        const SizedBox(
-                          width: 14, height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: GeoNoteTheme.primary),
-                        )
-                      else
-                        Text(
-                          '${messagesProvider.messages.length} note${messagesProvider.messages.length != 1 ? 's' : ''}',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const Spacer(),
-                // Heatmap toggle
-                Tooltip(
-                  message: 'Carte de chaleur : voir les zones actives',
-                  child: _MapButton(
-                    icon: Icons.thermostat,
-                    onTap: _toggleHeatmap,
-                    active: _showHeatmap,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                // GPS button
-                Tooltip(
-                  message: 'Recentrer sur ma position',
-                  child: _MapButton(
-                    icon: Icons.my_location,
-                    onTap: _initLocation,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Hint
-          Positioned(
-            bottom: 16,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Text(
-                  'Appui long pour deposer une note',
-                  style: TextStyle(color: Colors.white, fontSize: 11),
-                ),
+                  if (_hashtag != null || messagesProvider.error != null) const SizedBox(height: 10),
+                  if (_hashtag != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: _FilterChip(
+                        label: '#$_hashtag',
+                        onClear: () => setState(() => _hashtag = null),
+                      ),
+                    ),
+                  if (messagesProvider.error != null && !messagesProvider.loading)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: _ErrorPill(onRetry: _forceLoadMessages),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
+
+          // Fiche de la note choisie.
+          if (_selected != null)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 24,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: GeoNoteTheme.maxContentWidth),
+                  child: _SelectedNoteCard(
+                    message: _selected!,
+                    liked: _selectedLiked,
+                    likes: _selectedLikes ?? _selected!.likesCount,
+                    onLike: _likeSelected,
+                    onOpen: _openSelected,
+                    onClose: () => setState(() => _selected = null),
+                  ),
+                ),
+              ),
+            ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showCreateSheet(),
-        icon: const Icon(Icons.add),
-        label: const Text('Note'),
       ),
     );
   }
 }
 
-class _MapButton extends StatelessWidget {
-  final IconData icon;
+/// Bulle d'une note sur la carte : initiale + debut du texte.
+class _NotePin extends StatelessWidget {
+  final Message message;
+  final bool selected;
   final VoidCallback onTap;
-  final bool active;
-  const _MapButton({required this.icon, required this.onTap, this.active = false});
+
+  const _NotePin({required this.message, required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    final m = message;
+    final text = m.isLocked
+        ? 'Note mystère'
+        : m.isCapsulePending
+            ? 'Capsule · ${m.capsuleCountdown}'
+            : m.content.replaceAll('\n', ' ');
+    return _Bubble(
+      semanticLabel: 'Note de ${m.username} : $text',
       onTap: onTap,
-      child: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: active ? GeoNoteTheme.primary : Colors.white,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.1),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
+      selected: selected,
+      leading: m.isLocked || m.isCapsulePending
+          ? Container(
+              width: 26,
+              height: 26,
+              decoration: const BoxDecoration(color: GeoNoteTheme.accentText, shape: BoxShape.circle),
+              child: Icon(m.isLocked ? Icons.lock_outline : Icons.schedule, size: 15, color: Colors.white),
+            )
+          : GnAvatar(name: m.username, size: 26),
+      text: text,
+    );
+  }
+}
+
+class _EventPin extends StatelessWidget {
+  final GeoEvent event;
+  final VoidCallback onTap;
+
+  const _EventPin({required this.event, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = event.topHashtags.isNotEmpty
+        ? '#${event.topHashtags.first} · ${event.messageCount}'
+        : 'Ça bouge · ${event.messageCount} notes';
+    return _Bubble(
+      semanticLabel: 'Ça bouge ici : ${event.messageCount} notes',
+      onTap: onTap,
+      leading: Container(
+        width: 26,
+        height: 26,
+        decoration: const BoxDecoration(color: GeoNoteTheme.accentSoft, shape: BoxShape.circle),
+        child: const Icon(Icons.local_fire_department, size: 16, color: GeoNoteTheme.accent),
+      ),
+      text: text,
+    );
+  }
+}
+
+class _Bubble extends StatelessWidget {
+  final Widget leading;
+  final String text;
+  final String semanticLabel;
+  final VoidCallback onTap;
+  final bool selected;
+
+  const _Bubble({
+    required this.leading,
+    required this.text,
+    required this.semanticLabel,
+    required this.onTap,
+    this.selected = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Container(
+              constraints: const BoxConstraints(maxWidth: 190, minHeight: 42),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: GeoNoteTheme.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: selected ? Border.all(color: GeoNoteTheme.accent, width: 2) : null,
+                boxShadow: const [BoxShadow(color: Color(0x24000000), blurRadius: 18, offset: Offset(0, 6))],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  leading,
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w500, height: 18 / 14, color: GeoNoteTheme.text),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Transform.translate(
+              offset: const Offset(0, -6),
+              child: Transform.rotate(
+                angle: math.pi / 4,
+                child: Container(width: 12, height: 12, color: GeoNoteTheme.surface),
+              ),
             ),
           ],
         ),
-        child: Icon(icon, size: 20, color: active ? Colors.white : Colors.black87),
       ),
     );
   }
 }
 
-class _EventStat extends StatelessWidget {
-  final IconData icon;
-  final String value;
-  final String label;
-  const _EventStat({required this.icon, required this.value, required this.label});
+class _MyLocationDot extends StatelessWidget {
+  const _MyLocationDot();
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: Colors.red),
-        const SizedBox(width: 6),
-        Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        const SizedBox(width: 4),
-        Text(label, style: TextStyle(fontSize: 12, color: Colors.grey[500])),
-      ],
+    return Semantics(
+      label: 'Vous êtes ici',
+      image: true,
+      child: Center(
+        child: Container(
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            color: GeoNoteTheme.locationBlue,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 4),
+            boxShadow: const [BoxShadow(color: Color(0x290A84FF), spreadRadius: 14)],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SelectedNoteCard extends StatelessWidget {
+  final Message message;
+  final bool? liked;
+  final int likes;
+  final VoidCallback onLike;
+  final VoidCallback onOpen;
+  final VoidCallback onClose;
+
+  const _SelectedNoteCard({
+    required this.message,
+    required this.liked,
+    required this.likes,
+    required this.onLike,
+    required this.onOpen,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final m = message;
+    return Dismissible(
+      key: ValueKey(m.id),
+      direction: DismissDirection.down,
+      onDismissed: (_) => onClose(),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: GeoNoteTheme.cardShadow,
+        ),
+        child: Material(
+          color: GeoNoteTheme.surface,
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onOpen,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      GnAvatar(name: m.username),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(m.username,
+                                style: const TextStyle(
+                                    fontSize: 15, fontWeight: FontWeight.w600, color: GeoNoteTheme.text)),
+                            Text(
+                              messageMeta(m),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Semantics(
+                        button: true,
+                        label: liked == true ? "Je n'aime plus, $likes j'aime" : "J'aime, $likes j'aime",
+                        excludeSemantics: true,
+                        child: Tooltip(
+                          message: "J'aime",
+                          child: Material(
+                            color: GeoNoteTheme.accentSoft,
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: onLike,
+                              child: SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: Icon(
+                                  liked == false ? Icons.favorite_border_rounded : Icons.favorite_rounded,
+                                  size: 20,
+                                  color: GeoNoteTheme.accent,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    messagePreview(m),
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      height: 22 / 16,
+                      color: m.isLocked || m.isCapsulePending ? GeoNoteTheme.textSecondary : GeoNoteTheme.text,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    "$likes j'aime · ${m.commentsCount} commentaire${m.commentsCount > 1 ? 's' : ''} · Voir la note",
+                    style: const TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  final String label;
+  final VoidCallback onClear;
+
+  const _FilterChip({required this.label, required this.onClear});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: GeoNoteTheme.text,
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onClear,
+        child: Semantics(
+          button: true,
+          label: 'Filtre $label, toucher pour retirer',
+          excludeSemantics: true,
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.only(left: 16, right: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                const SizedBox(width: 6),
+                const Icon(Icons.close_rounded, size: 18, color: Colors.white),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorPill extends StatelessWidget {
+  final VoidCallback onRetry;
+  const _ErrorPill({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: GeoNoteTheme.surface,
+      shape: const StadiumBorder(),
+      elevation: 2,
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onRetry,
+        child: const SizedBox(
+          height: 44,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.cloud_off_rounded, size: 18, color: GeoNoteTheme.textSecondary),
+                SizedBox(width: 8),
+                Text('Notes indisponibles · ', style: TextStyle(fontSize: 14, color: GeoNoteTheme.text)),
+                Text('Réessayer',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: GeoNoteTheme.accentText)),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

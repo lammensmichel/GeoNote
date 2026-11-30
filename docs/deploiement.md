@@ -1,35 +1,27 @@
-# Mise en ligne — guide pas à pas
+# Production — guide d'exploitation
 
-Pour Michel. Le projet Vercel `geo-note` existe déjà : il est relié au dépôt,
-avec le dossier racine `backend` et le preset Go (`backend/vercel.json`).
-Neon et Upstash sont ajoutés dans l'onglet Storage.
+Pour Michel. GeoNote est **déjà en ligne** (29-30/11/2026) :
+
+| Partie | Projet Vercel | Adresse |
+|---|---|---|
+| API Go | `geo-note` (racine `backend`, preset Go) | https://geo-note-pi.vercel.app |
+| Appli web Flutter | `geonote-web` (racine `mobile`) | https://geonote-web-nine.vercel.app |
+
+Neon (PostGIS) et Upstash (Redis) sont reliés au projet `geo-note` dans
+l'onglet *Storage*. Les migrations 001 à 010 sont appliquées sur Neon.
+
+Ce guide sert à trois choses : appliquer les **prochaines migrations**,
+**vérifier** que l'API va bien, et **passer au domaine** définitif (#24).
 
 > Ne colle jamais une URL de base de données, un mot de passe ou une clé dans
 > un ticket, un commit ou un message. Ces valeurs restent dans Vercel.
 
-## 1. Vérifier les variables d'environnement (2 min)
+## 1. Après chaque fusion qui ajoute une migration
 
-Vercel → projet `geo-note` → *Settings* → *Environment Variables*.
-
-| Variable | Valeur | Qui la pose |
-|---|---|---|
-| `APP_ENV` | `production` | toi (déjà fait) |
-| `JWT_SECRET` | 48 caractères aléatoires (`openssl rand -base64 48`) | toi (déjà fait) |
-| `TRUSTED_IP_HEADER` | `X-Real-IP` | toi (déjà fait) |
-| `DATABASE_URL` | URL Neon **avec pooler** (hôte en `-pooler`) | Neon, automatiquement |
-| `DATABASE_URL_UNPOOLED` | URL Neon directe (sert uniquement aux migrations) | Neon, automatiquement |
-| `REDIS_URL` ou `KV_URL` | URL `rediss://…` d'Upstash | Upstash, automatiquement |
-| `DB_MAX_CONNS` | facultatif (5 par défaut en production) | — |
-| `CORS_ALLOWED_ORIGINS` | domaine de l'appli web, plus tard (#24) | toi |
-
-L'API accepte `REDIS_URL` ou, à défaut, `KV_URL`. Si aucune des deux n'existe
-mais que tu vois `KV_REST_API_URL`, l'intégration n'a pas donné d'URL `rediss://`.
-Dans la console Upstash, copie l'URL « Redis » (TCP, commence par `rediss://`)
-et crée la variable `REDIS_URL`.
-
-Après tout changement de variable : *Deployments* → dernier déploiement → *Redeploy*.
-
-## 2. Créer les tables sur Neon (5 min, une seule fois)
+Règle (#2) : toute PR qui ajoute un fichier dans `backend/migrations/` le
+signale en tête de sa description, et le journal (#1) le rappelle.
+**`make migrate` est lancé juste après la fusion**, avant que les nouvelles
+fonctions de l'API soient utilisées.
 
 Il faut `psql` (Mac : `brew install libpq && brew link --force libpq`).
 Le script marche avec le bash d'origine du Mac.
@@ -41,52 +33,89 @@ DATABASE_URL='<valeur de DATABASE_URL_UNPOOLED>' make migrate-status   # ce qui 
 DATABASE_URL='<valeur de DATABASE_URL_UNPOOLED>' make migrate          # tape « oui » pour confirmer
 ```
 
-Mets l'URL devant la commande, ne l'exporte pas. Ensuite, efface ces lignes
-de l'historique du terminal (elles contiennent le mot de passe de la base). Le script doit finir par
-« PostGIS est actif ». Les données de test (`--seed`) ne sont **jamais**
-chargées en production.
+- `DATABASE_URL_UNPOOLED` se copie dans Vercel → `geo-note` → *Settings* →
+  *Environment Variables* (connexion directe, sans pooler).
+- Mets l'URL devant la commande, ne l'exporte pas. Ensuite, efface ces lignes
+  de l'historique du terminal (elles contiennent le mot de passe de la base).
+- Le script n'applique que ce qui manque et finit par « PostGIS est actif ».
+- Les données de test (`--seed`) ne sont **jamais** chargées en production.
 
-À refaire après chaque fusion qui ajoute un fichier dans `backend/migrations/`
-(le journal #1 le signale).
+Détails et règles des migrations : `docs/migrations.md`.
 
-## 3. Vérifier que l'API tourne (1 min)
-
-Remplace `<url>` par l'adresse du projet (ex. `geo-note.vercel.app`) :
+## 2. Vérifier que l'API tourne (1 min)
 
 ```bash
-curl https://<url>/api/v1/health
-curl "https://<url>/api/v1/zone/version?lat=50.8467&lng=4.3525"
+curl https://geo-note-pi.vercel.app/api/v1/health
+curl "https://geo-note-pi.vercel.app/api/v1/zone/version?lat=50.8467&lng=4.3525"
 ```
 
-- `health` doit répondre OK.
-- `zone/version` doit renvoyer `{"success":true,"data":{"version":<nombre>}}` (0 sur une base neuve).
+- `health` doit répondre avec `db: connected`.
+- `zone/version` doit renvoyer `{"success":true,"data":{"version":<nombre>}}`.
 
-Dans Vercel → *Logs*, au démarrage :
+Dans Vercel → `geo-note` → *Logs*, au démarrage :
 
 | Message | Sens |
 |---|---|
 | `connecte a PostgreSQL + PostGIS (pool max 5)` | base OK |
 | `[cache] connecte a Redis …` | Redis OK |
-| `[cache] REDIS_URL/KV_URL absente, Redis desactive` | ni `REDIS_URL` ni `KV_URL` : voir l'étape 1 |
+| `[cache] REDIS_URL/KV_URL absente, Redis desactive` | ni `REDIS_URL` ni `KV_URL` : voir plus bas |
 | `[cache] REDIS_URL/KV_URL invalide, Redis desactive` | la variable existe mais n'est pas une URL `rediss://…` |
 | `configuration invalide:` puis `JWT_SECRET absent ou trop faible …` | secret absent ou trop court |
-| `configuration invalide:` puis `DATABASE_URL absente (URL Neon attendue)` | Neon pas relié au projet |
+| `configuration invalide:` puis `DATABASE_URL absente (URL Neon attendue)` | Neon plus relié au projet |
 | `ping DB echoue` | URL Neon fausse, ou base en veille trop longtemps (relancer) |
 
-## 4. Brancher l'appli sur l'API en ligne
+**Redis** : l'API lit `REDIS_URL` ou, à défaut, `KV_URL` (nom donné par
+certaines versions de l'intégration Upstash). Sans les deux, l'API tourne sans
+Redis : le temps réel et l'anti-abus ne sont plus partagés entre instances.
+Si tu ne vois que `KV_REST_API_URL`, copie dans la console Upstash l'URL
+« Redis » (TCP, commence par `rediss://`) et crée la variable `REDIS_URL`.
 
-L'adresse de l'API se choisit à la compilation :
+Après tout changement de variable : *Deployments* → dernier déploiement → *Redeploy*.
 
-```bash
-cd mobile
-flutter build web --dart-define=API_BASE_URL=https://<url>/api/v1
-```
+## 3. Variables d'environnement
 
-Sans `--dart-define`, l'appli vise l'API locale (Docker). Le déploiement
-automatique de la version web est la dernière case de #2.
+Projet `geo-note` (API) :
+
+| Variable | Valeur |
+|---|---|
+| `APP_ENV` | `production` |
+| `JWT_SECRET` | 48 caractères aléatoires (`openssl rand -base64 48`) |
+| `TRUSTED_IP_HEADER` | `X-Real-IP` |
+| `FIREBASE_PROJECT_ID` | identifiant du projet Firebase (« Continuer avec Google ») |
+| `DATABASE_URL` / `DATABASE_URL_UNPOOLED` | posées par Neon |
+| `REDIS_URL` ou `KV_URL` | posée par Upstash |
+| `CORS_ALLOWED_ORIGINS` | adresse(s) exacte(s) de l'appli web (`https://…`), séparées par des virgules |
+| `DB_MAX_CONNS` | facultatif (5 par défaut en production) |
+
+Projet `geonote-web` (appli) : `API_URL` = adresse de l'API suivie de
+`/api/v1`. L'appli la lit à la compilation (`--dart-define=API_URL=…`, voir
+`mobile/scripts/vercel-build.sh`). Sans `API_URL`, l'appli vise l'API locale (Docker).
+`FIREBASE_AUTH_DOMAIN` = domaine de l'appli elle-même (aujourd'hui
+`geonote-web-nine.vercel.app`), pour que « Continuer avec Google » marche
+dans Firefox et Safari.
+
+## 4. Passage au domaine définitif (#24)
+
+Quand le domaine est acheté (dépense : décision de Michel) :
+
+1. Vercel → `geonote-web` → *Settings* → *Domains* : ajouter le domaine de
+   l'appli (par ex. `app.<domaine>`) et suivre les instructions DNS.
+2. Vercel → `geo-note` → *Domains* : ajouter le domaine de l'API (par ex.
+   `api.<domaine>`).
+3. `geo-note` : ajouter l'adresse de l'appli à `CORS_ALLOWED_ORIGINS`
+   (garder l'ancienne le temps de la transition), puis *Redeploy*.
+4. `geonote-web` : mettre `API_URL=https://api.<domaine>/api/v1` et
+   `FIREBASE_AUTH_DOMAIN=app.<domaine>` (la connexion Google passe par le
+   domaine de l'appli, voir les redirections de `mobile/vercel.json`), puis *Redeploy*.
+5. « Continuer avec Google », sinon la connexion est refusée :
+   - Firebase → *Authentication* → *Settings* → *Authorized domains* :
+     ajouter `app.<domaine>` ;
+   - Google Cloud → *APIs & Services* → *Credentials* → client OAuth web :
+     ajouter l'URI de redirection `https://app.<domaine>/__/auth/handler`.
+6. Refaire l'étape 2 avec la nouvelle adresse, puis tester la connexion
+   Google dans Firefox et Safari.
 
 ## 5. Avant la première vente
 
 - Passer Vercel en **Pro** : l'offre Hobby est réservée à un usage non commercial.
-- Publier les CGU et la politique de confidentialité (#4).
-- Firebase (notifications push) : ticket #12.
+- Publier les CGU et la politique de confidentialité définitives (#4).
