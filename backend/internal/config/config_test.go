@@ -62,7 +62,7 @@ func TestRedisOptionsFastTimeouts(t *testing.T) {
 
 // clearEnv neutralise les variables lues par Load pour un test isole.
 func clearEnv(t *testing.T) {
-	for _, k := range []string{"VERCEL", "APP_ENV", "DATABASE_URL", "JWT_SECRET", "DB_MAX_CONNS", "CORS_ALLOWED_ORIGINS"} {
+	for _, k := range []string{"VERCEL", "APP_ENV", "DATABASE_URL", "JWT_SECRET", "DB_MAX_CONNS", "CORS_ALLOWED_ORIGINS", "REDIS_URL", "KV_URL"} {
 		t.Setenv(k, "")
 	}
 }
@@ -209,4 +209,38 @@ func contains(list []string, s string) bool {
 		}
 	}
 	return false
+}
+
+func TestRedisURLFallsBackToKVURL(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("REDIS_URL", "")
+	t.Setenv("KV_URL", "rediss://default:pw@eu1-kv.upstash.io:6379")
+	if got := Load().RedisURL; got != "rediss://default:pw@eu1-kv.upstash.io:6379" {
+		t.Fatalf("KV_URL ignoree: %q", got)
+	}
+	t.Setenv("REDIS_URL", "rediss://default:pw@eu1-main.upstash.io:6379")
+	if got := Load().RedisURL; got != "rediss://default:pw@eu1-main.upstash.io:6379" {
+		t.Fatalf("REDIS_URL doit gagner: %q", got)
+	}
+}
+
+func TestRedisOptionsDeployedWithoutURL(t *testing.T) {
+	c := &Config{Deployed: true, RedisAddr: "localhost:6379"}
+	if o, err := c.RedisOptions(); err == nil || o != nil {
+		t.Fatalf("en production sans URL Redis, une erreur claire est attendue (opts=%v, err=%v)", o, err)
+	}
+}
+
+func TestRedisOptionsDeployedWithRemoteAddr(t *testing.T) {
+	c := &Config{Deployed: true, RedisAddr: "redis:6379"}
+	o, err := c.RedisOptions()
+	if err != nil || o == nil || o.Addr != "redis:6379" {
+		t.Fatalf("un REDIS_ADDR distant doit rester accepte en production (opts=%v, err=%v)", o, err)
+	}
+	for _, a := range []string{"localhost:6379", "127.0.0.1:6379", "[::1]:6379", ""} {
+		c := &Config{Deployed: true, RedisAddr: a}
+		if _, err := c.RedisOptions(); err == nil {
+			t.Fatalf("%q : erreur attendue en production", a)
+		}
+	}
 }

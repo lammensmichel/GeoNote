@@ -121,7 +121,11 @@ is_seed() {
 }
 
 # Liste des migrations, triee par nom (001_, 002_, ...).
-mapfile -t FILES < <(find "$MIGRATIONS_DIR" -maxdepth 1 -type f -name '*.up.sql' | LC_ALL=C sort)
+# Boucle plutot que mapfile : le bash 3.2 livre avec macOS n'a pas mapfile.
+FILES=()
+while IFS= read -r f; do
+  FILES+=("$f")
+done < <(find "$MIGRATIONS_DIR" -maxdepth 1 -type f -name '*.up.sql' | LC_ALL=C sort)
 if [[ ${#FILES[@]} -eq 0 ]]; then
   echo "Aucune migration trouvee dans $MIGRATIONS_DIR." >&2
   exit 1
