@@ -84,3 +84,19 @@ func (r DeleteAccountRequest) Validate() map[string]string {
 	}
 	return errs
 }
+
+// FirebaseLoginRequest : POST /api/v1/auth/firebase. Le consentement n'est
+// exige que si un compte doit etre cree (meme regle que RegisterRequest).
+type FirebaseLoginRequest struct {
+	IDToken      string `json:"id_token"`
+	AcceptTerms  bool   `json:"accept_terms"`
+	AgeConfirmed bool   `json:"age_confirmed"`
+}
+
+func (r FirebaseLoginRequest) Validate() map[string]string {
+	errs := make(map[string]string)
+	if r.IDToken == "" {
+		errs["id_token"] = "requis"
+	}
+	return errs
+}

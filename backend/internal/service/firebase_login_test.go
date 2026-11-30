@@ -1,0 +1,284 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/mimi6060/GeoNote/backend/internal/firebaseauth"
+	"github.com/mimi6060/GeoNote/backend/internal/model"
+	"github.com/mimi6060/GeoNote/backend/internal/repository"
+)
+
+// memAccount is one row of the fake users table.
+type memAccount struct {
+	user        model.User
+	hash        string
+	firebaseUID string
+	provider    string
+}
+
+// memAccounts is an in-memory users table implementing UserStore and
+// FirebaseUserStore with the same unique rules as PostgreSQL.
+type memAccounts struct {
+	rows   []*memAccount
+	nextID int
+}
+
+func (m *memAccounts) find(pred func(*memAccount) bool) *memAccount {
+	for _, a := range m.rows {
+		if pred(a) {
+			return a
+		}
+	}
+	return nil
+}
+
+func (m *memAccounts) Create(_ context.Context, u *model.User) error {
+	return m.insert(u, u.PasswordHash, "", "email")
+}
+func (m *memAccounts) insert(u *model.User, hash, uid, provider string) error {
+	if m.find(func(a *memAccount) bool { return a.user.Username == u.Username }) != nil {
+		return repository.ErrUsernameTaken
+	}
+	if m.find(func(a *memAccount) bool { return strings.EqualFold(a.user.Email, u.Email) }) != nil {
+		return repository.ErrUserExists
+	}
+	if uid != "" && m.find(func(a *memAccount) bool { return a.firebaseUID == uid }) != nil {
+		return repository.ErrFirebaseUIDTaken
+	}
+	m.nextID++
+	u.ID = "id" + string(rune('0'+m.nextID))
+	u.CreatedAt = time.Now()
+	m.rows = append(m.rows, &memAccount{user: *u, hash: hash, firebaseUID: uid, provider: provider})
+	return nil
+}
+func (m *memAccounts) GetByEmail(_ context.Context, email string) (*model.User, error) {
+	a := m.find(func(a *memAccount) bool { return a.user.Email == email })
+	if a == nil {
+		return nil, repository.ErrNotFound
+	}
+	u := a.user
+	u.PasswordHash = a.hash
+	return &u, nil
+}
+func (m *memAccounts) GetByID(_ context.Context, id string) (*model.User, error) {
+	a := m.find(func(a *memAccount) bool { return a.user.ID == id })
+	if a == nil {
+		return nil, repository.ErrNotFound
+	}
+	u := a.user
+	return &u, nil
+}
+func (m *memAccounts) GetPasswordHash(_ context.Context, id string) (string, error) {
+	a := m.find(func(a *memAccount) bool { return a.user.ID == id })
+	if a == nil {
+		return "", repository.ErrNotFound
+	}
+	return a.hash, nil
+}
+func (m *memAccounts) Delete(context.Context, string) error { return nil }
+
+func (m *memAccounts) GetByFirebaseUID(_ context.Context, uid string) (*model.User, error) {
+	a := m.find(func(a *memAccount) bool { return a.firebaseUID == uid })
+	if a == nil {
+		return nil, repository.ErrNotFound
+	}
+	u := a.user
+	return &u, nil
+}
+func (m *memAccounts) LinkFirebaseByEmail(_ context.Context, email, uid string) (*model.User, error) {
+	a := m.find(func(a *memAccount) bool { return strings.EqualFold(a.user.Email, email) && a.firebaseUID == "" })
+	if a == nil {
+		return nil, repository.ErrNotFound
+	}
+	a.firebaseUID = uid
+	u := a.user
+	return &u, nil
+}
+func (m *memAccounts) CreateExternal(_ context.Context, u *model.User, uid, provider string) error {
+	return m.insert(u, "", uid, provider)
+}
+
+// fakeVerifier accepts "ok" and returns its identity.
+type fakeVerifier struct{ id firebaseauth.Identity }
+
+func (f fakeVerifier) Verify(_ context.Context, tok string) (*firebaseauth.Identity, error) {
+	if tok != "ok" {
+		return nil, firebaseauth.ErrInvalidToken
+	}
+	id := f.id
+	return &id, nil
+}
+
+func newFirebaseService(t *testing.T, id firebaseauth.Identity) (*AuthService, *memAccounts) {
+	t.Helper()
+	store := &memAccounts{}
+	hash, err := bcrypt.GenerateFromPassword([]byte("password123"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Create(context.Background(), &model.User{Username: "alice", Email: "alice@example.com", PasswordHash: string(hash)}); err != nil {
+		t.Fatal(err)
+	}
+	svc := NewAuthService(store, "secret", time.Hour)
+	svc.EnableFirebase(fakeVerifier{id: id}, store)
+	return svc, store
+}
+
+var consent = model.FirebaseLoginRequest{IDToken: "ok", AcceptTerms: true, AgeConfirmed: true}
+
+func TestFirebaseLoginDisabled(t *testing.T) {
+	svc := NewAuthService(&memAccounts{}, "secret", time.Hour)
+	if svc.FirebaseEnabled() {
+		t.Fatal("enabled without EnableFirebase")
+	}
+	if _, err := svc.FirebaseLogin(context.Background(), consent); !errors.Is(err, ErrExternalAuthDisabled) {
+		t.Fatalf("got %v, want ErrExternalAuthDisabled", err)
+	}
+}
+
+func TestFirebaseLoginInvalidToken(t *testing.T) {
+	svc, _ := newFirebaseService(t, firebaseauth.Identity{UID: "g1", Email: "new@example.com", EmailVerified: true})
+	req := consent
+	req.IDToken = "forged"
+	if _, err := svc.FirebaseLogin(context.Background(), req); !errors.Is(err, ErrInvalidExternalToken) {
+		t.Fatalf("got %v, want ErrInvalidExternalToken", err)
+	}
+}
+
+func TestFirebaseLoginLinksVerifiedEmail(t *testing.T) {
+	svc, store := newFirebaseService(t, firebaseauth.Identity{
+		UID: "g1", Email: "Alice@Example.com", EmailVerified: true, Name: "Alice M", Provider: "google.com",
+	})
+	// No consent needed: the account already exists.
+	resp, err := svc.FirebaseLogin(context.Background(), model.FirebaseLoginRequest{IDToken: "ok"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Token == "" || resp.User.Username != "alice" {
+		t.Fatalf("not logged into the existing account: %+v", resp.User)
+	}
+	if len(store.rows) != 1 || store.rows[0].firebaseUID != "g1" {
+		t.Fatal("existing account must be linked, not duplicated")
+	}
+	// The password still works: linking does not change it.
+	if _, err := svc.Login(context.Background(), model.LoginRequest{Email: "alice@example.com", Password: "password123"}); err != nil {
+		t.Fatalf("password login broken after linking: %v", err)
+	}
+
+	// Next time, found by firebase_uid.
+	if resp2, err := svc.FirebaseLogin(context.Background(), model.FirebaseLoginRequest{IDToken: "ok"}); err != nil || resp2.User.ID != resp.User.ID {
+		t.Fatalf("second login: %v %+v", err, resp2)
+	}
+}
+
+func TestFirebaseLoginNeverLinksUnverifiedEmail(t *testing.T) {
+	svc, store := newFirebaseService(t, firebaseauth.Identity{UID: "g1", Email: "alice@example.com", EmailVerified: false})
+
+	_, err := svc.FirebaseLogin(context.Background(), consent)
+	if !errors.Is(err, ErrExternalEmailInUse) {
+		t.Fatalf("got %v, want ErrExternalEmailInUse", err)
+	}
+	if store.rows[0].firebaseUID != "" || len(store.rows) != 1 {
+		t.Fatal("an unverified email must never be linked to an existing account")
+	}
+}
+
+func TestFirebaseLoginCreatesAccount(t *testing.T) {
+	svc, store := newFirebaseService(t, firebaseauth.Identity{
+		UID: "g2", Email: "bob@example.com", EmailVerified: true, Name: "Bob", Provider: "google.com",
+	})
+
+	// New account without consent: refused, nothing created.
+	for _, req := range []model.FirebaseLoginRequest{
+		{IDToken: "ok"},
+		{IDToken: "ok", AcceptTerms: true},
+		{IDToken: "ok", AgeConfirmed: true},
+	} {
+		if _, err := svc.FirebaseLogin(context.Background(), req); !errors.Is(err, ErrConsentRequired) {
+			t.Fatalf("%+v: got %v, want ErrConsentRequired", req, err)
+		}
+	}
+	if len(store.rows) != 1 {
+		t.Fatal("account created without consent")
+	}
+
+	resp, err := svc.FirebaseLogin(context.Background(), consent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.User.Username != "bob" || resp.User.Email != "bob@example.com" || resp.Token == "" {
+		t.Fatalf("unexpected account: %+v", resp)
+	}
+	created := store.rows[1]
+	if created.hash != "" || created.firebaseUID != "g2" || created.provider != "google.com" {
+		t.Fatalf("unexpected row: %+v", created)
+	}
+
+	// Empty password: password login must be refused, whatever is typed.
+	for _, pw := range []string{"", "x", "password123"} {
+		if _, err := svc.Login(context.Background(), model.LoginRequest{Email: "bob@example.com", Password: pw}); err == nil {
+			t.Fatalf("password login accepted for a Google account (password %q)", pw)
+		}
+	}
+}
+
+func TestFirebaseLoginUsernameTaken(t *testing.T) {
+	// "Alice" is taken by the password account; the new user gets a suffix.
+	svc, _ := newFirebaseService(t, firebaseauth.Identity{UID: "g3", Email: "other@example.com", EmailVerified: true, Name: "Alice"})
+	resp, err := svc.FirebaseLogin(context.Background(), consent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`^alice_\d{4}$`).MatchString(resp.User.Username) {
+		t.Fatalf("username %q, want alice_NNNN", resp.User.Username)
+	}
+}
+
+func TestLoginRefusesEmptyPasswordHash(t *testing.T) {
+	store := &memAccounts{}
+	if err := store.Create(context.Background(), &model.User{Username: "nopw", Email: "nopw@example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	svc := NewAuthService(store, "secret", time.Hour)
+	for _, pw := range []string{"", " ", "anything"} {
+		if _, err := svc.Login(context.Background(), model.LoginRequest{Email: "nopw@example.com", Password: pw}); err == nil {
+			t.Fatalf("login accepted with empty hash and password %q", pw)
+		}
+	}
+	if err := svc.DeleteAccount(context.Background(), "id1", ""); !errors.Is(err, ErrWrongPassword) {
+		t.Fatalf("delete with empty hash: got %v, want ErrWrongPassword", err)
+	}
+}
+
+func TestDeriveUsername(t *testing.T) {
+	valid := regexp.MustCompile(`^[a-zA-Z0-9_]{3,30}$`)
+	tests := []struct{ name, email, want string }{
+		{"Alice Martin", "a@x.com", "alice_martin"},
+		{"Éloïse Dupré-Leçon", "e@x.com", "eloise_dupre_lecon"},
+		{"", "jean.pierre+geo@gmail.com", "jean_pierre_geo"},
+		{"李明", "li.ming@x.com", "li_ming"},
+		{"李明", "张@x.com", "user"},
+		{"Al", "a@x.com", "al_"},
+		{"  __ Bob __  ", "b@x.com", "bob"},
+		{strings.Repeat("abcdefghij", 5), "x@x.com", "abcdefghijabcdefghijabcde"},
+		{"aaaaaaaaaaaaaaaaaaaaaaaa b", "x@x.com", "aaaaaaaaaaaaaaaaaaaaaaaa"},
+	}
+	for _, tc := range tests {
+		got := DeriveUsername(tc.name, tc.email)
+		if got != tc.want {
+			t.Errorf("DeriveUsername(%q, %q) = %q, want %q", tc.name, tc.email, got, tc.want)
+		}
+		for attempt := 0; attempt < 3; attempt++ {
+			if c := usernameCandidate(got, attempt); !valid.MatchString(c) {
+				t.Errorf("candidate %q does not match the users constraint", c)
+			}
+		}
+	}
+}

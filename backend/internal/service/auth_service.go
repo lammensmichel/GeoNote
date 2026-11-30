@@ -35,6 +35,7 @@ type AuthService struct {
 	jwtSecret        []byte
 	jwtExpiry        time.Duration
 	onAccountDeleted func(ctx context.Context)
+	firebase         *firebaseLogin
 }
 
 func NewAuthService(userRepo UserStore, secret string, expiry time.Duration) *AuthService {
@@ -80,6 +81,12 @@ func (s *AuthService) Login(ctx context.Context, req model.LoginRequest) (*model
 		return nil, errors.New("identifiants invalides")
 	}
 
+	// Comptes crees par Google (ou autre fournisseur externe) : pas de mot
+	// de passe, donc jamais de connexion par mot de passe. bcrypt refuse
+	// deja un hash vide, mais on ne depend pas de ce detail.
+	if user.PasswordHash == "" {
+		return nil, errors.New("identifiants invalides")
+	}
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
 		return nil, errors.New("identifiants invalides")
 	}

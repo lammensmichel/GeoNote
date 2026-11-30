@@ -71,6 +71,47 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, resp)
 }
 
+// FirebaseLogin handles POST /api/v1/auth/firebase: sign-in with a
+// Firebase ID token (Google today). Body: {"id_token", "accept_terms",
+// "age_confirmed"}; consent is only required when an account is created.
+// Same response as Login.
+func (h *AuthHandler) FirebaseLogin(w http.ResponseWriter, r *http.Request) {
+	if !h.svc.FirebaseEnabled() {
+		WriteError(w, http.StatusServiceUnavailable, "EXTERNAL_AUTH_DISABLED", "Connexion externe non configuree")
+		return
+	}
+
+	var req model.FirebaseLoginRequest
+	if err := DecodeJSON(r, &req); err != nil {
+		WriteError(w, http.StatusBadRequest, "INVALID_JSON", "JSON invalide")
+		return
+	}
+	if errs := req.Validate(); len(errs) > 0 {
+		WriteValidationError(w, errs)
+		return
+	}
+
+	resp, err := h.svc.FirebaseLogin(r.Context(), req)
+	switch {
+	case err == nil:
+		WriteJSON(w, http.StatusOK, resp)
+	case errors.Is(err, service.ErrExternalAuthDisabled):
+		WriteError(w, http.StatusServiceUnavailable, "EXTERNAL_AUTH_DISABLED", "Connexion externe non configuree")
+	case errors.Is(err, service.ErrInvalidExternalToken):
+		log.Printf("firebase login: %v", err)
+		WriteError(w, http.StatusUnauthorized, "INVALID_TOKEN", "Connexion refusee, reessayez")
+	case errors.Is(err, service.ErrConsentRequired):
+		WriteError(w, http.StatusBadRequest, "CONSENT_REQUIRED", "Acceptez les conditions et confirmez avoir 16 ans ou plus")
+	case errors.Is(err, service.ErrExternalEmailMissing):
+		WriteError(w, http.StatusBadRequest, "EMAIL_REQUIRED", "Votre compte ne fournit pas d'adresse e-mail")
+	case errors.Is(err, service.ErrExternalEmailInUse):
+		WriteError(w, http.StatusConflict, "EMAIL_IN_USE", "Un compte GeoNote existe deja avec cet e-mail : connectez-vous avec votre mot de passe")
+	default:
+		log.Printf("firebase login: %v", err)
+		WriteError(w, http.StatusInternalServerError, "LOGIN_FAILED", "Connexion impossible, reessayez plus tard")
+	}
+}
+
 func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r.Context())
 	user, err := h.svc.GetUser(r.Context(), userID)
