@@ -4,6 +4,10 @@ backend/geonote
 backend/coverage.out
 backend/.env
 
+# Redis (sauvegardes locales de redis-server)
+*.rdb
+*.aof
+
 # Flutter
 mobile/.dart_tool/
 mobile/.flutter-plugins
