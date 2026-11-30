@@ -15,6 +15,7 @@ import (
 
 	"github.com/mimi6060/GeoNote/backend/internal/cache"
 	"github.com/mimi6060/GeoNote/backend/internal/config"
+	"github.com/mimi6060/GeoNote/backend/internal/firebaseauth"
 	"github.com/mimi6060/GeoNote/backend/internal/handler"
 	"github.com/mimi6060/GeoNote/backend/internal/middleware"
 	"github.com/mimi6060/GeoNote/backend/internal/repository"
@@ -70,6 +71,12 @@ func main() {
 	// ---- Services ----
 	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret, cfg.JWTExpiry)
 	authSvc.OnAccountDeleted(redisCache.InvalidateZone)
+	if cfg.FirebaseProjectID != "" {
+		authSvc.EnableFirebase(firebaseauth.NewVerifier(cfg.FirebaseProjectID), userRepo)
+		log.Printf("connexion Firebase active (projet %s)", cfg.FirebaseProjectID)
+	} else {
+		log.Printf("FIREBASE_PROJECT_ID absent : POST /auth/firebase repond 503")
+	}
 	messageSvc := service.NewMessageService(messageRepo, gamRepo, interactionRepo, redisCache, zones)
 	interactionSvc := service.NewInteractionService(interactionRepo, zones)
 	gamSvc := service.NewGamificationService(gamRepo)
@@ -103,6 +110,7 @@ func main() {
 		// Auth (public)
 		r.Post("/auth/register", authH.Register)
 		r.Post("/auth/login", authH.Login)
+		r.Post("/auth/firebase", authH.FirebaseLogin) // Google via Firebase Authentication
 
 		// Public routes with optional auth
 		r.Group(func(r chi.Router) {

@@ -341,15 +341,15 @@ Future<T?> showGnSheet<T>(
 }
 
 /// Message discret en bas de l'ecran.
-void showToast(BuildContext context, String text) {
+void showToast(BuildContext context, String text, {Duration duration = const Duration(seconds: 2)}) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
   messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 2)));
+    ..showSnackBar(SnackBar(content: Text(text), duration: duration));
 }
 
-/// Pour les connexions Apple / Google / Facebook, pas encore branchees.
+/// Pour les connexions Apple et Facebook, pas encore branchees.
 void showSoon(BuildContext context) => showToast(context, 'Bientôt disponible');
 
 // ---- Textes ----

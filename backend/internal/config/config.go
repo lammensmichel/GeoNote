@@ -56,6 +56,9 @@ type Config struct {
 	// TrustedIPHeader : en-tete ecrit par le proxy devant l'API et donnant
 	// l'IP du client (ex. "X-Real-IP" sur Vercel). Vide = on garde RemoteAddr.
 	TrustedIPHeader string
+	// FirebaseProjectID : projet Firebase dont on accepte les jetons
+	// (POST /auth/firebase). Vide = connexion externe desactivee (503).
+	FirebaseProjectID string
 }
 
 func Load() *Config {
@@ -104,6 +107,7 @@ func Load() *Config {
 		RedisDB:            redisDB,
 		CacheTTL:           cacheTTL,
 		TrustedIPHeader:    getEnv("TRUSTED_IP_HEADER", ""),
+		FirebaseProjectID:  strings.TrimSpace(getEnv("FIREBASE_PROJECT_ID", "")),
 	}
 }
 

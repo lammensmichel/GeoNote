@@ -5,6 +5,7 @@ import '../config/theme.dart';
 import '../models/message.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
+import '../services/external_sign_in.dart';
 import '../widgets/auth_buttons.dart';
 import '../widgets/message_popup.dart';
 import '../widgets/ui.dart';
@@ -159,8 +160,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Suppression definitive du compte (RGPD) : confirmation par mot de passe.
+  /// Suppression definitive du compte (RGPD) : confirmation par mot de
+  /// passe, ou par une reconnexion Google pour un compte sans mot de passe.
   Future<void> _confirmDeleteAccount() async {
+    final user = context.read<AuthProvider>().user;
+    if (user != null && !user.hasPassword) return _confirmDeleteGoogleAccount();
+
     final controller = TextEditingController();
     String? error;
     bool busy = false;
@@ -229,6 +234,77 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
     controller.dispose();
+  }
+
+  Future<void> _confirmDeleteGoogleAccount() async {
+    String? error;
+    bool busy = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Supprimer mon compte ?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Votre compte, vos notes, commentaires, réactions et badges seront '
+                'supprimés définitivement. Cette action est irréversible.',
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Pour confirmer, reconnectez-vous avec Google.',
+                style: TextStyle(color: GeoNoteTheme.textSecondary),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                Text(error!, style: const TextStyle(color: GeoNoteTheme.error)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: busy ? null : () => Navigator.of(dialogContext).pop(),
+              style: TextButton.styleFrom(foregroundColor: GeoNoteTheme.textMuted),
+              child: const Text('Annuler'),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: GeoNoteTheme.error),
+              onPressed: busy
+                  ? null
+                  : () async {
+                      setDialogState(() {
+                        busy = true;
+                        error = null;
+                      });
+                      try {
+                        await context.read<AuthProvider>().deleteAccountWithGoogle();
+                        if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+                        return;
+                      } on ExternalSignInCancelled {
+                        // Fenetre Google fermee : on reste sur la confirmation.
+                      } on ExternalSignInException catch (e) {
+                        error = e.message;
+                      } on ApiException catch (e) {
+                        error = switch (e.code) {
+                          'WRONG_ACCOUNT' => 'Choisissez le compte Google utilisé pour GeoNote.',
+                          'REAUTH_REQUIRED' => 'Reconnectez-vous avec Google, puis réessayez.',
+                          _ => e.message,
+                        };
+                      } catch (_) {
+                        error = 'Erreur réseau, réessayez';
+                      }
+                      if (dialogContext.mounted) setDialogState(() => busy = false);
+                    },
+              child: const Text('Confirmer avec Google', style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
