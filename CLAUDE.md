@@ -123,7 +123,7 @@ mobile/
 - Token bucket rate limiter (10 req/s, burst 20) per client IP
 - Anti-spam: 1 message per cooldown per user (`postCooldown` in `cmd/server/limiters.go`, currently 5s)
 - Rate limiter + anti-spam state lives in Redis (`internal/ratelimit`), shared across instances; falls back to in-memory for 10s if Redis errors
-- Redis config: `REDIS_URL` (e.g. Upstash `rediss://…`) wins over `REDIS_ADDR`/`REDIS_PASSWORD`/`REDIS_DB`
+- Redis config: `REDIS_URL` (e.g. Upstash `rediss://…`) wins over `REDIS_ADDR`/`REDIS_PASSWORD`/`REDIS_DB`; empty `REDIS_URL` falls back to `KV_URL` (Vercel/Upstash name). Deployed mode with no URL and a local `REDIS_ADDR` = Redis disabled (`REDIS_URL/KV_URL absente` in logs). Ops guide: `docs/deploiement.md`
 - Client IP: only the header named in `TRUSTED_IP_HEADER` is trusted (e.g. `X-Real-IP` on Vercel); empty = connection address
 - Vercel: `backend/vercel.json` (`"framework": "go"`, Root Directory `backend`, entry `cmd/server/main.go`, listens on `PORT`)
 - Deployed mode (`VERCEL` set or `APP_ENV=production`): startup refuses dev `JWT_SECRET`/`DATABASE_URL` and CORS wildcards; CORS origins come only from `CORS_ALLOWED_ORIGINS` (empty = no browser origin, see `middleware.CORS`); pgx pool size `DB_MAX_CONNS` (default 10 local, 5 deployed). Set `APP_ENV=production` on Vercel too

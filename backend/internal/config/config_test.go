@@ -230,3 +230,17 @@ func TestRedisOptionsDeployedWithoutURL(t *testing.T) {
 		t.Fatalf("en production sans URL Redis, une erreur claire est attendue (opts=%v, err=%v)", o, err)
 	}
 }
+
+func TestRedisOptionsDeployedWithRemoteAddr(t *testing.T) {
+	c := &Config{Deployed: true, RedisAddr: "redis:6379"}
+	o, err := c.RedisOptions()
+	if err != nil || o == nil || o.Addr != "redis:6379" {
+		t.Fatalf("un REDIS_ADDR distant doit rester accepte en production (opts=%v, err=%v)", o, err)
+	}
+	for _, a := range []string{"localhost:6379", "127.0.0.1:6379", "[::1]:6379", ""} {
+		c := &Config{Deployed: true, RedisAddr: a}
+		if _, err := c.RedisOptions(); err == nil {
+			t.Fatalf("%q : erreur attendue en production", a)
+		}
+	}
+}

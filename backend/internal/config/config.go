@@ -185,9 +185,10 @@ func (c *Config) RedisOptions() (*redis.Options, error) {
 		}
 		return withFastTimeouts(opts), nil
 	}
-	if c.Deployed {
+	if c.Deployed && isLocalRedisAddr(c.RedisAddr) {
 		// En production il n'y a pas de Redis local : le dire clairement
-		// plutot que d'essayer localhost:6379.
+		// plutot que d'essayer localhost:6379. Un REDIS_ADDR distant
+		// (ex. redis:6379 hors Vercel) reste accepte.
 		return nil, fmt.Errorf("REDIS_URL/KV_URL absente")
 	}
 	return withFastTimeouts(&redis.Options{
@@ -195,6 +196,17 @@ func (c *Config) RedisOptions() (*redis.Options, error) {
 		Password: c.RedisPassword,
 		DB:       c.RedisDB,
 	}), nil
+}
+
+// isLocalRedisAddr indique une adresse Redis sur la machine elle-meme
+// (la valeur par defaut de developpement).
+func isLocalRedisAddr(addr string) bool {
+	host := addr
+	if i := strings.LastIndex(addr, ":"); i >= 0 {
+		host = addr[:i]
+	}
+	host = strings.Trim(host, "[]")
+	return host == "" || host == "localhost" || host == "127.0.0.1" || host == "::1"
 }
 
 // withFastTimeouts evite qu'un Redis lent bloque les requetes HTTP.

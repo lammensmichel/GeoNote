@@ -8,7 +8,8 @@ Pour Michel. GeoNote est **déjà en ligne** (29-30/11/2026) :
 | Appli web Flutter | `geonote-web` (racine `mobile`) | https://geonote-web-nine.vercel.app |
 
 Neon (PostGIS) et Upstash (Redis) sont reliés au projet `geo-note` dans
-l'onglet *Storage*. Les migrations 001 à 010 sont appliquées sur Neon.
+l'onglet *Storage*. Les migrations 001 à 010 sont appliquées sur Neon
+(sauf 002, données de test, jamais chargée en production).
 
 Ce guide sert à trois choses : appliquer les **prochaines migrations**,
 **vérifier** que l'API va bien, et **passer au domaine** définitif (#24).
@@ -59,14 +60,17 @@ Dans Vercel → `geo-note` → *Logs*, au démarrage :
 | `connecte a PostgreSQL + PostGIS (pool max 5)` | base OK |
 | `[cache] connecte a Redis …` | Redis OK |
 | `[cache] REDIS_URL/KV_URL absente, Redis desactive` | ni `REDIS_URL` ni `KV_URL` : voir plus bas |
-| `[cache] REDIS_URL/KV_URL invalide, Redis desactive` | la variable existe mais n'est pas une URL `rediss://…` |
+| `[cache] REDIS_URL/KV_URL invalide, Redis desactive` | la variable existe mais n'est pas une URL `redis://…` ou `rediss://…` |
+| `[cache] Redis indisponible (<hôte>), cache desactive: …` | URL correcte mais Upstash ne répond pas (mot de passe, base supprimée) |
 | `configuration invalide:` puis `JWT_SECRET absent ou trop faible …` | secret absent ou trop court |
 | `configuration invalide:` puis `DATABASE_URL absente (URL Neon attendue)` | Neon plus relié au projet |
+| `connexion DB impossible: DATABASE_URL invalide` | `DATABASE_URL` mal copiée |
 | `ping DB echoue` | URL Neon fausse, ou base en veille trop longtemps (relancer) |
 
 **Redis** : l'API lit `REDIS_URL` ou, à défaut, `KV_URL` (nom donné par
 certaines versions de l'intégration Upstash). Sans les deux, l'API tourne sans
-Redis : le temps réel et l'anti-abus ne sont plus partagés entre instances.
+Redis : le temps réel et l'anti-abus ne sont plus partagés entre instances
+(la ligne `[cache] Redis non configure, cache desactive` suit alors l'erreur).
 Si tu ne vois que `KV_REST_API_URL`, copie dans la console Upstash l'URL
 « Redis » (TCP, commence par `rediss://`) et crée la variable `REDIS_URL`.
 
@@ -89,10 +93,15 @@ Projet `geo-note` (API) :
 
 Projet `geonote-web` (appli) : `API_URL` = adresse de l'API suivie de
 `/api/v1`. L'appli la lit à la compilation (`--dart-define=API_URL=…`, voir
-`mobile/scripts/vercel-build.sh`). Sans `API_URL`, l'appli vise l'API locale (Docker).
-`FIREBASE_AUTH_DOMAIN` = domaine de l'appli elle-même (aujourd'hui
-`geonote-web-nine.vercel.app`), pour que « Continuer avec Google » marche
-dans Firefox et Safari.
+`mobile/scripts/vercel-build.sh`). Sur Vercel, sans `API_URL`, le script vise
+`https://geo-note-pi.vercel.app/api/v1` ; un `flutter build` lancé à la main
+sans `--dart-define` vise l'API locale (Docker).
+
+`FIREBASE_AUTH_DOMAIN` doit valoir le domaine de l'appli elle-même
+(aujourd'hui `geonote-web-nine.vercel.app`) pour que « Continuer avec Google »
+marche dans Firefox et Safari. **À vérifier dans Vercel** : sans cette
+variable, le script prend `geonote-b77a6.firebaseapp.com`, et la connexion
+Google peut échouer dans ces navigateurs.
 
 ## 4. Passage au domaine définitif (#24)
 
