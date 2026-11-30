@@ -101,13 +101,14 @@ func Load() *Config {
 		DatabaseURL:        getEnv("DATABASE_URL", defaultDatabaseURL),
 		JWTSecret:          getEnv("JWT_SECRET", defaultJWTSecret),
 		JWTExpiry:          expiry,
-		RedisURL:           getEnv("REDIS_URL", ""),
-		RedisAddr:          getEnv("REDIS_ADDR", "localhost:6379"),
-		RedisPassword:      getEnv("REDIS_PASSWORD", ""),
-		RedisDB:            redisDB,
-		CacheTTL:           cacheTTL,
-		TrustedIPHeader:    getEnv("TRUSTED_IP_HEADER", ""),
-		FirebaseProjectID:  strings.TrimSpace(getEnv("FIREBASE_PROJECT_ID", "")),
+		// Upstash via le Marketplace Vercel peut fournir l'URL sous KV_URL.
+		RedisURL:          getEnv("REDIS_URL", getEnv("KV_URL", "")),
+		RedisAddr:         getEnv("REDIS_ADDR", "localhost:6379"),
+		RedisPassword:     getEnv("REDIS_PASSWORD", ""),
+		RedisDB:           redisDB,
+		CacheTTL:          cacheTTL,
+		TrustedIPHeader:   getEnv("TRUSTED_IP_HEADER", ""),
+		FirebaseProjectID: strings.TrimSpace(getEnv("FIREBASE_PROJECT_ID", "")),
 	}
 }
 
@@ -180,15 +181,32 @@ func (c *Config) RedisOptions() (*redis.Options, error) {
 		opts, err := redis.ParseURL(c.RedisURL)
 		if err != nil {
 			// Ne pas inclure l'URL : elle contient le mot de passe.
-			return nil, fmt.Errorf("REDIS_URL invalide")
+			return nil, fmt.Errorf("REDIS_URL/KV_URL invalide")
 		}
 		return withFastTimeouts(opts), nil
+	}
+	if c.Deployed && isLocalRedisAddr(c.RedisAddr) {
+		// En production il n'y a pas de Redis local : le dire clairement
+		// plutot que d'essayer localhost:6379. Un REDIS_ADDR distant
+		// (ex. redis:6379 hors Vercel) reste accepte.
+		return nil, fmt.Errorf("REDIS_URL/KV_URL absente")
 	}
 	return withFastTimeouts(&redis.Options{
 		Addr:     c.RedisAddr,
 		Password: c.RedisPassword,
 		DB:       c.RedisDB,
 	}), nil
+}
+
+// isLocalRedisAddr indique une adresse Redis sur la machine elle-meme
+// (la valeur par defaut de developpement).
+func isLocalRedisAddr(addr string) bool {
+	host := addr
+	if i := strings.LastIndex(addr, ":"); i >= 0 {
+		host = addr[:i]
+	}
+	host = strings.Trim(host, "[]")
+	return host == "" || host == "localhost" || host == "127.0.0.1" || host == "::1"
 }
 
 // withFastTimeouts evite qu'un Redis lent bloque les requetes HTTP.
