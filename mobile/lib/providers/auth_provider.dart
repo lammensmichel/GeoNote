@@ -3,9 +3,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/user.dart';
 import '../services/api_service.dart';
+import '../services/external_sign_in.dart';
 
 class AuthProvider extends ChangeNotifier {
+  AuthProvider({ExternalSignIn? externalSignIn})
+      : _external = externalSignIn ?? FirebaseExternalSignIn();
+
   final ApiService _api = ApiService();
+  final ExternalSignIn _external;
   User? _user;
   String? _token;
   bool _loading = false;
@@ -75,6 +80,34 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       final result = await _api.login(email: email, password: password);
+      await _saveAuth(result.token, result.user);
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Ouvre la connexion Google et renvoie le jeton Firebase obtenu. Leve
+  /// ExternalSignInCancelled (fenetre fermee) ou ExternalSignInException.
+  Future<String> googleIdToken() => _external.googleIdToken();
+
+  /// Ouvre la session GeoNote avec un jeton Firebase (voir [googleIdToken]).
+  /// Leve ApiException ; code `CONSENT_REQUIRED` si un compte doit etre cree
+  /// et que les deux consentements manquent.
+  Future<void> loginWithFirebase(
+    String idToken, {
+    bool acceptTerms = false,
+    bool ageConfirmed = false,
+  }) async {
+    _loading = true;
+    notifyListeners();
+
+    try {
+      final result = await _api.firebaseLogin(
+        idToken: idToken,
+        acceptTerms: acceptTerms,
+        ageConfirmed: ageConfirmed,
+      );
       await _saveAuth(result.token, result.user);
     } finally {
       _loading = false;

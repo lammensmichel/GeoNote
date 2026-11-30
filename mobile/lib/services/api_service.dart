@@ -66,10 +66,34 @@ class ApiService {
     return _parseAuthResponse(response);
   }
 
+  /// Connexion avec un jeton Firebase (Google). Le consentement n'est
+  /// exige que si le compte n'existe pas encore : l'API repond alors
+  /// `CONSENT_REQUIRED` ([ApiException.code]).
+  Future<({String token, User user})> firebaseLogin({
+    required String idToken,
+    bool acceptTerms = false,
+    bool ageConfirmed = false,
+  }) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/auth/firebase'),
+      headers: _headers,
+      body: jsonEncode({
+        'id_token': idToken,
+        'accept_terms': acceptTerms,
+        'age_confirmed': ageConfirmed,
+      }),
+    );
+    return _parseAuthResponse(response);
+  }
+
   ({String token, User user}) _parseAuthResponse(http.Response response) {
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode >= 400) {
-      throw ApiException(body['error']?['message'] ?? 'Erreur');
+      throw ApiException(
+        body['error']?['message'] ?? 'Erreur',
+        statusCode: response.statusCode,
+        code: body['error']?['code'] as String?,
+      );
     }
     final data = body['data'] as Map<String, dynamic>;
     return (
@@ -367,7 +391,10 @@ class ApiService {
 class ApiException implements Exception {
   final String message;
   final int statusCode;
-  const ApiException(this.message, {this.statusCode = 0});
+
+  /// Code d'erreur de l'API (ex. `CONSENT_REQUIRED`), si connu.
+  final String? code;
+  const ApiException(this.message, {this.statusCode = 0, this.code});
 
   @override
   String toString() => message;
