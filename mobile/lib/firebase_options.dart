@@ -25,7 +25,13 @@ class DefaultFirebaseOptions {
     appId: '1:510325354762:web:26299389bdfebf38884af3',
     messagingSenderId: '510325354762',
     projectId: 'geonote-b77a6',
-    authDomain: 'geonote-b77a6.firebaseapp.com',
+    // Domaine de l'appli quand le build le donne (Vercel redirige /__/auth/*
+    // vers Firebase, voir mobile/vercel.json) : la connexion Google reste
+    // sur le meme site, ce que Firefox et Safari exigent pour leurs cookies.
+    authDomain: String.fromEnvironment(
+      'FIREBASE_AUTH_DOMAIN',
+      defaultValue: 'geonote-b77a6.firebaseapp.com',
+    ),
     storageBucket: 'geonote-b77a6.firebasestorage.app',
     measurementId: 'G-562KL66EHK',
   );
