@@ -19,6 +19,21 @@ void main() {
       expect(user.username, 'alice_explore');
       expect(user.email, 'alice@test.com');
       expect(user.isAnonymous, false);
+      // Ancienne API sans auth_provider : compte a mot de passe.
+      expect(user.authProvider, 'email');
+      expect(user.hasPassword, isTrue);
+    });
+
+    test('compte Google : pas de mot de passe', () {
+      final user = User.fromJson({
+        'id': 'g1',
+        'username': 'gina',
+        'auth_provider': 'google.com',
+        'created_at': '2026-11-30T10:00:00Z',
+      });
+      expect(user.authProvider, 'google.com');
+      expect(user.hasPassword, isFalse);
+      expect(User.fromJson(user.toJson()).authProvider, 'google.com');
     });
 
     test('toJson roundtrip', () {

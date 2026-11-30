@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geonote/providers/auth_provider.dart';
 import 'package:geonote/screens/email_auth_screen.dart';
 import 'package:geonote/screens/welcome_screen.dart';
+import 'package:geonote/services/external_sign_in.dart';
 
 import 'test_helpers.dart';
 
@@ -19,17 +20,44 @@ void main() {
     expect(find.text("Regarder d'abord, sans compte"), findsOneWidget);
   });
 
-  testWidgets('Apple, Google, Facebook : « Bientôt disponible »', (tester) async {
+  testWidgets('Apple, Facebook : « Bientôt disponible »', (tester) async {
     usePhoneSize(tester);
     await tester.pumpWidget(wrap(const Scaffold(body: WelcomeScreen())));
 
-    for (final label in ['Continuer avec Apple', 'Continuer avec Google', 'Continuer avec Facebook']) {
+    for (final label in ['Continuer avec Apple', 'Continuer avec Facebook']) {
       await tester.tap(find.text(label));
       await tester.pump();
       expect(find.text('Bientôt disponible'), findsOneWidget, reason: label);
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('Google : fenêtre fermée, rien ne se passe', (tester) async {
+    usePhoneSize(tester);
+    final google = _FakeSignIn(const ExternalSignInCancelled());
+    await tester.pumpWidget(wrap(const Scaffold(body: WelcomeScreen()), auth: AuthProvider(externalSignIn: google)));
+
+    await tester.tap(find.text('Continuer avec Google'));
+    await tester.pumpAndSettle();
+
+    expect(google.calls, 1);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.text('Bientôt disponible'), findsNothing);
+    expect(find.byType(WelcomeScreen), findsOneWidget);
+  });
+
+  testWidgets('Google : erreur affichée en français', (tester) async {
+    usePhoneSize(tester);
+    final google = _FakeSignIn(const ExternalSignInException('Pas de connexion internet. Réessayez.'));
+    await tester.pumpWidget(wrap(const Scaffold(body: WelcomeScreen()), auth: AuthProvider(externalSignIn: google)));
+
+    await tester.tap(find.text('Continuer avec Google'));
+    await tester.pump();
+
+    expect(find.text('Pas de connexion internet. Réessayez.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('« e-mail » ouvre la connexion par e-mail', (tester) async {
@@ -74,4 +102,16 @@ void main() {
     expect(width, lessThan(480));
     expect(button.width, lessThanOrEqualTo(480));
   });
+}
+
+class _FakeSignIn implements ExternalSignIn {
+  final Exception error;
+  int calls = 0;
+  _FakeSignIn(this.error);
+
+  @override
+  Future<String> googleIdToken() async {
+    calls++;
+    throw error;
+  }
 }
