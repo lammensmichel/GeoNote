@@ -244,3 +244,17 @@ func TestRedisOptionsDeployedWithRemoteAddr(t *testing.T) {
 		}
 	}
 }
+
+// docs/deploiement.md : un Redis local en production passe par REDIS_URL.
+func TestRedisOptionsDeployedWithLocalURL(t *testing.T) {
+	for url, want := range map[string]string{
+		"redis://127.0.0.1:6379":         "",
+		"redis://:secret@127.0.0.1:6379": "secret",
+	} {
+		c := &Config{Deployed: true, RedisURL: url, RedisAddr: "localhost:6379"}
+		o, err := c.RedisOptions()
+		if err != nil || o == nil || o.Addr != "127.0.0.1:6379" || o.Password != want {
+			t.Fatalf("%q doit etre accepte en production (opts=%v, err=%v)", url, o, err)
+		}
+	}
+}

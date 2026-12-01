@@ -1,6 +1,6 @@
 # Production — guide d'exploitation
 
-Pour Michel. GeoNote est **déjà en ligne** (29-30/11/2026) :
+Pour le propriétaire du projet. GeoNote est **déjà en ligne** (29-30/11/2026) :
 
 | Partie | Projet Vercel | Adresse |
 |---|---|---|
@@ -11,8 +11,9 @@ Neon (PostGIS) et Upstash (Redis) sont reliés au projet `geo-note` dans
 l'onglet *Storage*. Les migrations 001 à 010 sont appliquées sur Neon
 (sauf 002, données de test, jamais chargée en production).
 
-Ce guide sert à trois choses : appliquer les **prochaines migrations**,
-**vérifier** que l'API va bien, et **passer au domaine** définitif (#24).
+Ce guide sert à appliquer les **prochaines migrations**, **vérifier** que
+l'API va bien, **passer au domaine** définitif (#24) et savoir ce que
+couvrent les **sauvegardes**.
 
 > Ne colle jamais une URL de base de données, un mot de passe ou une clé dans
 > un ticket, un commit ou un message. Ces valeurs restent dans Vercel.
@@ -74,6 +75,13 @@ Redis : le temps réel et l'anti-abus ne sont plus partagés entre instances
 Si tu ne vois que `KV_REST_API_URL`, copie dans la console Upstash l'URL
 « Redis » (TCP, commence par `rediss://`) et crée la variable `REDIS_URL`.
 
+Redis sur la même machine que l'API (hors Vercel, par ex. un serveur avec
+`APP_ENV=production`) : en production, l'API ignore exprès un `REDIS_ADDR`
+local (`localhost`, `127.0.0.1` ou `::1`, valeur de développement) et affiche
+`REDIS_URL/KV_URL absente`. Pour utiliser ce Redis local, mets
+`REDIS_URL=redis://127.0.0.1:6379` (avec le mot de passe s'il y en a un :
+`redis://:<mot de passe>@127.0.0.1:6379`).
+
 Après tout changement de variable : *Deployments* → dernier déploiement → *Redeploy*.
 
 ## 3. Variables d'environnement
@@ -105,7 +113,7 @@ Google peut échouer dans ces navigateurs.
 
 ## 4. Passage au domaine définitif (#24)
 
-Quand le domaine est acheté (dépense : décision de Michel) :
+Quand le domaine est acheté (dépense : décision du propriétaire) :
 
 1. Vercel → `geonote-web` → *Settings* → *Domains* : ajouter le domaine de
    l'appli (par ex. `app.<domaine>`) et suivre les instructions DNS.
@@ -124,7 +132,34 @@ Quand le domaine est acheté (dépense : décision de Michel) :
 6. Refaire l'étape 2 avec la nouvelle adresse, puis tester la connexion
    Google dans Firefox et Safari.
 
-## 5. Avant la première vente
+## 5. Sauvegardes de la base (Neon)
+
+Neon garde un **historique** de la base (« history window ») : on peut revenir
+à n'importe quel moment de cette période (*instant restore*), par exemple
+après une mauvaise migration. Durée selon l'offre (doc Neon, 29/11/2026) :
+
+| Offre Neon | Par défaut | Maximum |
+|---|---|---|
+| Free | 6 heures | 6 heures (1 Go d'historique au plus) |
+| Launch (payante) | 1 jour | 7 jours |
+| Scale (payante) | 1 jour | 30 jours |
+
+- Voir ou changer : console Neon → projet → *Settings* → *Postgres* →
+  *History window*. Ne jamais la mettre à zéro (cela coupe la restauration).
+- Restaurer : suivre la doc Neon « Instant restore » (lien plus bas), qui
+  remet une branche à une date et une heure données.
+- L'historique **ne protège pas** contre la suppression du projet Neon
+  lui-même (Neon a une période de récupération séparée pour ça).
+- Avec l'offre Free, une erreur vue plus de 6 h après est perdue. Avant les
+  premiers vrais utilisateurs, il faut choisir (décision du propriétaire,
+  car il y a un coût ou un compte en plus) : passer Neon en Launch (7 jours),
+  ou un export quotidien `pg_dump` vers un stockage **privé**. Jamais dans
+  ce dépôt ni dans les *artifacts* GitHub Actions : le dépôt est public et la
+  base contient des données personnelles.
+
+Doc Neon : https://neon.com/docs/postgres/backup-restore/backups
+
+## 6. Avant la première vente
 
 - Passer Vercel en **Pro** : l'offre Hobby est réservée à un usage non commercial.
 - Publier les CGU et la politique de confidentialité définitives (#4).
