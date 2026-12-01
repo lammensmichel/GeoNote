@@ -67,10 +67,9 @@ void main() {
     await tester.pumpWidget(wrap(const WelcomeScreen()));
 
     await tester.tap(find.textContaining('En continuant'));
-    await tester.pumpAndSettle();
+    await _pumpRoute(tester);
 
     expect(find.byType(LegalScreen), findsOneWidget);
-    expect(find.text("Conditions d'utilisation"), findsOneWidget);
   });
 
   testWidgets('bouton « Lire les conditions… »', (tester) async {
@@ -78,8 +77,16 @@ void main() {
     await tester.pumpWidget(wrap(const Scaffold(body: Center(child: LegalLinkButton()))));
 
     await tester.tap(find.byType(LegalLinkButton));
-    await tester.pumpAndSettle();
+    await _pumpRoute(tester);
 
     expect(find.byType(LegalScreen), findsOneWidget);
   });
+}
+
+/// Laisse passer l'animation d'ouverture de l'ecran. Pas de pumpAndSettle :
+/// l'indicateur de chargement du texte tourne tant que l'asset n'est pas lu
+/// (le contenu est verifie par le test « ecran : onglets… »).
+Future<void> _pumpRoute(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
 }
