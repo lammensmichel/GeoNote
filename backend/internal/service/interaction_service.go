@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/mimi6060/GeoNote/backend/internal/model"
@@ -9,20 +10,52 @@ import (
 	"github.com/mimi6060/GeoNote/backend/internal/zonewatch"
 )
 
+// ErrBlocked: the caller and the author of the note blocked each other, so
+// the caller cannot like, react to or comment on it.
+var ErrBlocked = errors.New("interaction impossible: utilisateur bloque")
+
 type InteractionService struct {
-	repo  *repository.InteractionRepo
-	zones zonewatch.Store
+	repo   *repository.InteractionRepo
+	zones  zonewatch.Store
+	blocks *repository.BlockRepo
 }
 
 func NewInteractionService(repo *repository.InteractionRepo, zones zonewatch.Store) *InteractionService {
 	return &InteractionService{repo: repo, zones: zones}
 }
 
+// WithBlocks makes likes, reactions and comments refuse notes of people the
+// caller blocked or who blocked the caller (ticket #5).
+func (s *InteractionService) WithBlocks(blocks *repository.BlockRepo) *InteractionService {
+	s.blocks = blocks
+	return s
+}
+
+func (s *InteractionService) checkNotBlocked(ctx context.Context, messageID, userID string) error {
+	if s.blocks == nil {
+		return nil
+	}
+	blocked, err := s.blocks.BlockedWithAuthor(ctx, messageID, userID)
+	if err != nil {
+		return err
+	}
+	if blocked {
+		return ErrBlocked
+	}
+	return nil
+}
+
 func (s *InteractionService) ToggleLike(ctx context.Context, messageID, userID string) (*model.LikeResponse, error) {
+	if err := s.checkNotBlocked(ctx, messageID, userID); err != nil {
+		return nil, err
+	}
 	return s.repo.ToggleLike(ctx, messageID, userID)
 }
 
 func (s *InteractionService) AddComment(ctx context.Context, messageID, userID, content string) (*model.Interaction, error) {
+	if err := s.checkNotBlocked(ctx, messageID, userID); err != nil {
+		return nil, err
+	}
 	return s.repo.AddComment(ctx, messageID, userID, strings.TrimSpace(content))
 }
 
@@ -57,6 +90,9 @@ func (s *InteractionService) ReportMessage(ctx context.Context, messageID, userI
 }
 
 func (s *InteractionService) ToggleReaction(ctx context.Context, messageID, userID, emoji string) (*model.ReactionResponse, error) {
+	if err := s.checkNotBlocked(ctx, messageID, userID); err != nil {
+		return nil, err
+	}
 	reacted, err := s.repo.ToggleReaction(ctx, messageID, userID, strings.TrimSpace(emoji))
 	if err != nil {
 		return nil, err

@@ -46,6 +46,21 @@ func NewBlockRepo(pool *pgxpool.Pool) *BlockRepo {
 	return &BlockRepo{pool: pool}
 }
 
+// BlockedWithAuthor reports whether userID and the author of messageID
+// blocked each other. An unknown message is reported as not blocked (the
+// write that follows fails on its own).
+func (r *BlockRepo) BlockedWithAuthor(ctx context.Context, messageID, userID string) (bool, error) {
+	var blocked bool
+	err := r.pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM messages m WHERE m.id = $1 AND `+blockedBetween("$2::uuid", "m.user_id")+`)`,
+		messageID, userID).Scan(&blocked)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "22P02" {
+		return false, nil
+	}
+	return blocked, err
+}
+
 // Block records that blockerID blocked blockedID. Blocking twice is not an
 // error. Returns ErrNotFound if blockedID is not an existing user.
 func (r *BlockRepo) Block(ctx context.Context, blockerID, blockedID string) error {
