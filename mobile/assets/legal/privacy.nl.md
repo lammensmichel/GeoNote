@@ -8,7 +8,7 @@ GeoNote wordt uitgegeven door [naam van de uitgever of de vennootschap], [adres]
 
 ## Wat we verzamelen
 
-- Je account: gebruikersnaam, e-mailadres, wachtwoord (versleuteld opgeslagen, nooit leesbaar). Als je « Doorgaan met Google » gebruikt, ontvangen we van Google je e-mailadres, je naam en een account-ID, zonder je Google-wachtwoord.
+- Je account: gebruikersnaam, e-mailadres, wachtwoord (gehasht opgeslagen, nooit leesbaar). Als je « Doorgaan met Google » gebruikt, ontvangen we van Google je e-mailadres, je naam en een account-ID, zonder je Google-wachtwoord.
 - Je toestemmingen: de datum waarop je deze teksten hebt aanvaard, hun versie, en de datum waarop je hebt bevestigd dat je 16 jaar of ouder bent.
 - Je berichten: de tekst, de hashtags, het type bericht (gewoon, mysterie, tijdcapsule), de zichtbaarheid, de datums, en de exacte plaats waar je het hebt achtergelaten.
 - Je activiteit: je likes, reacties, emoji-reacties, ontgrendelde mysterieberichten, je reeks dagen, je badges, en de meldingen die je verstuurt.
@@ -17,7 +17,9 @@ GeoNote wordt uitgegeven door [naam van de uitgever of de vennootschap], [adres]
 
 ## Wat openbaar is
 
-Een openbaar bericht is zichtbaar voor iedereen die op die plaats naar de kaart kijkt, met je gebruikersnaam en de exacte plaats waar je het hebt achtergelaten. Laat geen openbaar bericht achter bij je thuis als je niet wilt dat die plaats bekend wordt. Je openbare profiel toont je gebruikersnaam, je openbare berichten, je reeks en je badges.
+Een openbaar bericht is zichtbaar voor iedereen die op die plaats naar de kaart kijkt, met je gebruikersnaam en de exacte plaats waar je het hebt achtergelaten. Laat geen openbaar bericht achter bij je thuis als je niet wilt dat die plaats bekend wordt. Ook openbaar zijn: je reacties op openbare berichten, je profiel (gebruikersnaam, openbare berichten, reeks, badges), je plaats in de ranglijst van de zone, en je gebruikersnaam in de zoekfunctie.
+
+Als je je account aanmaakt met « Doorgaan met Google », wordt je gebruikersnaam gemaakt op basis van je Google-naam (bijvoorbeeld jan_peeters) en is die dus voor iedereen zichtbaar. [Te beslissen: de gebruikersnaam laten kiezen.]
 
 ## Waarom we je gegevens gebruiken
 
@@ -35,7 +37,7 @@ We werken met technische dienstverleners die de gegevens voor ons verwerken:
 - Vercel (hosting van de app en de server);
 - Neon (database);
 - Upstash (tijdelijk geheugen en beperking van misbruik);
-- Google Firebase (alleen als je « Doorgaan met Google » gebruikt);
+- Google (aanmelden met « Doorgaan met Google »; in de webversie downloadt je browser ook technische weergave- en aanmeldbestanden bij Google, waardoor ze je IP-adres ontvangen);
 - OpenStreetMap (kaartafbeeldingen: je toestel downloadt ze rechtstreeks, waardoor ze je IP-adres ontvangen).
 
 Sommige van deze dienstverleners kunnen gegevens buiten de Europese Unie verwerken, onder meer in de Verenigde Staten. Die doorgiften worden beschermd door de waarborgen van de AVG (standaardcontractbepalingen of het EU-VS-kader). [Hostingregio's nog te preciseren.]
@@ -44,17 +46,17 @@ Sommige van deze dienstverleners kunnen gegevens buiten de Europese Unie verwerk
 
 - Account en inhoud: zolang je account bestaat. Als je je account verwijdert, worden je gegevens onmiddellijk uit onze database gewist.
 - Berichten: een gewoon bericht verdwijnt na 24 uur van de kaart. [Bewaartermijn na het verlopen nog te bepalen, daarna automatische verwijdering.]
-- Technische gegevens: de beperking van misbruik wordt enkele minuten bewaard; de technische logs van de hostingprovider worden kort bewaard, volgens diens termijn. [Exacte termijn nog te preciseren.]
+- Technische gegevens: de beperking van misbruik wordt enkele seconden bewaard; de technische logs van de hostingprovider worden kort bewaard, volgens diens termijn. [Exacte termijn nog te preciseren.]
 - Back-ups van de database worden automatisch gewist na de bewaartermijn van onze provider. [Termijn nog te preciseren.]
 
 ## Je rechten
 
 Je kunt op elk moment:
 
-- je account en al je gegevens verwijderen in de app: Profiel, Instellingen, « Mijn account verwijderen »;
+- je account en al je gegevens verwijderen in de app (voorlopig alleen in het Frans): tabblad « Moi », « Réglages », « Supprimer mon compte »;
 - een van je berichten of reacties verwijderen;
 - de locatietoestemming intrekken in de instellingen van je telefoon;
-- inzage, verbetering of overdracht van je gegevens vragen, of bezwaar maken tegen een verwerking, door te schrijven naar [contact-e-mailadres]. We antwoorden binnen een maand.
+- inzage, verbetering, wissing of overdracht van je gegevens vragen, de beperking van een verwerking vragen of er bezwaar tegen maken, door te schrijven naar [contact-e-mailadres]. We antwoorden binnen een maand.
 
 Als je denkt dat je rechten niet worden gerespecteerd, kun je een klacht indienen bij de Gegevensbeschermingsautoriteit (www.gegevensbeschermingsautoriteit.be).
 

@@ -4,7 +4,7 @@ Brouillon du 1er décembre 2026, version 2026-11. Ce texte n'est pas encore déf
 
 ## Le service
 
-GeoNote permet de déposer des messages sur une carte, à l'endroit où l'on se trouve, et de lire ceux laissés par les autres autour de soi. GeoNote est édité par [nom de l'éditeur ou de la société], [adresse], Belgique. Contact : [adresse e-mail de contact].
+GeoNote permet de déposer des messages sur une carte, à l'endroit où l'on se trouve ou à un endroit choisi sur la carte, et de lire ceux laissés par les autres autour de soi. GeoNote est édité par [nom de l'éditeur ou de la société], [adresse], Belgique. Contact : [adresse e-mail de contact].
 
 En créant un compte, vous acceptez ces conditions et notre politique de confidentialité.
 
@@ -28,11 +28,11 @@ Un message public montre votre nom d'utilisateur et l'endroit exact où vous l'a
 - Publier des informations personnelles sur une autre personne (adresse, téléphone, photos, etc.) sans son accord.
 - Le spam, la publicité non autorisée, les arnaques, les faux comptes.
 - Se faire passer pour quelqu'un d'autre.
-- Fausser sa position, ou tenter de perturber ou de détourner le service (robots, collecte automatique de données, attaques).
+- Fausser la position de son téléphone pour tricher (par exemple déverrouiller un message mystère à distance), ou tenter de perturber ou de détourner le service (robots, collecte automatique de données, attaques).
 
 ## Signalements et modération
 
-Vous pouvez signaler un message. Un message signalé plusieurs fois peut être masqué automatiquement en attendant une vérification. Nous pouvons retirer un contenu ou suspendre un compte qui ne respecte pas ces conditions ou la loi. Si vous pensez qu'une décision est une erreur, écrivez-nous à [adresse e-mail de contact].
+Vous pouvez signaler un message. Un message signalé plusieurs fois peut être masqué automatiquement. Nous pouvons retirer un contenu ou suspendre un compte qui ne respecte pas ces conditions ou la loi. Si vous pensez qu'une décision est une erreur, écrivez-nous à [adresse e-mail de contact].
 
 ## Sécurité sur place
 

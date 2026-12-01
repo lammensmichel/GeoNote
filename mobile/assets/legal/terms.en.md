@@ -4,7 +4,7 @@ Draft of 1 December 2026, version 2026-11. This text is not final yet: it will b
 
 ## The service
 
-GeoNote lets you leave messages on a map, where you are, and read the ones others left around you. GeoNote is published by [name of the publisher or company], [address], Belgium. Contact: [contact email address].
+GeoNote lets you leave messages on a map, where you are or at a place you pick on the map, and read the ones others left around you. GeoNote is published by [name of the publisher or company], [address], Belgium. Contact: [contact email address].
 
 By creating an account, you accept these terms and our privacy policy.
 
@@ -28,11 +28,11 @@ A public message shows your username and the exact place where you left it.
 - Publishing personal information about another person (address, phone, photos, etc.) without their consent.
 - Spam, unauthorised advertising, scams, fake accounts.
 - Pretending to be someone else.
-- Faking your location, or trying to disrupt or misuse the service (bots, automated data collection, attacks).
+- Faking your phone's location to cheat (for example to unlock a mystery message from afar), or trying to disrupt or misuse the service (bots, automated data collection, attacks).
 
 ## Reports and moderation
 
-You can report a message. A message reported several times may be hidden automatically until it is checked. We may remove content or suspend an account that breaks these terms or the law. If you think a decision is a mistake, write to us at [contact email address].
+You can report a message. A message reported several times may be hidden automatically. We may remove content or suspend an account that breaks these terms or the law. If you think a decision is a mistake, write to us at [contact email address].
 
 ## Safety on the ground
 
