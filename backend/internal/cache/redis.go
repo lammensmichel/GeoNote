@@ -100,12 +100,14 @@ func (c *RedisCache) InvalidateZone(ctx context.Context) {
 	}
 }
 
-// Close ferme la connexion Redis.
 // InvalidateUser supprime les cles de cache "grid:*" d'un utilisateur
 // (dernier segment = prefixe de son id, voir GridKey). Appele quand il
 // bloque ou debloque quelqu'un : ce qu'il voit sur la carte change.
 func (c *RedisCache) InvalidateUser(ctx context.Context, userID string) {
-	if c == nil || c.client == nil || userID == "" {
+	// Ids come from the JWT or, after a successful DB call, from the URL;
+	// still refuse anything that is not a plain UUID (GridKey slices 8 chars,
+	// and the id ends up in a SCAN pattern).
+	if c == nil || c.client == nil || !isUUID(userID) {
 		return
 	}
 	suffix := GridKey(0, 0, 0, userID)
@@ -121,9 +123,29 @@ func (c *RedisCache) InvalidateUser(ctx context.Context, userID string) {
 	}
 }
 
+// Close ferme la connexion Redis.
 func (c *RedisCache) Close() error {
 	if c.client == nil {
 		return nil
 	}
 	return c.client.Close()
+}
+
+// isUUID reports whether s looks like a UUID (36 chars, hex and dashes).
+func isUUID(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i, r := range s {
+		switch {
+		case i == 8 || i == 13 || i == 18 || i == 23:
+			if r != '-' {
+				return false
+			}
+		case (r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F'):
+		default:
+			return false
+		}
+	}
+	return true
 }

@@ -24,6 +24,9 @@ func (h *InteractionHandler) ToggleLike(w http.ResponseWriter, r *http.Request) 
 	userID := middleware.GetUserID(r.Context())
 
 	resp, err := h.svc.ToggleLike(r.Context(), messageID, userID)
+	if writeBlocked(w, err) {
+		return
+	}
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "LIKE_ERROR", "Erreur serveur")
 		return
@@ -67,6 +70,9 @@ func (h *InteractionHandler) AddComment(w http.ResponseWriter, r *http.Request) 
 	}
 
 	comment, err := h.svc.AddComment(r.Context(), messageID, userID, req.Content)
+	if writeBlocked(w, err) {
+		return
+	}
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "COMMENT_ERROR", "Erreur serveur")
 		return
@@ -108,6 +114,9 @@ func (h *InteractionHandler) ToggleReaction(w http.ResponseWriter, r *http.Reque
 	}
 
 	resp, err := h.svc.ToggleReaction(r.Context(), messageID, userID, req.Emoji)
+	if writeBlocked(w, err) {
+		return
+	}
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "REACTION_ERROR", "Erreur serveur")
 		return
@@ -138,4 +147,14 @@ func (h *InteractionHandler) ReportMessage(w http.ResponseWriter, r *http.Reques
 	}
 
 	WriteJSON(w, http.StatusCreated, map[string]string{"message": "Signalement enregistre"})
+}
+
+// writeBlocked answers 404 when the caller and the note's author blocked each
+// other: for them the note does not exist (no hint that a block is in place).
+func writeBlocked(w http.ResponseWriter, err error) bool {
+	if !errors.Is(err, service.ErrBlocked) {
+		return false
+	}
+	WriteError(w, http.StatusNotFound, "NOT_FOUND", "Note introuvable")
+	return true
 }

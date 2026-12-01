@@ -175,3 +175,51 @@ func TestBlockHidesNotesAndCommentsBothWays(t *testing.T) {
 		t.Fatalf("blocages restants apres suppression: %d (%v)", left, err)
 	}
 }
+
+// A blocked user cannot like, react to or comment on the blocker's notes.
+func TestBlockedWithAuthor(t *testing.T) {
+	url := os.Getenv("GEONOTE_POSTGIS_TEST_URL")
+	if url == "" {
+		t.Skip("GEONOTE_POSTGIS_TEST_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+
+	var alice, bob, note string
+	for _, u := range []struct {
+		name string
+		id   *string
+	}{{"bwa_alice", &alice}, {"bwa_bob", &bob}} {
+		if err := pool.QueryRow(ctx, `INSERT INTO users (email, username, password_hash)
+			VALUES ($1 || '@example.test', $1, 'x') RETURNING id`, u.name).Scan(u.id); err != nil {
+			t.Fatal(err)
+		}
+		id := *u.id
+		t.Cleanup(func() { pool.Exec(context.Background(), `DELETE FROM users WHERE id = $1`, id) })
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO messages (user_id, content, location, visibility)
+		VALUES ($1, 'x', ST_SetSRID(ST_MakePoint(4.44, 50.41), 4326), 'public') RETURNING id`, alice).Scan(&note); err != nil {
+		t.Fatal(err)
+	}
+
+	blocks := NewBlockRepo(pool)
+	check := func(want bool) {
+		t.Helper()
+		got, err := blocks.BlockedWithAuthor(ctx, note, bob)
+		if err != nil || got != want {
+			t.Fatalf("BlockedWithAuthor = %v (%v), attendu %v", got, err, want)
+		}
+	}
+	check(false)
+	if err := blocks.Block(ctx, alice, bob); err != nil {
+		t.Fatal(err)
+	}
+	check(true)
+	if got, err := blocks.BlockedWithAuthor(ctx, "pas-un-uuid", bob); err != nil || got {
+		t.Fatalf("id invalide: %v %v", got, err)
+	}
+}
