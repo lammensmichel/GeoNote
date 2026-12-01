@@ -302,6 +302,7 @@ func (r *MessageRepo) SearchByHashtag(ctx context.Context, hashtag string, limit
 		`SELECT COUNT(*) FROM messages
 		 WHERE $1 = ANY(hashtags)
 		   AND visibility = 'public' AND NOT is_hidden
+		   AND message_type <> 'mystery'
 		   AND (expires_at IS NULL OR expires_at > NOW())
 		   AND (scheduled_at IS NULL OR scheduled_at <= NOW())`,
 		tag,
@@ -320,6 +321,7 @@ func (r *MessageRepo) SearchByHashtag(ctx context.Context, hashtag string, limit
 		 JOIN users u ON m.user_id = u.id
 		 WHERE $1 = ANY(m.hashtags)
 		   AND m.visibility = 'public' AND NOT m.is_hidden
+		   AND m.message_type <> 'mystery'
 		   AND (m.expires_at IS NULL OR m.expires_at > NOW())
 		   AND (m.scheduled_at IS NULL OR m.scheduled_at <= NOW())
 		 ORDER BY m.created_at DESC
@@ -352,7 +354,9 @@ func (r *MessageRepo) GetPopularHashtags(ctx context.Context, limit int) ([]mode
 	rows, err := r.pool.Query(ctx,
 		`SELECT tag, COUNT(*) AS cnt
 		 FROM messages, unnest(hashtags) AS tag
-		 WHERE (expires_at IS NULL OR expires_at > NOW())
+		 WHERE visibility = 'public' AND NOT is_hidden
+		   AND message_type <> 'mystery'
+		   AND (expires_at IS NULL OR expires_at > NOW())
 		   AND (scheduled_at IS NULL OR scheduled_at <= NOW())
 		 GROUP BY tag
 		 ORDER BY cnt DESC
