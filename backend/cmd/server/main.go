@@ -121,12 +121,13 @@ func main() {
 			r.Get("/leaderboard", messageH.GetLeaderboard)
 			r.Get("/events", messageH.DetectEvents)
 			r.Get("/zone/version", messageH.GetZoneVersion)
+			// The author sees all their messages, others only the public ones.
+			r.Get("/users/{id}/messages", messageH.GetByUser)
 		})
 
 		// Search (public)
 		r.Get("/search", searchH.Search)
 		r.Get("/search/hashtags/popular", searchH.PopularHashtags)
-		r.Get("/users/{id}/messages", messageH.GetByUser)
 		r.Get("/users/{id}/profile", gamH.GetUserProfile)
 
 		// Authenticated routes

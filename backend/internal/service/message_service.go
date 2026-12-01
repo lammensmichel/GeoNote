@@ -103,6 +103,7 @@ func (s *MessageService) GetNearby(ctx context.Context, q model.NearbyQuery) ([]
 					}
 				}
 				messages[i].Content = "???"
+				messages[i].Hashtags = []string{} // tirés du texte verrouillé
 				hasMaskedMystery = true
 			}
 		}
@@ -174,8 +175,38 @@ func (s *MessageService) Delete(ctx context.Context, id, userID string) error {
 	return nil
 }
 
-func (s *MessageService) GetByUser(ctx context.Context, userID string) ([]model.Message, error) {
-	return s.repo.GetByUser(ctx, userID)
+// GetByUser lists ownerID's messages as seen by viewerID ("" = not signed
+// in). The author sees everything; anyone else sees only public, visible,
+// revealed messages, with mystery content masked until they unlocked it.
+func (s *MessageService) GetByUser(ctx context.Context, ownerID, viewerID string) ([]model.Message, error) {
+	isOwner := viewerID != "" && viewerID == ownerID
+	messages, err := s.repo.GetByUser(ctx, ownerID, !isOwner)
+	if err != nil || isOwner {
+		return messages, err
+	}
+	maskMysteries(messages, viewerID, func(messageID string) bool {
+		unlocked, err := s.repo.IsUnlocked(ctx, messageID, viewerID)
+		return err == nil && unlocked
+	})
+	return messages, nil
+}
+
+// maskMysteries replaces the content of mystery messages with "???" (and
+// drops their hashtags, which come from that text) unless
+// viewerID wrote them or has unlocked them. isUnlocked is only called for
+// mystery messages of other users when viewerID is set.
+func maskMysteries(messages []model.Message, viewerID string, isUnlocked func(messageID string) bool) {
+	for i := range messages {
+		m := &messages[i]
+		if m.MessageType != "mystery" || (viewerID != "" && m.UserID == viewerID) {
+			continue
+		}
+		if viewerID != "" && isUnlocked(m.ID) {
+			continue
+		}
+		m.Content = "???"
+		m.Hashtags = []string{} // extracted from the locked text
+	}
 }
 
 // UnlockMystery attempts to unlock a mystery message (user must be within mystery_radius).
