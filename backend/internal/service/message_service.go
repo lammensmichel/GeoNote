@@ -103,6 +103,7 @@ func (s *MessageService) GetNearby(ctx context.Context, q model.NearbyQuery) ([]
 					}
 				}
 				messages[i].Content = "???"
+				messages[i].Hashtags = []string{} // tirés du texte verrouillé
 				hasMaskedMystery = true
 			}
 		}
@@ -190,7 +191,8 @@ func (s *MessageService) GetByUser(ctx context.Context, ownerID, viewerID string
 	return messages, nil
 }
 
-// maskMysteries replaces the content of mystery messages with "???" unless
+// maskMysteries replaces the content of mystery messages with "???" (and
+// drops their hashtags, which come from that text) unless
 // viewerID wrote them or has unlocked them. isUnlocked is only called for
 // mystery messages of other users when viewerID is set.
 func maskMysteries(messages []model.Message, viewerID string, isUnlocked func(messageID string) bool) {
@@ -203,6 +205,7 @@ func maskMysteries(messages []model.Message, viewerID string, isUnlocked func(me
 			continue
 		}
 		m.Content = "???"
+		m.Hashtags = []string{} // extracted from the locked text
 	}
 }
 
