@@ -67,6 +67,7 @@ func main() {
 	messageRepo := repository.NewMessageRepo(pool)
 	interactionRepo := repository.NewInteractionRepo(pool)
 	gamRepo := repository.NewGamificationRepo(pool)
+	blockRepo := repository.NewBlockRepo(pool)
 
 	// ---- Services ----
 	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret, cfg.JWTExpiry)
@@ -81,6 +82,7 @@ func main() {
 	interactionSvc := service.NewInteractionService(interactionRepo, zones)
 	gamSvc := service.NewGamificationService(gamRepo)
 	searchSvc := service.NewSearchService(messageRepo, userRepo)
+	blockSvc := service.NewBlockService(blockRepo, redisCache)
 
 	// ---- Handlers ----
 	authH := handler.NewAuthHandler(authSvc)
@@ -88,6 +90,7 @@ func main() {
 	interactionH := handler.NewInteractionHandler(interactionSvc)
 	gamH := handler.NewGamificationHandler(gamSvc)
 	searchH := handler.NewSearchHandler(searchSvc)
+	blockH := handler.NewBlockHandler(blockSvc)
 
 	// ---- Router ----
 	r := chi.NewRouter()
@@ -123,6 +126,8 @@ func main() {
 			r.Get("/zone/version", messageH.GetZoneVersion)
 			// The author sees all their messages, others only the public ones.
 			r.Get("/users/{id}/messages", messageH.GetByUser)
+			// Signed in: comments of blocked people are left out.
+			r.Get("/messages/{id}/comments", interactionH.GetComments)
 		})
 
 		// Search (public)
@@ -137,6 +142,9 @@ func main() {
 			r.Get("/auth/me", authH.Me)
 			r.Get("/me/profile", gamH.GetMyProfile)
 			r.Delete("/me", authH.DeleteAccount)
+			r.Get("/me/blocks", blockH.List)
+			r.Post("/users/{id}/block", blockH.Block)
+			r.Delete("/users/{id}/block", blockH.Unblock)
 
 			r.With(middleware.AntiSpam(postLimiter)).Post("/messages", messageH.Create)
 			r.Delete("/messages/{id}", messageH.Delete)
@@ -148,9 +156,6 @@ func main() {
 			r.Post("/messages/{id}/report", interactionH.ReportMessage)
 			r.Delete("/comments/{commentId}", interactionH.DeleteComment)
 		})
-
-		// Comments (public read)
-		r.Get("/messages/{id}/comments", interactionH.GetComments)
 	})
 
 	// ---- Server ----

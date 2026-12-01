@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -100,6 +101,26 @@ func (c *RedisCache) InvalidateZone(ctx context.Context) {
 }
 
 // Close ferme la connexion Redis.
+// InvalidateUser supprime les cles de cache "grid:*" d'un utilisateur
+// (dernier segment = prefixe de son id, voir GridKey). Appele quand il
+// bloque ou debloque quelqu'un : ce qu'il voit sur la carte change.
+func (c *RedisCache) InvalidateUser(ctx context.Context, userID string) {
+	if c == nil || c.client == nil || userID == "" {
+		return
+	}
+	suffix := GridKey(0, 0, 0, userID)
+	suffix = suffix[strings.LastIndex(suffix, ":"):]
+
+	iter := c.client.Scan(ctx, 0, "grid:*"+suffix, 100).Iterator()
+	var keys []string
+	for iter.Next(ctx) {
+		keys = append(keys, iter.Val())
+	}
+	if len(keys) > 0 {
+		c.client.Del(ctx, keys...)
+	}
+}
+
 func (c *RedisCache) Close() error {
 	if c.client == nil {
 		return nil

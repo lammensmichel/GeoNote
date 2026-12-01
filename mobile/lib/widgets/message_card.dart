@@ -15,6 +15,9 @@ class MessageCard extends StatelessWidget {
   final VoidCallback? onLike;
   final VoidCallback? onDelete;
   final VoidCallback? onReport;
+
+  /// Bloquer l'auteur ; null = pas d'entree « Bloquer » (sa propre note).
+  final VoidCallback? onBlock;
   final void Function(String hashtag)? onHashtagTap;
   final bool showDelete;
 
@@ -25,6 +28,7 @@ class MessageCard extends StatelessWidget {
     this.onLike,
     this.onDelete,
     this.onReport,
+    this.onBlock,
     this.onHashtagTap,
     this.showDelete = false,
   });
@@ -134,7 +138,9 @@ class MessageCard extends StatelessWidget {
               const Spacer(),
               _MoreMenu(
                 onShare: () => Share.share(shareTextFor(m)),
+                username: m.username,
                 onReport: onReport,
+                onBlock: onBlock,
                 onDelete: showDelete ? onDelete : null,
               ),
             ],
@@ -213,13 +219,15 @@ class _Counter extends StatelessWidget {
   }
 }
 
-/// Menu « … » d'une note : Partager, Signaler, Supprimer.
+/// Menu « … » d'une note : Partager, Signaler, Bloquer, Supprimer.
 class _MoreMenu extends StatelessWidget {
   final VoidCallback onShare;
   final VoidCallback? onReport;
+  final VoidCallback? onBlock;
+  final String username;
   final VoidCallback? onDelete;
 
-  const _MoreMenu({required this.onShare, this.onReport, this.onDelete});
+  const _MoreMenu({required this.onShare, required this.username, this.onReport, this.onBlock, this.onDelete});
 
   @override
   Widget build(BuildContext context) {
@@ -229,11 +237,13 @@ class _MoreMenu extends StatelessWidget {
       onSelected: (v) {
         if (v == 'share') onShare();
         if (v == 'report') onReport?.call();
+        if (v == 'block') onBlock?.call();
         if (v == 'delete') onDelete?.call();
       },
       itemBuilder: (_) => [
         const PopupMenuItem(value: 'share', child: Text('Partager')),
         if (onReport != null) const PopupMenuItem(value: 'report', child: Text('Signaler')),
+        if (onBlock != null) PopupMenuItem(value: 'block', child: Text('Bloquer $username')),
         if (onDelete != null)
           const PopupMenuItem(
             value: 'delete',

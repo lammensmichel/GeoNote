@@ -95,14 +95,18 @@ func (r *InteractionRepo) DeleteComment(ctx context.Context, commentID, userID s
 	return nil
 }
 
-func (r *InteractionRepo) GetComments(ctx context.Context, messageID string) ([]model.Interaction, error) {
+// GetComments lists the comments of a message as seen by viewerID ("" = not
+// signed in): comments of people the viewer blocked, or who blocked the
+// viewer, are left out.
+func (r *InteractionRepo) GetComments(ctx context.Context, messageID, viewerID string) ([]model.Interaction, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT i.id, i.message_id, i.user_id, u.username, i.type, i.content, i.created_at
 		 FROM interactions i
 		 JOIN users u ON i.user_id = u.id
 		 WHERE i.message_id = $1 AND i.type = 'comment'
+		   AND NOT `+blockedBetween("$2::uuid", "i.user_id")+`
 		 ORDER BY i.created_at ASC`,
-		messageID,
+		messageID, nullableUUID(viewerID),
 	)
 	if err != nil {
 		return nil, err

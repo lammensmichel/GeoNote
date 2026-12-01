@@ -30,8 +30,10 @@ func (s *InteractionService) DeleteComment(ctx context.Context, commentID, userI
 	return s.repo.DeleteComment(ctx, commentID, userID)
 }
 
-func (s *InteractionService) GetComments(ctx context.Context, messageID string) ([]model.Interaction, error) {
-	return s.repo.GetComments(ctx, messageID)
+// GetComments lists a message's comments, minus those of people viewerID
+// blocked or who blocked viewerID ("" = not signed in).
+func (s *InteractionService) GetComments(ctx context.Context, messageID, viewerID string) ([]model.Interaction, error) {
+	return s.repo.GetComments(ctx, messageID, viewerID)
 }
 
 func (s *InteractionService) ReportMessage(ctx context.Context, messageID, userID, reason, description string) error {
