@@ -98,6 +98,11 @@ Reponse 201 : le commentaire cree
 ### Users
 
 #### GET /users/:id/messages
+Auth facultative. L'auteur connecte voit tous ses messages (prives, expires,
+masques, capsules pas encore revelees). Tout autre visiteur ne voit que les
+messages publics, non masques, non expires et deja reveles ; le texte des
+messages mystere qu'il n'a pas deverrouilles est remplace par `???`.
+
 Reponse 200 : `{ "messages": [ ... ], "count": 5 }`
 
 ### Health
