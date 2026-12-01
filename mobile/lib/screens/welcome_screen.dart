@@ -5,6 +5,7 @@ import '../config/theme.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/auth_buttons.dart';
 import '../widgets/ui.dart';
+import 'legal_screen.dart';
 
 /// Ecran d'accueil (maquette « 1. Bienvenue »).
 class WelcomeScreen extends StatelessWidget {
@@ -121,10 +122,17 @@ class _WelcomeContent extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        const Text(
-          'En continuant, vous acceptez les conditions et la politique de confidentialité.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, height: 17 / 12, color: GeoNoteTheme.textTertiary),
+        TextButton(
+          onPressed: () => openLegal(context),
+          style: TextButton.styleFrom(
+            foregroundColor: GeoNoteTheme.textTertiary,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          ),
+          child: const Text(
+            'En continuant, vous acceptez les conditions et la politique de confidentialité.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, height: 17 / 12, decoration: TextDecoration.underline),
+          ),
         ),
       ],
     );
