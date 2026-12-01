@@ -98,3 +98,62 @@ func TestInteractionRepoHideMessageReturnsPlaceOnce(t *testing.T) {
 		t.Fatalf("deuxieme masquage: %+v, %v", p, err)
 	}
 }
+
+// TestMessageRepoGetByUserPublicOnly: other people must only see what the map
+// shows to everyone (skipped unless GEONOTE_POSTGIS_TEST_URL is set).
+func TestMessageRepoGetByUserPublicOnly(t *testing.T) {
+	url := os.Getenv("GEONOTE_POSTGIS_TEST_URL")
+	if url == "" {
+		t.Skip("GEONOTE_POSTGIS_TEST_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	var userID string
+	if err := pool.QueryRow(ctx, `INSERT INTO users (email, username, password_hash)
+		VALUES ('profile-owner@example.test', 'profile_owner', 'x') RETURNING id`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, userID)
+
+	insert := func(content, visibility, extra string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, `INSERT INTO messages (user_id, content, location, visibility)
+			VALUES ($1, $2, ST_SetSRID(ST_MakePoint(4.3525, 50.8467), 4326), $3)`,
+			userID, content, visibility); err != nil {
+			t.Fatal(err)
+		}
+		if extra != "" {
+			if _, err := pool.Exec(ctx, `UPDATE messages SET `+extra+` WHERE user_id = $1 AND content = $2`,
+				userID, content); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	insert("visible", "public", "")
+	insert("prive", "private", "")
+	insert("amis", "friends", "")
+	insert("masque", "public", "is_hidden = true")
+	insert("expire", "public", "expires_at = NOW() - interval '1 hour'")
+	insert("capsule", "public", "scheduled_at = NOW() + interval '1 day'")
+
+	repo := NewMessageRepo(pool)
+	others, err := repo.GetByUser(ctx, userID, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(others) != 1 || others[0].Content != "visible" {
+		t.Fatalf("vu par les autres: %+v, attendu seulement « visible »", others)
+	}
+	own, err := repo.GetByUser(ctx, userID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(own) != 6 {
+		t.Fatalf("l'auteur voit %d messages, attendu 6", len(own))
+	}
+}

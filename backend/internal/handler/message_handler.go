@@ -101,8 +101,9 @@ func (h *MessageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 func (h *MessageHandler) GetByUser(w http.ResponseWriter, r *http.Request) {
 	userID := chi.URLParam(r, "id")
+	viewerID := middleware.GetUserID(r.Context())
 
-	messages, err := h.svc.GetByUser(r.Context(), userID)
+	messages, err := h.svc.GetByUser(r.Context(), userID, viewerID)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "FETCH_ERROR", "Erreur serveur")
 		return

@@ -50,7 +50,7 @@ mobile/
 - `GET /api/v1/leaderboard?lat=&lng=&radius=` (OptionalAuth)
 - `GET /api/v1/events?lat=&lng=&radius=` (OptionalAuth)
 - `GET /api/v1/zone/version?lat=&lng=&radius=` — sum of per-cell counters; app polls every 15s in foreground and reloads only on change
-- `GET /api/v1/users/{id}/messages`
+- `GET /api/v1/users/{id}/messages` (OptionalAuth) — the author sees all their messages; anyone else only public, not hidden, not expired, revealed ones, mystery text masked
 - `GET /api/v1/users/{id}/profile`
 - `GET /api/v1/messages/{id}/comments`
 

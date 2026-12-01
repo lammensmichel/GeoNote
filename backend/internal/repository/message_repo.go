@@ -159,7 +159,10 @@ func (r *MessageRepo) Delete(ctx context.Context, id, userID string) (*MessagePl
 	return &d, nil
 }
 
-func (r *MessageRepo) GetByUser(ctx context.Context, userID string) ([]model.Message, error) {
+// GetByUser lists the messages of userID. With publicOnly (anyone but the
+// author), only what the map would show to everyone is returned: public,
+// not hidden by moderation, not expired, capsule already revealed.
+func (r *MessageRepo) GetByUser(ctx context.Context, userID string, publicOnly bool) ([]model.Message, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT m.id, m.user_id, u.username, m.content,
 		        ST_Y(m.location) AS latitude, ST_X(m.location) AS longitude,
@@ -168,8 +171,13 @@ func (r *MessageRepo) GetByUser(ctx context.Context, userID string) ([]model.Mes
 		 FROM messages m
 		 JOIN users u ON m.user_id = u.id
 		 WHERE m.user_id = $1
+		   AND (NOT $2::boolean OR (
+		        m.visibility = 'public'
+		    AND NOT m.is_hidden
+		    AND (m.expires_at IS NULL OR m.expires_at > NOW())
+		    AND (m.scheduled_at IS NULL OR m.scheduled_at <= NOW())))
 		 ORDER BY m.created_at DESC`,
-		userID,
+		userID, publicOnly,
 	)
 	if err != nil {
 		return nil, err
@@ -293,6 +301,7 @@ func (r *MessageRepo) SearchByHashtag(ctx context.Context, hashtag string, limit
 	err := r.pool.QueryRow(ctx,
 		`SELECT COUNT(*) FROM messages
 		 WHERE $1 = ANY(hashtags)
+		   AND visibility = 'public' AND NOT is_hidden
 		   AND (expires_at IS NULL OR expires_at > NOW())
 		   AND (scheduled_at IS NULL OR scheduled_at <= NOW())`,
 		tag,
@@ -310,6 +319,7 @@ func (r *MessageRepo) SearchByHashtag(ctx context.Context, hashtag string, limit
 		 FROM messages m
 		 JOIN users u ON m.user_id = u.id
 		 WHERE $1 = ANY(m.hashtags)
+		   AND m.visibility = 'public' AND NOT m.is_hidden
 		   AND (m.expires_at IS NULL OR m.expires_at > NOW())
 		   AND (m.scheduled_at IS NULL OR m.scheduled_at <= NOW())
 		 ORDER BY m.created_at DESC
