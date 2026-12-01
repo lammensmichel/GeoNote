@@ -180,7 +180,7 @@ func (s *MessageService) Delete(ctx context.Context, id, userID string) error {
 // revealed messages, with mystery content masked until they unlocked it.
 func (s *MessageService) GetByUser(ctx context.Context, ownerID, viewerID string) ([]model.Message, error) {
 	isOwner := viewerID != "" && viewerID == ownerID
-	messages, err := s.repo.GetByUser(ctx, ownerID, !isOwner)
+	messages, err := s.repo.GetByUser(ctx, ownerID, viewerID, !isOwner)
 	if err != nil || isOwner {
 		return messages, err
 	}

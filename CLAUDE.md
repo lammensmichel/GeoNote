@@ -38,6 +38,7 @@ mobile/
 - **message_unlocks**: message_id, user_id (mystery unlock tracking)
 - **user_streaks**: user_id, current_streak, max_streak, total_posts, total_zones, total_unlocks
 - **user_badges**: user_id, badge_type, earned_at
+- **user_blocks**: blocker_id, blocked_id, created_at — a block hides, both ways, notes and comments between the two users (nearby, profile messages, comments; SQL `blockedBetween` in `repository/block_repo.go`). Aggregates (heatmap, events, leaderboard) and hashtag search are not filtered
 - Every table linked to `users` uses `ON DELETE CASCADE` (account deletion relies on it — keep it for new tables)
 
 ## API Endpoints
@@ -52,7 +53,7 @@ mobile/
 - `GET /api/v1/zone/version?lat=&lng=&radius=` — sum of per-cell counters; app polls every 15s in foreground and reloads only on change
 - `GET /api/v1/users/{id}/messages` (OptionalAuth) — the author sees all their messages; anyone else only public, not hidden, not expired, revealed ones, mystery text masked
 - `GET /api/v1/users/{id}/profile`
-- `GET /api/v1/messages/{id}/comments`
+- `GET /api/v1/messages/{id}/comments` (OptionalAuth) — signed in: comments of blocked users left out
 
 ### Authenticated
 - `GET /api/v1/auth/me`
@@ -64,6 +65,8 @@ mobile/
 - `POST /api/v1/messages/{id}/like`
 - `POST /api/v1/messages/{id}/comments`
 - `DELETE /api/v1/comments/{commentId}`
+- `POST /api/v1/users/{id}/block` / `DELETE /api/v1/users/{id}/block` — block / unblock (idempotent; self = 400, unknown user = 404); clears both users' grid cache
+- `GET /api/v1/me/blocks` — people I blocked (`id`, `username`, `blocked_at`, max 500)
 
 ## 5 Viral Features
 

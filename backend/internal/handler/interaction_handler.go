@@ -35,7 +35,7 @@ func (h *InteractionHandler) ToggleLike(w http.ResponseWriter, r *http.Request) 
 func (h *InteractionHandler) GetComments(w http.ResponseWriter, r *http.Request) {
 	messageID := chi.URLParam(r, "id")
 
-	comments, err := h.svc.GetComments(r.Context(), messageID)
+	comments, err := h.svc.GetComments(r.Context(), messageID, middleware.GetUserID(r.Context()))
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "FETCH_ERROR", "Erreur serveur")
 		return
