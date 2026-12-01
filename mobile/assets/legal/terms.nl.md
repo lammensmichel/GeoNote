@@ -4,7 +4,7 @@ Ontwerp van 1 december 2026, versie 2026-11. Deze tekst is nog niet definitief: 
 
 ## De dienst
 
-Met GeoNote laat je berichten achter op een kaart, op de plaats waar je bent, en lees je die van anderen in je buurt. GeoNote wordt uitgegeven door [naam van de uitgever of de vennootschap], [adres], België. Contact: [contact-e-mailadres].
+Met GeoNote laat je berichten achter op een kaart, op de plaats waar je bent of op een plaats die je op de kaart kiest, en lees je die van anderen in je buurt. GeoNote wordt uitgegeven door [naam van de uitgever of de vennootschap], [adres], België. Contact: [contact-e-mailadres].
 
 Door een account aan te maken, aanvaard je deze voorwaarden en ons privacybeleid.
 
@@ -28,11 +28,11 @@ Een openbaar bericht toont je gebruikersnaam en de exacte plaats waar je het heb
 - Persoonlijke informatie over iemand anders publiceren (adres, telefoon, foto's enz.) zonder diens toestemming.
 - Spam, niet-toegestane reclame, oplichting, valse accounts.
 - Je voordoen als iemand anders.
-- Je locatie vervalsen, of proberen de dienst te verstoren of te misbruiken (bots, automatisch gegevens verzamelen, aanvallen).
+- De locatie van je telefoon vervalsen om vals te spelen (bijvoorbeeld een mysteriebericht op afstand ontgrendelen), of proberen de dienst te verstoren of te misbruiken (bots, automatisch gegevens verzamelen, aanvallen).
 
 ## Meldingen en moderatie
 
-Je kunt een bericht melden. Een bericht dat meerdere keren is gemeld, kan automatisch worden verborgen in afwachting van een controle. We kunnen inhoud verwijderen of een account schorsen die deze voorwaarden of de wet niet naleeft. Denk je dat een beslissing een vergissing is, schrijf ons dan op [contact-e-mailadres].
+Je kunt een bericht melden. Een bericht dat meerdere keren is gemeld, kan automatisch worden verborgen. We kunnen inhoud verwijderen of een account schorsen die deze voorwaarden of de wet niet naleeft. Denk je dat een beslissing een vergissing is, schrijf ons dan op [contact-e-mailadres].
 
 ## Veiligheid ter plaatse
 

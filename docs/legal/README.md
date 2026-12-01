@@ -32,10 +32,20 @@ les mêmes fichiers.
   arrière-plan), pas d'historique en base. Elle passe dans l'adresse des
   requêtes (`/messages/nearby?lat=&lng=`), donc dans les journaux du serveur
   (`chimw.Logger`) et de Vercel, et en clé de cache Redis arrondie (~110 m, 10 s).
-- Adresse IP : limitation des abus dans Redis (quelques minutes), journaux Vercel.
-- Prestataires : Vercel, Neon, Upstash, Google Firebase (connexion Google),
-  tuiles OpenStreetMap (chargées directement par l'appareil).
+- Adresse IP : limitation des abus dans Redis (quelques secondes), journaux Vercel.
+- Prestataires : Vercel, Neon, Upstash, Google (Firebase est initialisé pour
+  tous les visiteurs web, et Flutter web charge CanvasKit et la police Roboto
+  depuis gstatic.com), tuiles OpenStreetMap (chargées directement par l'appareil).
+- Public : messages publics, commentaires, profil, classement, recherche par
+  nom d'utilisateur. Avec Google, le nom d'utilisateur vient du nom Google
+  (`DeriveUsername`).
+- Dépôt hors de sa position : appui long sur la carte, ou Grand-Place par
+  défaut si la position est refusée. Les CGU n'interdisent que la triche
+  (fausser le GPS), pas ce choix d'endroit.
 - Suppression de compte : immédiate en base (`ON DELETE CASCADE`).
+- Profil d'un autre utilisateur et recherche : seulement ses messages publics,
+  visibles et révélés. **Vrai seulement après la PR #47** (avant, la route
+  `/users/{id}/messages` renvoyait aussi les messages privés).
 
 Si le code change (nouvelle donnée, nouveau prestataire, publicité, notifications
 push…), ces textes doivent changer aussi.
@@ -52,8 +62,14 @@ push…), ces textes doivent changer aussi.
    des journaux et des sauvegardes (voir #2).
 4. **Promesse « pas de publicité basée sur votre profil »** : à garder seulement
    si les messages sponsorisés (#6, #7) restent ciblés par lieu, pas par profil.
-5. **Relecture du néerlandais** par un néerlandophone (comme #18, #22).
-6. **Relecture juridique** si possible (RGPD, droit de la consommation, DSA
+5. **Nom d'utilisateur Google** : aujourd'hui fabriqué à partir du nom Google
+   et donc public. Laisser l'utilisateur le choisir ? (simple changement
+   d'appli, peut devenir un ticket dev).
+6. **Vérification des messages masqués** : le masquage automatique existe,
+   mais aucun outil pour revoir ou rétablir un message. Les textes ne
+   promettent donc pas de vérification.
+7. **Relecture du néerlandais** par un néerlandophone (comme #18, #22).
+8. **Relecture juridique** si possible (RGPD, droit de la consommation, DSA
    pour la modération).
 
 Quand les textes deviennent définitifs, changer `TermsVersion` dans
