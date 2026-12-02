@@ -50,7 +50,7 @@ func TestWaitlistRepo(t *testing.T) {
 		 WHERE email = 'wl_zoe@example.invalid'`).Scan(&n, &city, &locale, &version); err != nil {
 		t.Fatal(err)
 	}
-	if n != 1 || city != "Namur" || locale != "nl" || version != model.TermsVersion {
+	if n != 1 || city != "Namur" || locale != "nl" || version != model.WaitlistPrivacyVersion {
 		t.Fatalf("row: n=%d city=%q locale=%q version=%q", n, city, locale, version)
 	}
 

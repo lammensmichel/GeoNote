@@ -7,6 +7,10 @@ import (
 	"unicode/utf8"
 )
 
+// WaitlistPrivacyVersion : version de la politique de confidentialite
+// acceptee avec la case du formulaire (independante des CGU de l'appli).
+const WaitlistPrivacyVersion = "2026-11"
+
 // WaitlistLocales : langues du site public.
 var WaitlistLocales = map[string]bool{"fr": true, "nl": true, "en": true}
 
