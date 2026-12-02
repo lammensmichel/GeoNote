@@ -66,6 +66,7 @@ func TestPreferredLang(t *testing.T) {
 		"*":                            "fr",
 		"fr;q=0.5, nl;q=0.5":           "fr",
 		"  en  ;  q=0.9 , fr ; q=0.95": "fr",
+		"en;q=5,nl":                    "en",
 	}
 	for header, want := range cases {
 		if got := PreferredLang(header); got != want {
@@ -199,6 +200,10 @@ func TestPagesConsistent(t *testing.T) {
 			if !strings.Contains(p, needle) {
 				t.Errorf("%s: %s manquant", lang, needle)
 			}
+		}
+		// Sans JavaScript, un envoi natif ne doit jamais mettre l'e-mail dans l'URL.
+		if !strings.Contains(p, `method="post" action="/api/v1/waitlist"`) {
+			t.Errorf("%s: formulaire sans method=post vers l'API", lang)
 		}
 		if strings.Contains(p, " checked") {
 			t.Errorf("%s: aucune case ne doit etre pre-cochee", lang)
