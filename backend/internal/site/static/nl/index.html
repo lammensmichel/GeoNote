@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>GeoNote — Laat een spoor na, waar je ook bent</title>
+    <meta name="description" content="Berichten op de kaart, precies waar je bent: 24 uur zichtbaar, mysteries die je ter plaatse ontgrendelt, tijdcapsules. Binnenkort in België.">
+    <!-- Adresse de l'API : relative quand le site est servi par l'API elle-meme. -->
+    <meta name="geonote-api" content="/api/v1">
+    <meta name="theme-color" content="#f2542d">
+    <link rel="alternate" hreflang="fr" href="/fr/">
+    <link rel="alternate" hreflang="nl" href="/nl/">
+    <link rel="alternate" hreflang="en" href="/en/">
+    <link rel="alternate" hreflang="x-default" href="/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="GeoNote">
+    <meta property="og:title" content="Laat een spoor na, waar je ook bent.">
+    <meta property="og:description" content="Berichten op de kaart, precies waar je bent: 24 uur zichtbaar, mysteries die je ter plaatse ontgrendelt, tijdcapsules. Binnenkort in België.">
+    <meta property="og:locale" content="nl_BE">
+    <meta property="og:locale:alternate" content="fr_BE">
+    <meta property="og:locale:alternate" content="en_GB">
+    <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+    <link rel="stylesheet" href="/assets/site.css">
+    <script src="/assets/site.js" defer></script>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <a class="brand" href="/nl/"><img src="/assets/logo.svg" alt="" width="36" height="36">GeoNote</a>
+        <nav class="lang" aria-label="Taal">
+        <a href="/fr/" hreflang="fr" lang="fr">FR</a>
+        <a href="/nl/" hreflang="nl" lang="nl" aria-current="page">NL</a>
+        <a href="/en/" hreflang="en" lang="en">EN</a>
+        </nav>
+      </header>
+
+      <main>
+        <section class="hero">
+          <h1>Laat een spoor na, waar je ook bent.</h1>
+          <p class="lead">GeoNote is een kaart vol berichten die mensen achterlaten, precies op de plek waar ze ze schreven. Je loopt voorbij, je leest, je reageert.</p>
+          <a class="button" href="#liste-attente">Zet me op de wachtlijst</a>
+          <p class="note">Gratis. We mailen je op de dag van de lancering, en dat is het.</p>
+          <div class="stores">
+            <span class="store">Binnenkort in de App Store</span>
+            <span class="store">Binnenkort op Google Play</span>
+          </div>
+        </section>
+
+        <section>
+          <h2>Drie manieren om een spoor na te laten</h2>
+          <div class="features">
+        <article class="card">
+          <h3>24 uur, geen minuut langer</h3>
+          <p>Een bericht leeft één dag. Wat hier en nu gebeurt, lees je hier en nu.</p>
+        </article>
+        <article class="card">
+          <h3>Mysteries</h3>
+          <p>Sommige berichten blijven op slot. Om ze te lezen, moet je ter plaatse zijn, op minder dan 50 meter.</p>
+        </article>
+        <article class="card">
+          <h3>Tijdcapsules</h3>
+          <p>Schrijf vandaag en kies de dag waarop je bericht verschijnt. Voor je kot, je jaar, of jezelf over een jaar.</p>
+        </article>
+          </div>
+        </section>
+
+        <section>
+          <h2>We beginnen hier</h2>
+          <p>Brussel (Elsene, Sint-Gillis, ULB en VUB), Louvain-la-Neuve, Luik, Namen, Gent en Leuven. En overal elders in België staat de kaart open.</p>
+        </section>
+
+        <section id="liste-attente">
+          <h2>Laat me weten wanneer het start</h2>
+          <form id="waitlist-form" class="waitlist" novalidate
+        data-msg-done="Genoteerd! We mailen je zodra de kaart opengaat in {city}."
+        data-msg-done-other="Genoteerd! We mailen je zodra de kaart opengaat."
+        data-msg-email="Dit e-mailadres lijkt niet te kloppen."
+        data-msg-city="Kies je stad."
+        data-msg-age="GeoNote is enkel voor wie 16 jaar of ouder is."
+        data-msg-consent="Vink het vakje aan zodat we je kunnen mailen."
+        data-msg-rate="Te veel pogingen na elkaar. Probeer het over een minuut opnieuw."
+        data-msg-error="Oeps, dat lukte niet. Probeer het zo meteen opnieuw.">
+            <label class="field">Je e-mailadres
+              <input type="email" name="email" autocomplete="email" maxlength="254" required>
+            </label>
+            <label class="field">Je stad
+              <select name="city" required>
+              <option value="">Kies…</option>
+              <option value="bruxelles">Brussel</option>
+              <option value="louvain-la-neuve">Louvain-la-Neuve</option>
+              <option value="liege">Luik</option>
+              <option value="namur">Namen</option>
+              <option value="gand">Gent</option>
+              <option value="leuven">Leuven</option>
+              <option value="autre">Andere stad in België</option>
+              </select>
+            </label>
+            <div class="trap" aria-hidden="true">
+              <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+            </div>
+            <label class="check"><input type="checkbox" name="age" required> <span>Ik ben 16 jaar of ouder.</span></label>
+            <label class="check"><input type="checkbox" name="consent" required> <span>Ik ga ermee akkoord dat GeoNote me mailt bij de lancering en tot dan hoogstens één mail per maand stuurt. Uitschrijven kan met één klik.</span></label>
+            <button class="button" type="submit">Inschrijven</button>
+            <p id="waitlist-status" class="status" role="status" aria-live="polite"></p>
+            <p class="privacy">GeoNote gebruikt je e-mailadres enkel om je te laten weten wanneer we starten (of om je te antwoorden). We verkopen het niet door en sturen geen reclame van anderen. Je kunt altijd vragen om het te wissen. Meer in ons <a href="/nl/privacy">privacybeleid</a>.</p>
+          </form>
+        </section>
+      </main>
+
+      <footer>
+        <ul>
+          <li><a href="/nl/privacy">Privacybeleid</a></li>
+          <li><a href="/nl/terms">Gebruiksvoorwaarden</a></li>
+        </ul>
+        <p>Contact: <a href="mailto:geonote.belgique@gmail.com">geonote.belgique@gmail.com</a></p>
+        <p>GeoNote — gemaakt in België.</p>
+      </footer>
+    </div>
+  </body>
+</html>
