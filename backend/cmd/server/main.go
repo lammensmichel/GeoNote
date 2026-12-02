@@ -20,6 +20,7 @@ import (
 	"github.com/mimi6060/GeoNote/backend/internal/middleware"
 	"github.com/mimi6060/GeoNote/backend/internal/repository"
 	"github.com/mimi6060/GeoNote/backend/internal/service"
+	"github.com/mimi6060/GeoNote/backend/internal/site"
 	"github.com/mimi6060/GeoNote/backend/internal/zonewatch"
 )
 
@@ -104,6 +105,14 @@ func main() {
 	r.Use(middleware.RequestID)
 	r.Use(middleware.SecurityHeaders)
 	r.Use(middleware.RateLimit(ipLimiter)) // 10 req/s, burst 20, par IP
+
+	// ---- Page d'accueil publique (FR/NL/EN), meme adresse que l'API ----
+	if cfg.SiteEnabled {
+		site.Register(func(pattern string, h http.HandlerFunc) { r.Get(pattern, h) })
+		log.Printf("page d'accueil active sur /")
+	} else {
+		log.Printf("SITE_ENABLED absent : page d'accueil desactivee")
+	}
 
 	// ---- Routes ----
 	r.Route("/api/v1", func(r chi.Router) {

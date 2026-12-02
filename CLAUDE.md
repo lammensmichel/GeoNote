@@ -18,6 +18,7 @@ backend/
     middleware/                — Auth, OptionalAuth, RateLimit, AntiSpam
     cache/                     — Redis cache (grid-based keys)
     zonewatch/                 — Per-cell change counters (replaces WebSocket)
+    site/                      — Public landing page FR/NL/EN (embedded static files)
   migrations/                  — SQL migrations (Docker init in dev; scripts/migrate.sh elsewhere)
 docker/
   docker-compose.yml           — PostGIS + Redis + API (port 3001)
@@ -42,6 +43,7 @@ mobile/
 
 ## API Endpoints
 ### Public
+- `GET /` → 302 `/fr/`, `/nl/` or `/en/` (Accept-Language); `/{lang}/` landing page + waitlist form, `/assets/*` — `internal/site`, plain static files embedded in the API binary (same origin as `/api/v1`, so no CORS; own CSP `'self'` only, no inline script/style, no external resource). Served only if `SITE_ENABLED` (default on locally, off when deployed until the legal pages are online). The 3 pages are kept aligned by `site_test.go`
 - `GET /api/v1/health`
 - `POST /api/v1/auth/register` (requires `accept_terms` + `age_confirmed` = 16+, stored with `terms_version`) / `POST /api/v1/auth/login`
 - `POST /api/v1/auth/firebase` — « Continuer avec Google » : the app signs in with Firebase Auth (`lib/services/external_sign_in.dart`, web = `signInWithPopup`) and sends `{"id_token", "accept_terms", "age_confirmed"}`; the API verifies the token itself (`internal/firebaseauth`, RS256 + Google keys, `FIREBASE_PROJECT_ID`; unset = 503), finds the account by `users.firebase_uid`, else links the same email **only if `email_verified`** (erasing its password and setting `auth_provider`: the email of password accounts was never verified, so a squatter loses access), else creates it (consent required, `CONSENT_REQUIRED` → app asks, username from name/email, empty `password_hash` = password login refused). Same response as login
