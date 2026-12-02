@@ -58,6 +58,7 @@ func main() {
 
 	// ---- Limiteurs (partages via Redis entre instances, sinon en memoire) ----
 	ipLimiter, postLimiter := newLimiters(redisCache.Client())
+	waitlistLimiter := newWaitlistLimiter(redisCache.Client())
 
 	// ---- Changements par zone (remplace le WebSocket, compatible Vercel) ----
 	zones := zonewatch.New(redisCache.Client())
@@ -68,6 +69,7 @@ func main() {
 	interactionRepo := repository.NewInteractionRepo(pool)
 	gamRepo := repository.NewGamificationRepo(pool)
 	blockRepo := repository.NewBlockRepo(pool)
+	waitlistRepo := repository.NewWaitlistRepo(pool)
 
 	// ---- Services ----
 	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret, cfg.JWTExpiry)
@@ -91,6 +93,7 @@ func main() {
 	gamH := handler.NewGamificationHandler(gamSvc)
 	searchH := handler.NewSearchHandler(searchSvc)
 	blockH := handler.NewBlockHandler(blockSvc)
+	waitlistH := handler.NewWaitlistHandler(waitlistRepo)
 
 	// ---- Router ----
 	r := chi.NewRouter()
@@ -114,6 +117,9 @@ func main() {
 		r.Post("/auth/register", authH.Register)
 		r.Post("/auth/login", authH.Login)
 		r.Post("/auth/firebase", authH.FirebaseLogin) // Google via Firebase Authentication
+
+		// Liste d'attente du site public (anti-spam par IP)
+		r.With(middleware.PerIP(waitlistLimiter)).Post("/waitlist", waitlistH.Join)
 
 		// Public routes with optional auth
 		r.Group(func(r chi.Router) {
