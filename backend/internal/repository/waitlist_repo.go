@@ -25,7 +25,7 @@ func (r *WaitlistRepo) Add(ctx context.Context, req model.WaitlistRequest) error
 		`INSERT INTO beta_signups (email, city, locale, consent_at, consent_version)
 		 VALUES ($1, $2, $3, NOW(), $4)
 		 ON CONFLICT (email) DO NOTHING`,
-		req.Email, req.City, req.Locale, model.TermsVersion,
+		req.Email, req.City, req.Locale, model.WaitlistPrivacyVersion,
 	)
 	return err
 }

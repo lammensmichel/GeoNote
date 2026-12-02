@@ -8,3 +8,5 @@ ALTER TABLE beta_signups ADD COLUMN IF NOT EXISTS city TEXT;
 ALTER TABLE beta_signups ADD COLUMN IF NOT EXISTS locale TEXT;
 ALTER TABLE beta_signups ADD COLUMN IF NOT EXISTS consent_at TIMESTAMPTZ;
 ALTER TABLE beta_signups ADD COLUMN IF NOT EXISTS consent_version TEXT;
+-- La suppression de compte cherche l'adresse sans tenir compte de la casse.
+CREATE INDEX IF NOT EXISTS beta_signups_lower_email_idx ON beta_signups (lower(email));
