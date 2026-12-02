@@ -104,8 +104,9 @@ func (r *UserRepo) Delete(ctx context.Context, id string) error {
 		return err
 	}
 
-	// beta_signups has no link to users, only the email address.
-	if _, err := tx.Exec(ctx, `DELETE FROM beta_signups WHERE email = $1`, email); err != nil {
+	// beta_signups has no link to users, only the email address. The
+	// waitlist stores it in lower case, account emails keep their case.
+	if _, err := tx.Exec(ctx, `DELETE FROM beta_signups WHERE lower(email) = lower($1)`, email); err != nil {
 		return err
 	}
 
