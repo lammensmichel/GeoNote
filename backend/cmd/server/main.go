@@ -108,7 +108,10 @@ func main() {
 
 	// ---- Page d'accueil publique (FR/NL/EN), meme adresse que l'API ----
 	if cfg.SiteEnabled {
-		site.Register(func(pattern string, h http.HandlerFunc) { r.Get(pattern, h) })
+		site.Register(func(pattern string, h http.HandlerFunc) {
+			r.Get(pattern, h)
+			r.Head(pattern, h) // moniteurs de disponibilite, apercus de liens
+		})
 		log.Printf("page d'accueil active sur /")
 	} else {
 		log.Printf("SITE_ENABLED absent : page d'accueil desactivee")

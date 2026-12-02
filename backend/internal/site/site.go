@@ -28,7 +28,8 @@ const csp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 's
 // cacheControl : court, pour qu'une correction de texte arrive vite.
 const cacheControl = "public, max-age=300"
 
-// Register declare les routes du site aupres du routeur (GET seulement) :
+// Register declare les routes du site aupres du routeur (a brancher en GET
+// et en HEAD) :
 // / (redirection selon la langue du navigateur), /fr, /fr/ (idem nl, en) et
 // /assets/*. Le paquet reste sans dependance au routeur.
 func Register(get func(pattern string, h http.HandlerFunc)) {
@@ -76,7 +77,7 @@ func PreferredLang(header string) string {
 			p = strings.TrimSpace(p)
 			if v, ok := strings.CutPrefix(p, "q="); ok {
 				if f, err := strconv.ParseFloat(v, 64); err == nil {
-					q = f
+					q = min(f, 1)
 				}
 			}
 		}
