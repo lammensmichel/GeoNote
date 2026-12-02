@@ -105,6 +105,23 @@ messages mystere qu'il n'a pas deverrouilles est remplace par `???`.
 
 Reponse 200 : `{ "messages": [ ... ], "count": 5 }`
 
+### Liste d'attente (site public)
+
+#### POST /waitlist
+Public. Limite par IP : 10 inscriptions d'affilee puis 1 toutes les 30 s
+(429 `SPAM_LIMIT`). Le site doit etre dans `CORS_ALLOWED_ORIGINS`.
+
+Body : `{ "email", "city", "locale": "fr|nl|en" (defaut fr), "accept_privacy": true, "website": "" }`
+- `website` est un champ piege, cache aux humains : s'il est rempli, la
+  reponse est la meme mais rien n'est enregistre.
+- E-mail mis en minuscules ; ville 1 a 80 caracteres.
+
+Reponse 202 : `{ "joined": true }`, que l'adresse soit nouvelle ou deja
+inscrite (on ne revele pas qui est sur la liste ; une adresse deja inscrite
+n'est pas modifiee). 400 `VALIDATION_ERROR` avec `fields` sinon.
+Stockage : table `beta_signups` (ville, langue, date et version du
+consentement). La suppression d'un compte efface la ligne de meme e-mail.
+
 ### Health
 
 #### GET /health
