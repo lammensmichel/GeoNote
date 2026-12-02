@@ -52,6 +52,7 @@ mobile/
 - `GET /api/v1/zone/version?lat=&lng=&radius=` — sum of per-cell counters; app polls every 15s in foreground and reloads only on change
 - `GET /api/v1/users/{id}/messages` (OptionalAuth) — the author sees all their messages; anyone else only public, not hidden, not expired, revealed ones, mystery text masked
 - `GET /api/v1/users/{id}/profile`
+- `POST /api/v1/waitlist` — public site waitlist `{"email","city","locale","accept_privacy","website"(honeypot)}` → `beta_signups`; always 202 (never reveals who is listed), per-IP limit (`waitlistRate`/`waitlistBurst` in `cmd/server/limiters.go`)
 - `GET /api/v1/messages/{id}/comments`
 
 ### Authenticated

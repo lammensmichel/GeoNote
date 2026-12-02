@@ -12,6 +12,11 @@ const (
 	ipRate       = 10              // requetes par seconde et par IP
 	ipBurst      = 20              // pic autorise
 	postCooldown = 5 * time.Second // delai entre deux messages d'un meme utilisateur
+
+	// Liste d'attente : 10 inscriptions d'affilee par IP (un stand sur un
+	// campus partage souvent une seule IP), puis 1 toutes les 30 s.
+	waitlistRate  = 1.0 / 30
+	waitlistBurst = 10
 )
 
 // newLimiters construit le limiteur par IP et l'anti-spam de creation de
@@ -28,4 +33,14 @@ func newLimiters(client *redis.Client) (ip, post ratelimit.Limiter) {
 	post = ratelimit.WithFallback("anti-spam",
 		ratelimit.NewRedisCooldown(client, "spam:post:", postCooldown), memPost)
 	return ip, post
+}
+
+// newWaitlistLimiter limite POST /waitlist par IP (anti-spam du site public).
+func newWaitlistLimiter(client *redis.Client) ratelimit.Limiter {
+	mem := ratelimit.NewMemoryTokenBucket(waitlistRate, waitlistBurst)
+	if client == nil {
+		return mem
+	}
+	return ratelimit.WithFallback("waitlist",
+		ratelimit.NewRedisTokenBucket(client, "rl:waitlist:", waitlistRate, waitlistBurst), mem)
 }
