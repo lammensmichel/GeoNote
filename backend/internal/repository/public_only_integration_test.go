@@ -60,7 +60,7 @@ func TestPublicOnlyAccessAndAggregates(t *testing.T) {
 	capsule := insert(alice, "public", "message_type = 'capsule', scheduled_at = NOW() + interval '1 day'")
 	expired := insert(alice, "public", "expires_at = NOW() - interval '1 minute'")
 	insert(bob, "public", "")
-	mystery := insert(bob, "public", "message_type = 'mystery'")
+	mystery := insert(bob, "public", "message_type = 'mystery', hashtags = ARRAY['secret']")
 
 	repo := NewInteractionRepo(pool)
 	cases := []struct {
@@ -111,6 +111,17 @@ func TestPublicOnlyAccessAndAggregates(t *testing.T) {
 	}
 	if events != 1 || msgs != 3 || users != 2 {
 		t.Errorf("evenements: %d evenement(s), %d messages, %d personnes ; attendu 1, 3, 2", events, msgs, users)
+	}
+
+	// A mystery's hashtags come from its hidden text: never shown.
+	var leaked bool
+	if err := pool.QueryRow(ctx,
+		`SELECT COALESCE(bool_or('secret' = ANY(top_hashtags)), false)
+		 FROM detect_events(0.5, 0.5, 200)`).Scan(&leaked); err != nil {
+		t.Fatal(err)
+	}
+	if leaked {
+		t.Error("evenements: le hashtag d'un mystere non deverrouille apparait")
 	}
 
 	// Leaderboard: public, not hidden, revealed; expired ones still count.
