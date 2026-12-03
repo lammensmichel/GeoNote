@@ -45,15 +45,41 @@ func (s *InteractionService) checkNotBlocked(ctx context.Context, messageID, use
 	return nil
 }
 
+// ErrNotVisible: the caller may not see this message (private, hidden,
+// expired, capsule not yet revealed, or unknown). Answered as a 404.
+var ErrNotVisible = errors.New("message introuvable")
+
+// checkVisible refuses messages the caller may not see (#53): the author sees
+// all their messages, anyone else only the public ones the map shows.
+func (s *InteractionService) checkVisible(ctx context.Context, messageID, userID string) error {
+	ok, err := s.repo.CanSeeMessage(ctx, messageID, userID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrNotVisible
+	}
+	return nil
+}
+
+// checkAccess: the caller may see the message and no block stands between
+// the caller and its author.
+func (s *InteractionService) checkAccess(ctx context.Context, messageID, userID string) error {
+	if err := s.checkVisible(ctx, messageID, userID); err != nil {
+		return err
+	}
+	return s.checkNotBlocked(ctx, messageID, userID)
+}
+
 func (s *InteractionService) ToggleLike(ctx context.Context, messageID, userID string) (*model.LikeResponse, error) {
-	if err := s.checkNotBlocked(ctx, messageID, userID); err != nil {
+	if err := s.checkAccess(ctx, messageID, userID); err != nil {
 		return nil, err
 	}
 	return s.repo.ToggleLike(ctx, messageID, userID)
 }
 
 func (s *InteractionService) AddComment(ctx context.Context, messageID, userID, content string) (*model.Interaction, error) {
-	if err := s.checkNotBlocked(ctx, messageID, userID); err != nil {
+	if err := s.checkAccess(ctx, messageID, userID); err != nil {
 		return nil, err
 	}
 	return s.repo.AddComment(ctx, messageID, userID, strings.TrimSpace(content))
@@ -63,13 +89,21 @@ func (s *InteractionService) DeleteComment(ctx context.Context, commentID, userI
 	return s.repo.DeleteComment(ctx, commentID, userID)
 }
 
-// GetComments lists a message's comments, minus those of people viewerID
-// blocked or who blocked viewerID ("" = not signed in).
+// GetComments lists a message's comments if viewerID ("" = not signed in)
+// may see the message, else ErrNotVisible; signed in, comments of people
+// viewerID blocked or who blocked viewerID are left out.
 func (s *InteractionService) GetComments(ctx context.Context, messageID, viewerID string) ([]model.Interaction, error) {
+	if err := s.checkVisible(ctx, messageID, viewerID); err != nil {
+		return nil, err
+	}
 	return s.repo.GetComments(ctx, messageID, viewerID)
 }
 
 func (s *InteractionService) ReportMessage(ctx context.Context, messageID, userID, reason, description string) error {
+	// Without this, 3 accounts knowing the id could hide a private message.
+	if err := s.checkVisible(ctx, messageID, userID); err != nil {
+		return err
+	}
 	if err := s.repo.ReportMessage(ctx, messageID, userID, reason, description); err != nil {
 		return err
 	}
@@ -90,7 +124,7 @@ func (s *InteractionService) ReportMessage(ctx context.Context, messageID, userI
 }
 
 func (s *InteractionService) ToggleReaction(ctx context.Context, messageID, userID, emoji string) (*model.ReactionResponse, error) {
-	if err := s.checkNotBlocked(ctx, messageID, userID); err != nil {
+	if err := s.checkAccess(ctx, messageID, userID); err != nil {
 		return nil, err
 	}
 	reacted, err := s.repo.ToggleReaction(ctx, messageID, userID, strings.TrimSpace(emoji))

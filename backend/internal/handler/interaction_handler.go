@@ -24,7 +24,7 @@ func (h *InteractionHandler) ToggleLike(w http.ResponseWriter, r *http.Request) 
 	userID := middleware.GetUserID(r.Context())
 
 	resp, err := h.svc.ToggleLike(r.Context(), messageID, userID)
-	if writeBlocked(w, err) {
+	if writeNotVisible(w, err) {
 		return
 	}
 	if err != nil {
@@ -39,6 +39,9 @@ func (h *InteractionHandler) GetComments(w http.ResponseWriter, r *http.Request)
 	messageID := chi.URLParam(r, "id")
 
 	comments, err := h.svc.GetComments(r.Context(), messageID, middleware.GetUserID(r.Context()))
+	if writeNotVisible(w, err) {
+		return
+	}
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "FETCH_ERROR", "Erreur serveur")
 		return
@@ -70,7 +73,7 @@ func (h *InteractionHandler) AddComment(w http.ResponseWriter, r *http.Request) 
 	}
 
 	comment, err := h.svc.AddComment(r.Context(), messageID, userID, req.Content)
-	if writeBlocked(w, err) {
+	if writeNotVisible(w, err) {
 		return
 	}
 	if err != nil {
@@ -114,7 +117,7 @@ func (h *InteractionHandler) ToggleReaction(w http.ResponseWriter, r *http.Reque
 	}
 
 	resp, err := h.svc.ToggleReaction(r.Context(), messageID, userID, req.Emoji)
-	if writeBlocked(w, err) {
+	if writeNotVisible(w, err) {
 		return
 	}
 	if err != nil {
@@ -141,6 +144,9 @@ func (h *InteractionHandler) ReportMessage(w http.ResponseWriter, r *http.Reques
 	}
 
 	err := h.svc.ReportMessage(r.Context(), messageID, userID, req.Reason, req.Description)
+	if writeNotVisible(w, err) {
+		return
+	}
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "REPORT_ERROR", "Erreur serveur")
 		return
@@ -149,10 +155,11 @@ func (h *InteractionHandler) ReportMessage(w http.ResponseWriter, r *http.Reques
 	WriteJSON(w, http.StatusCreated, map[string]string{"message": "Signalement enregistre"})
 }
 
-// writeBlocked answers 404 when the caller and the note's author blocked each
-// other: for them the note does not exist (no hint that a block is in place).
-func writeBlocked(w http.ResponseWriter, err error) bool {
-	if !errors.Is(err, service.ErrBlocked) {
+// writeNotVisible answers 404 for a message the caller may not see, or
+// whose author and caller blocked each other: the same answer as an unknown
+// id, so nothing tells a private message or a block exists (#53, #5).
+func writeNotVisible(w http.ResponseWriter, err error) bool {
+	if !errors.Is(err, service.ErrNotVisible) && !errors.Is(err, service.ErrBlocked) {
 		return false
 	}
 	WriteError(w, http.StatusNotFound, "NOT_FOUND", "Note introuvable")

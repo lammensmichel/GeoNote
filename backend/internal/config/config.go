@@ -59,6 +59,10 @@ type Config struct {
 	// FirebaseProjectID : projet Firebase dont on accepte les jetons
 	// (POST /auth/firebase). Vide = connexion externe desactivee (503).
 	FirebaseProjectID string
+	// SiteEnabled : sert la page d'accueil publique sur / (SITE_ENABLED).
+	// Actif par defaut en local ; en production seulement avec SITE_ENABLED=1,
+	// une fois les textes legaux publies.
+	SiteEnabled bool
 }
 
 func Load() *Config {
@@ -109,6 +113,7 @@ func Load() *Config {
 		CacheTTL:          cacheTTL,
 		TrustedIPHeader:   getEnv("TRUSTED_IP_HEADER", ""),
 		FirebaseProjectID: strings.TrimSpace(getEnv("FIREBASE_PROJECT_ID", "")),
+		SiteEnabled:       siteEnabled(getEnv("SITE_ENABLED", ""), deployed),
 	}
 }
 
@@ -226,4 +231,16 @@ func getEnv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// siteEnabled lit SITE_ENABLED (1/true/yes ou 0/false/no) ; vide = actif en
+// local, inactif une fois deploye.
+func siteEnabled(v string, deployed bool) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	}
+	return !deployed
 }

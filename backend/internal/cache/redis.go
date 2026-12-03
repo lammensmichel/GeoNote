@@ -46,11 +46,12 @@ func (c *RedisCache) Client() *redis.Client {
 
 // GridKey genere une cle de cache basee sur une grille.
 // Arrondit lat/lng a 3 decimales (~111m) pour partager le cache entre requetes proches.
-// Inclut le userID pour separer les resultats public vs authentifie.
+// Inclut l'id complet de l'utilisateur, en minuscules : chacun voit ses
+// propres messages prives, deux comptes ne doivent jamais partager une cle.
 func GridKey(lat, lng float64, radius int, userID string) string {
 	uid := "anon"
 	if userID != "" {
-		uid = userID[:8] // prefixe suffisant pour eviter les collisions
+		uid = strings.ToLower(userID)
 	}
 	return fmt.Sprintf("grid:%.3f:%.3f:%d:%s", lat, lng, radius, uid)
 }
@@ -101,12 +102,12 @@ func (c *RedisCache) InvalidateZone(ctx context.Context) {
 }
 
 // InvalidateUser supprime les cles de cache "grid:*" d'un utilisateur
-// (dernier segment = prefixe de son id, voir GridKey). Appele quand il
+// (dernier segment = son id complet en minuscules, voir GridKey). Appele quand il
 // bloque ou debloque quelqu'un : ce qu'il voit sur la carte change.
 func (c *RedisCache) InvalidateUser(ctx context.Context, userID string) {
 	// Ids come from the JWT or, after a successful DB call, from the URL;
-	// still refuse anything that is not a plain UUID (GridKey slices 8 chars,
-	// and the id ends up in a SCAN pattern).
+	// still refuse anything that is not a plain UUID (the id ends up in a
+	// SCAN pattern, where * ? [ would match other users' keys).
 	if c == nil || c.client == nil || !isUUID(userID) {
 		return
 	}
