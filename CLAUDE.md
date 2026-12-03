@@ -18,6 +18,7 @@ backend/
     middleware/                — Auth, OptionalAuth, RateLimit, AntiSpam
     cache/                     — Redis cache (grid-based keys)
     zonewatch/                 — Per-cell change counters (replaces WebSocket)
+    site/                      — Public landing page FR/NL/EN (embedded static files)
   migrations/                  — SQL migrations (Docker init in dev; scripts/migrate.sh elsewhere)
 docker/
   docker-compose.yml           — PostGIS + Redis + API (port 3001)
@@ -43,6 +44,7 @@ mobile/
 
 ## API Endpoints
 ### Public
+- `GET /` → 302 `/fr/`, `/nl/` or `/en/` (Accept-Language); `/{lang}/` landing page + waitlist form, `/assets/*` — `internal/site`, plain static files embedded in the API binary (same origin as `/api/v1`, so no CORS; own CSP `'self'` only, no inline script/style, no external resource). Served only if `SITE_ENABLED` (default on locally, off when deployed until the legal pages are online). The 3 pages are kept aligned by `site_test.go`
 - `GET /api/v1/health`
 - `POST /api/v1/auth/register` (requires `accept_terms` + `age_confirmed` = 16+, stored with `terms_version`) / `POST /api/v1/auth/login`
 - `POST /api/v1/auth/firebase` — « Continuer avec Google » : the app signs in with Firebase Auth (`lib/services/external_sign_in.dart`, web = `signInWithPopup`) and sends `{"id_token", "accept_terms", "age_confirmed"}`; the API verifies the token itself (`internal/firebaseauth`, RS256 + Google keys, `FIREBASE_PROJECT_ID`; unset = 503), finds the account by `users.firebase_uid`, else links the same email **only if `email_verified`** (erasing its password and setting `auth_provider`: the email of password accounts was never verified, so a squatter loses access), else creates it (consent required, `CONSENT_REQUIRED` → app asks, username from name/email, empty `password_hash` = password login refused). Same response as login
@@ -54,7 +56,7 @@ mobile/
 - `GET /api/v1/users/{id}/messages` (OptionalAuth) — the author sees all their messages; anyone else only public, not hidden, not expired, revealed ones, mystery text masked
 - `GET /api/v1/users/{id}/profile`
 - `POST /api/v1/waitlist` — public site waitlist `{"email","city","locale","accept_privacy","website"(honeypot)}` → `beta_signups`; always 202 (never reveals who is listed), per-IP limit (`waitlistRate`/`waitlistBurst` in `cmd/server/limiters.go`)
-- `GET /api/v1/messages/{id}/comments` (OptionalAuth) — signed in: comments of blocked users left out
+- `GET /api/v1/messages/{id}/comments` (OptionalAuth) — 404 unless the caller may see the message (same rule as `/users/{id}/messages`: the author sees all, others only public, not hidden, not expired, revealed). Like, react, comment and report use the same check (`InteractionRepo.CanSeeMessage`); signed in: comments of blocked users left out
 
 ### Authenticated
 - `GET /api/v1/auth/me`
@@ -93,21 +95,21 @@ mobile/
 
 ### 4. Heatmap (zone activity)
 - `GET /heatmap` returns grid-aggregated points (3 decimal precision ~111m)
-- SQL function: `get_heatmap(lat, lng, radius)` groups by rounded coords
+- SQL function: `get_heatmap(lat, lng, radius)` groups by rounded coords; counts only public, not hidden, not expired, revealed messages (migration 013)
 - Shows where activity is happening in real-time
 - **Flutter**: toggle button on map (thermostat icon), CircleLayer with orange intensity circles
 
 ### 5. Streaks, Badges & Leaderboard
 - **Streaks**: consecutive posting days (auto-computed on each post)
 - **Badges**: first_post, explorer_5/10/25, streak_3/7/30, mystery_hunter_5/25, capsule_creator
-- **Leaderboard**: `GET /leaderboard` — local rankings (30-day window), score = posts*10 + likes*5
+- **Leaderboard**: `GET /leaderboard` — local rankings (30-day window), score = posts*10 + likes*5; counts only public, not hidden, revealed messages (expired ones still count)
 - `user_streaks` and `user_badges` tables
 - **Flutter**: gamified profile (streak bar, badge chips), dedicated leaderboard tab with medals
 
 ### 6. Event Detection (bonus)
 - Auto-detects clusters of posts at same location = live event
 - SQL function `detect_events(lat, lng, radius)`: groups messages from last 2h by grid cell (~111m)
-- Threshold: >= 3 messages from >= 2 distinct users
+- Threshold: >= 3 messages from >= 2 distinct users (public, not hidden, not expired, revealed only; each message counted once)
 - Returns: grid coords, message count, user count, top hashtags
 - `GET /api/v1/events?lat=&lng=&radius=` (OptionalAuth, radius max 10km)
 - **Flutter**: red fire markers on map, tap for event details popup (messages, users, hashtags)
@@ -123,7 +125,7 @@ mobile/
 ## Performance
 - PostGIS `location geometry(Point, 4326)` with GIST index
 - Bounding box pre-filter (`ST_MakeEnvelope`) before `ST_DWithin`
-- Grid-based Redis cache (`grid:lat3:lng3:radius:uid`)
+- Grid-based Redis cache (`grid:lat3:lng3:radius:uid`, uid = full user id in lowercase, or `anon`)
 - Token bucket rate limiter (10 req/s, burst 20) per client IP
 - Anti-spam: 1 message per cooldown per user (`postCooldown` in `cmd/server/limiters.go`, currently 5s)
 - Rate limiter + anti-spam state lives in Redis (`internal/ratelimit`), shared across instances; falls back to in-memory for 10s if Redis errors

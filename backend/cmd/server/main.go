@@ -20,6 +20,7 @@ import (
 	"github.com/mimi6060/GeoNote/backend/internal/middleware"
 	"github.com/mimi6060/GeoNote/backend/internal/repository"
 	"github.com/mimi6060/GeoNote/backend/internal/service"
+	"github.com/mimi6060/GeoNote/backend/internal/site"
 	"github.com/mimi6060/GeoNote/backend/internal/zonewatch"
 )
 
@@ -108,6 +109,17 @@ func main() {
 	r.Use(middleware.SecurityHeaders)
 	r.Use(middleware.RateLimit(ipLimiter)) // 10 req/s, burst 20, par IP
 
+	// ---- Page d'accueil publique (FR/NL/EN), meme adresse que l'API ----
+	if cfg.SiteEnabled {
+		site.Register(func(pattern string, h http.HandlerFunc) {
+			r.Get(pattern, h)
+			r.Head(pattern, h) // moniteurs de disponibilite, apercus de liens
+		})
+		log.Printf("page d'accueil active sur /")
+	} else {
+		log.Printf("SITE_ENABLED absent : page d'accueil desactivee")
+	}
+
 	// ---- Routes ----
 	r.Route("/api/v1", func(r chi.Router) {
 		// Health
@@ -132,7 +144,9 @@ func main() {
 			r.Get("/zone/version", messageH.GetZoneVersion)
 			// The author sees all their messages, others only the public ones.
 			r.Get("/users/{id}/messages", messageH.GetByUser)
-			// Signed in: comments of blocked people are left out.
+			// The author reads the comments of all their messages, others only
+			// those of public messages (#53). Signed in: comments of blocked
+			// people are left out (#5).
 			r.Get("/messages/{id}/comments", interactionH.GetComments)
 		})
 
