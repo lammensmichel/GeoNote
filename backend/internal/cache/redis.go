@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -45,11 +46,12 @@ func (c *RedisCache) Client() *redis.Client {
 
 // GridKey genere une cle de cache basee sur une grille.
 // Arrondit lat/lng a 3 decimales (~111m) pour partager le cache entre requetes proches.
-// Inclut le userID pour separer les resultats public vs authentifie.
+// Inclut l'id complet de l'utilisateur, en minuscules : chacun voit ses
+// propres messages prives, deux comptes ne doivent jamais partager une cle.
 func GridKey(lat, lng float64, radius int, userID string) string {
 	uid := "anon"
 	if userID != "" {
-		uid = userID[:8] // prefixe suffisant pour eviter les collisions
+		uid = strings.ToLower(userID)
 	}
 	return fmt.Sprintf("grid:%.3f:%.3f:%d:%s", lat, lng, radius, uid)
 }
