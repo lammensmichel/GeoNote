@@ -24,6 +24,9 @@ func (h *InteractionHandler) ToggleLike(w http.ResponseWriter, r *http.Request) 
 	userID := middleware.GetUserID(r.Context())
 
 	resp, err := h.svc.ToggleLike(r.Context(), messageID, userID)
+	if writeNotVisible(w, err) {
+		return
+	}
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "LIKE_ERROR", "Erreur serveur")
 		return
@@ -35,7 +38,10 @@ func (h *InteractionHandler) ToggleLike(w http.ResponseWriter, r *http.Request) 
 func (h *InteractionHandler) GetComments(w http.ResponseWriter, r *http.Request) {
 	messageID := chi.URLParam(r, "id")
 
-	comments, err := h.svc.GetComments(r.Context(), messageID)
+	comments, err := h.svc.GetComments(r.Context(), messageID, middleware.GetUserID(r.Context()))
+	if writeNotVisible(w, err) {
+		return
+	}
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "FETCH_ERROR", "Erreur serveur")
 		return
@@ -67,6 +73,9 @@ func (h *InteractionHandler) AddComment(w http.ResponseWriter, r *http.Request) 
 	}
 
 	comment, err := h.svc.AddComment(r.Context(), messageID, userID, req.Content)
+	if writeNotVisible(w, err) {
+		return
+	}
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "COMMENT_ERROR", "Erreur serveur")
 		return
@@ -108,6 +117,9 @@ func (h *InteractionHandler) ToggleReaction(w http.ResponseWriter, r *http.Reque
 	}
 
 	resp, err := h.svc.ToggleReaction(r.Context(), messageID, userID, req.Emoji)
+	if writeNotVisible(w, err) {
+		return
+	}
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "REACTION_ERROR", "Erreur serveur")
 		return
@@ -132,10 +144,23 @@ func (h *InteractionHandler) ReportMessage(w http.ResponseWriter, r *http.Reques
 	}
 
 	err := h.svc.ReportMessage(r.Context(), messageID, userID, req.Reason, req.Description)
+	if writeNotVisible(w, err) {
+		return
+	}
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "REPORT_ERROR", "Erreur serveur")
 		return
 	}
 
 	WriteJSON(w, http.StatusCreated, map[string]string{"message": "Signalement enregistre"})
+}
+
+// writeNotVisible answers 404 for a message the caller may not see: the same
+// answer as an unknown id, so nothing tells a private message exists (#53).
+func writeNotVisible(w http.ResponseWriter, err error) bool {
+	if !errors.Is(err, service.ErrNotVisible) {
+		return false
+	}
+	WriteError(w, http.StatusNotFound, "NOT_FOUND", "Note introuvable")
+	return true
 }

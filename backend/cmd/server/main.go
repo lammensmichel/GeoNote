@@ -141,6 +141,9 @@ func main() {
 			r.Get("/zone/version", messageH.GetZoneVersion)
 			// The author sees all their messages, others only the public ones.
 			r.Get("/users/{id}/messages", messageH.GetByUser)
+			// The author reads the comments of all their messages, others only
+			// those of public messages (#53).
+			r.Get("/messages/{id}/comments", interactionH.GetComments)
 		})
 
 		// Search (public)
@@ -166,9 +169,6 @@ func main() {
 			r.Post("/messages/{id}/report", interactionH.ReportMessage)
 			r.Delete("/comments/{commentId}", interactionH.DeleteComment)
 		})
-
-		// Comments (public read)
-		r.Get("/messages/{id}/comments", interactionH.GetComments)
 	})
 
 	// ---- Server ----
