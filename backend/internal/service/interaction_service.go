@@ -32,7 +32,7 @@ func (s *InteractionService) WithBlocks(blocks *repository.BlockRepo) *Interacti
 }
 
 func (s *InteractionService) checkNotBlocked(ctx context.Context, messageID, userID string) error {
-	if s.blocks == nil {
+	if s.blocks == nil || userID == "" { // not signed in: no block applies
 		return nil
 	}
 	blocked, err := s.blocks.BlockedWithAuthor(ctx, messageID, userID)
@@ -90,10 +90,11 @@ func (s *InteractionService) DeleteComment(ctx context.Context, commentID, userI
 }
 
 // GetComments lists a message's comments if viewerID ("" = not signed in)
-// may see the message, else ErrNotVisible; signed in, comments of people
+// may see the message, else ErrNotVisible (ErrBlocked if viewerID and the
+// author blocked each other: 404 too, as on the map). Comments of people
 // viewerID blocked or who blocked viewerID are left out.
 func (s *InteractionService) GetComments(ctx context.Context, messageID, viewerID string) ([]model.Interaction, error) {
-	if err := s.checkVisible(ctx, messageID, viewerID); err != nil {
+	if err := s.checkAccess(ctx, messageID, viewerID); err != nil {
 		return nil, err
 	}
 	return s.repo.GetComments(ctx, messageID, viewerID)

@@ -22,7 +22,8 @@ func TestIsUUID(t *testing.T) {
 	}
 }
 
-// A short id must not panic (GridKey slices 8 characters).
+// A non-UUID id must be refused before any Redis call (it would end up in
+// a SCAN pattern).
 func TestInvalidateUserShortID(t *testing.T) {
 	// Unreachable address: the guard must return before any Redis call.
 	c := &RedisCache{client: redis.NewClient(&redis.Options{Addr: "127.0.0.1:1"})}
