@@ -258,3 +258,25 @@ func TestRedisOptionsDeployedWithLocalURL(t *testing.T) {
 		}
 	}
 }
+
+func TestSiteEnabled(t *testing.T) {
+	cases := []struct {
+		v        string
+		deployed bool
+		want     bool
+	}{
+		{"", false, true},
+		{"", true, false},
+		{"1", true, true},
+		{"TRUE", true, true},
+		{"0", false, false},
+		{"off", true, false},
+		{"bof", true, false},
+		{"bof", false, true},
+	}
+	for _, c := range cases {
+		if got := siteEnabled(c.v, c.deployed); got != c.want {
+			t.Errorf("siteEnabled(%q, %v) = %v, want %v", c.v, c.deployed, got, c.want)
+		}
+	}
+}
