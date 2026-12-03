@@ -3,9 +3,9 @@ name: Migrations CI
 on:
   push:
     branches: [main]
-    paths: ['backend/migrations/**', 'scripts/migrate.sh', '.github/workflows/migrations-ci.yml', 'Makefile']
+    paths: ['backend/migrations/**', 'backend/internal/repository/**', 'backend/internal/service/**', 'backend/cmd/seedcontent/**', 'scripts/migrate.sh', '.github/workflows/migrations-ci.yml', 'Makefile']
   pull_request:
-    paths: ['backend/migrations/**', 'scripts/migrate.sh', '.github/workflows/migrations-ci.yml', 'Makefile']
+    paths: ['backend/migrations/**', 'backend/internal/repository/**', 'backend/internal/service/**', 'backend/cmd/seedcontent/**', 'scripts/migrate.sh', '.github/workflows/migrations-ci.yml', 'Makefile']
 
 jobs:
   migrate:
@@ -55,3 +55,15 @@ jobs:
             -c "SELECT count(*) FROM get_nearby_messages(48.8566, 2.3522, 5000, 50, NULL);" \
             -c "SELECT count(*) FROM get_heatmap(48.8566, 2.3522, 5000);" \
             -c "SELECT count(*) FROM detect_events(48.8566, 2.3522, 5000);"
+
+      # Tests Go qui ont besoin de PostGIS (sautes ailleurs) : acces aux
+      # messages, agregats publics, import du contenu de depart.
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: PostGIS integration tests
+        working-directory: backend
+        env:
+          GEONOTE_POSTGIS_TEST_URL: ${{ env.DATABASE_URL }}
+        run: go test -count=1 ./internal/repository/ ./internal/service/ ./cmd/seedcontent/

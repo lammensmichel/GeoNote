@@ -1,0 +1,47 @@
+# Contenu de départ — compte officiel et import
+
+Ticket #10. Le contenu de départ (fichiers CSV de `docs/marketing/contenu-depart/`, ticket #18) est publié par **un seul compte officiel GeoNote**. Aucun faux utilisateur : tout est signé GeoNote.
+
+## Ce que fait le rôle `official`
+
+- `users.role` vaut `user` (tout le monde) ou `official`. Il se donne **uniquement en SQL**, jamais par l'API ni par l'appli.
+- Les messages du compte officiel **ne comptent pas** dans le classement (`get_leaderboard`) ni dans la détection d'événements (`detect_events`) : l'import pose beaucoup de messages au même endroit d'un coup, ce ne doit pas créer un faux « événement en direct ».
+- Ils comptent dans la carte de chaleur : c'est du vrai contenu, visible sur la carte.
+- Le badge « GeoNote » dans l'appli viendra dans une PR suivante (même ticket).
+
+## Étapes (une seule fois, par Michel)
+
+1. Appliquer les migrations : `make migrate` (applique `014_official_account`).
+2. Créer le compte dans l'appli, avec le nom d'utilisateur `GeoNote` et une adresse e-mail de GeoNote (pas une adresse personnelle).
+3. Lui donner le rôle officiel, dans la console SQL de Neon :
+
+   ```sql
+   UPDATE users SET role = 'official' WHERE username = 'GeoNote';
+   ```
+
+4. Vérifier les fichiers, sans rien écrire :
+
+   ```bash
+   cd backend
+   go run ./cmd/seedcontent -author GeoNote ../docs/marketing/contenu-depart/*.csv
+   ```
+
+   Chaque ligne fausse est listée avec son numéro. Un fichier qui contient une erreur n'est pas importé du tout.
+
+5. Importer :
+
+   ```bash
+   SEED_DATABASE_URL='postgres://…' go run ./cmd/seedcontent -author GeoNote -apply ../docs/marketing/contenu-depart/*.csv
+   ```
+
+   `SEED_DATABASE_URL` (sinon `DATABASE_URL`) : l'URL directe de Neon, comme pour les migrations. Ne la collez jamais dans un fichier du dépôt.
+
+## Bon à savoir
+
+- **Relancer ne crée pas de doublon** : un message du même auteur, avec le même texte, au même point (≈ 1 m) est sauté. Pour corriger une ligne déjà importée, il faut supprimer l'ancien message (dans l'appli, avec le compte officiel) avant de relancer.
+- Chaque fichier est importé en une transaction : tout ou rien.
+- Les messages importés sont publics et **n'expirent pas** (décision du 27/11 dans #18). Les capsules apparaissent à leur date (`scheduled_at`) ; une capsule dont la date est déjà passée est ignorée avec un avertissement.
+- Les mystères ont un rayon de 50 m. Leur `accroche` est enregistrée (`messages.teaser`) ; son affichage dans l'API et l'appli viendra dans une PR suivante.
+- La colonne `langue` est vérifiée (`fr`, `nl`, `en`) mais pas enregistrée.
+- Les appareils déjà ouverts sur la carte verront les nouveaux messages au prochain rechargement (l'import ne passe pas par l'API, donc pas par les compteurs de zone).
+- Positions vérifiées : en Belgique (garde-fou contre lat/lng inversées). Un contrôle sur openstreetmap.org reste conseillé (voir le README des fichiers).
