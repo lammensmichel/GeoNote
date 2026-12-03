@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -146,7 +147,8 @@ func parseRecord(rec []string, line int, now time.Time) (Row, string, error) {
 	if row.Lng, err = strconv.ParseFloat(lngS, 64); err != nil {
 		return row, "", fmt.Errorf("lng invalide : %q", lngS)
 	}
-	if row.Lat < minLat || row.Lat > maxLat || row.Lng < minLng || row.Lng > maxLng {
+	// Written so that NaN (every comparison false) is refused too.
+	if !(row.Lat >= minLat && row.Lat <= maxLat && row.Lng >= minLng && row.Lng <= maxLng) || math.IsInf(row.Lat, 0) {
 		return row, "", fmt.Errorf("position %.5f,%.5f hors de Belgique (lat et lng inversees ?)", row.Lat, row.Lng)
 	}
 
@@ -166,6 +168,9 @@ func parseRecord(rec []string, line int, now time.Time) (Row, string, error) {
 	if teaser != "" {
 		if typ != "mystery" {
 			return row, "", errors.New("accroche reservee aux messages mystere")
+		}
+		if !utf8.ValidString(teaser) {
+			return row, "", errors.New("accroche : UTF-8 invalide")
 		}
 		if n := utf8.RuneCountInString(teaser); n > MaxTeaserRunes {
 			return row, "", fmt.Errorf("accroche trop longue (%d caracteres, max %d)", n, MaxTeaserRunes)

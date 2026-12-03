@@ -5,8 +5,9 @@
 //	go run ./cmd/seedcontent -author GeoNote fichier.csv...          # checks only
 //	go run ./cmd/seedcontent -author GeoNote -apply fichier.csv...   # writes
 //
-// Database: SEED_DATABASE_URL, else DATABASE_URL. Without -apply nothing is
-// written. A file with one bad line is not imported at all. Running it twice
+// Database: SEED_DATABASE_URL only (never DATABASE_URL, so a shell set up
+// for something else cannot be written to by mistake). Without -apply
+// nothing is written. A file with one bad line is not imported at all. Running it twice
 // adds nothing: a message already there (same author, text and point) is
 // skipped.
 package main
@@ -78,10 +79,7 @@ func run(author string, apply bool, paths []string) error {
 
 	url := os.Getenv("SEED_DATABASE_URL")
 	if url == "" {
-		url = os.Getenv("DATABASE_URL")
-	}
-	if url == "" {
-		return errors.New("SEED_DATABASE_URL ou DATABASE_URL n'est pas defini")
+		return errors.New("SEED_DATABASE_URL n'est pas defini")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
@@ -95,6 +93,7 @@ func run(author string, apply bool, paths []string) error {
 	if err != nil {
 		return err
 	}
+	fmt.Printf("Serveur %s, base %s ; auteur %s (%s)\n", conn.Config().Host, conn.Config().Database, author, userID)
 	for _, f := range files {
 		added, skipped, err := importFile(ctx, conn, userID, f.rows)
 		if err != nil {

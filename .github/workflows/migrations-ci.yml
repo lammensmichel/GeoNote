@@ -3,9 +3,9 @@ name: Migrations CI
 on:
   push:
     branches: [main]
-    paths: ['backend/migrations/**', 'backend/internal/repository/**', 'backend/internal/service/**', 'backend/cmd/seedcontent/**', 'scripts/migrate.sh', '.github/workflows/migrations-ci.yml', 'Makefile']
+    paths: ['backend/migrations/**', 'backend/internal/repository/**', 'backend/internal/service/**', 'backend/cmd/seedcontent/**', 'backend/internal/seedcontent/**', 'backend/internal/model/**', 'backend/go.mod', 'backend/go.sum', 'scripts/migrate.sh', '.github/workflows/migrations-ci.yml', 'Makefile']
   pull_request:
-    paths: ['backend/migrations/**', 'backend/internal/repository/**', 'backend/internal/service/**', 'backend/cmd/seedcontent/**', 'scripts/migrate.sh', '.github/workflows/migrations-ci.yml', 'Makefile']
+    paths: ['backend/migrations/**', 'backend/internal/repository/**', 'backend/internal/service/**', 'backend/cmd/seedcontent/**', 'backend/internal/seedcontent/**', 'backend/internal/model/**', 'backend/go.mod', 'backend/go.sum', 'scripts/migrate.sh', '.github/workflows/migrations-ci.yml', 'Makefile']
 
 jobs:
   migrate:
@@ -61,6 +61,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.22'
+          cache-dependency-path: backend/go.sum
 
       - name: PostGIS integration tests
         working-directory: backend
