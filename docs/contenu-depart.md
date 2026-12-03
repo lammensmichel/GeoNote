@@ -13,11 +13,14 @@ Ticket #10. Le contenu de départ (fichiers CSV de `docs/marketing/contenu-depar
 
 1. Appliquer les migrations : `make migrate` (applique `014_official_account`).
 2. Créer le compte dans l'appli, avec le nom d'utilisateur `GeoNote` et une adresse e-mail de GeoNote (pas une adresse personnelle).
-3. Lui donner le rôle officiel, dans la console SQL de Neon :
+3. Lui donner le rôle officiel, dans la console SQL de Neon. On cible **l'adresse e-mail**, pas le nom (n'importe qui peut réserver un nom d'utilisateur) :
 
    ```sql
-   UPDATE users SET role = 'official' WHERE username = 'GeoNote';
+   UPDATE users SET role = 'official' WHERE email = '<adresse e-mail du compte GeoNote>';
+   SELECT username, email, role FROM users WHERE role = 'official';
    ```
+
+   Le `SELECT` doit montrer une seule ligne : le compte GeoNote. Si le nom `GeoNote` était déjà pris par quelqu'un d'autre à l'étape 2, choisissez un autre nom et utilisez-le dans `-author`.
 
 4. Vérifier les fichiers, sans rien écrire :
 
@@ -34,7 +37,7 @@ Ticket #10. Le contenu de départ (fichiers CSV de `docs/marketing/contenu-depar
    SEED_DATABASE_URL='postgres://…' go run ./cmd/seedcontent -author GeoNote -apply ../docs/marketing/contenu-depart/*.csv
    ```
 
-   `SEED_DATABASE_URL` (sinon `DATABASE_URL`) : l'URL directe de Neon, comme pour les migrations. Ne la collez jamais dans un fichier du dépôt.
+   `SEED_DATABASE_URL` (obligatoire, `DATABASE_URL` n'est jamais utilisé) : l'URL directe de Neon, comme pour les migrations. Ne la collez jamais dans un fichier du dépôt. L'outil affiche l'hôte et la base visés avant d'écrire.
 
 ## Bon à savoir
 

@@ -44,6 +44,8 @@ func TestParseErrors(t *testing.T) {
 		"trop long":         `"` + strings.Repeat("é", 251) + `",50.4,4.8,standard,fr,,,`,
 		"lat invalide":      `x,abc,4.8,standard,fr,,,`,
 		"hors de Belgique":  `x,4.8,50.4,standard,fr,,,`,
+		"NaN":               `x,NaN,NaN,standard,fr,,,`,
+		"accroche UTF-8":    "x,50.4,4.8,mystery,fr,\xff,,",
 		"type inconnu":      `x,50.4,4.8,boost,fr,,,`,
 		"langue inconnue":   `x,50.4,4.8,standard,de,,,`,
 		"accroche reservee": `x,50.4,4.8,standard,fr,teaser,,`,
