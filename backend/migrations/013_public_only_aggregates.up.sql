@@ -77,7 +77,10 @@ BEGIN
         COUNT(DISTINCT m.user_id)::BIGINT AS usr_count,
         MIN(m.created_at) AS first_msg,
         MAX(m.created_at) AS last_msg,
-        (ARRAY_AGG(DISTINCT tag_val) FILTER (WHERE tag_val IS NOT NULL))[1:5] AS top_tags
+        -- Les hashtags d'un mystere viennent de son texte, cache tant qu'il
+        -- n'est pas deverrouille : on ne les montre pas.
+        (ARRAY_AGG(DISTINCT tag_val) FILTER (WHERE tag_val IS NOT NULL
+                                           AND m.message_type <> 'mystery'))[1:5] AS top_tags
     FROM messages m
     LEFT JOIN LATERAL UNNEST(m.hashtags) AS tag_val ON true
     WHERE
