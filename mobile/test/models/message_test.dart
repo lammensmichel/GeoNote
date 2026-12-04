@@ -46,6 +46,27 @@ void main() {
       expect(message.hashtags, isEmpty);
       expect(message.likesCount, 0);
       expect(message.distanceMeters, isNull);
+      expect(message.teaser, '');
+      expect(message.authorOfficial, isFalse);
+    });
+
+    test('lit l\'accroche et le compte officiel', () {
+      final message = Message.fromJson({
+        'id': 'abc-123',
+        'user_id': 'user-1',
+        'username': 'GeoNote',
+        'content': '???',
+        'latitude': 50.85,
+        'longitude': 4.35,
+        'created_at': '2026-12-04T10:00:00Z',
+        'message_type': 'mystery',
+        'teaser': 'Sous le pont, un secret',
+        'author_official': true,
+      });
+
+      expect(message.teaser, 'Sous le pont, un secret');
+      expect(message.authorOfficial, isTrue);
+      expect(message.isLocked, isTrue);
     });
   });
 

@@ -12,7 +12,7 @@ func TestMaskMysteries(t *testing.T) {
 			{ID: "std", UserID: "alice", MessageType: "standard", Content: "bonjour"},
 			{ID: "mine", UserID: "bob", MessageType: "mystery", Content: "secret de bob"},
 			{ID: "open", UserID: "alice", MessageType: "mystery", Content: "deverrouille"},
-			{ID: "closed", UserID: "alice", MessageType: "mystery", Content: "ferme #indice", Hashtags: []string{"indice"}},
+			{ID: "closed", UserID: "alice", MessageType: "mystery", Content: "ferme #indice", Hashtags: []string{"indice"}, Teaser: "Sous le pont"},
 		}
 	}
 	unlockedByBob := func(id string) bool { return id == "open" }
@@ -26,6 +26,9 @@ func TestMaskMysteries(t *testing.T) {
 		}
 	}
 
+	if got[3].Teaser != "Sous le pont" {
+		t.Errorf("l'accroche doit rester visible quand le mystere est verrouille: %q", got[3].Teaser)
+	}
 	if len(got[3].Hashtags) != 0 {
 		t.Errorf("hashtags d'un mystere verrouille renvoyes: %v", got[3].Hashtags)
 	}
