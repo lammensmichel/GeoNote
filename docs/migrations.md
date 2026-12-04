@@ -6,7 +6,63 @@ Il note ce qui est fait dans la table `schema_migrations`.
 
 Il faut le client `psql` (paquet `postgresql-client`, ou `brew install libpq` sur Mac).
 
-## Production (Neon)
+## Production : automatique après chaque fusion (GitHub Actions)
+
+Le workflow **Migrate production** (`.github/workflows/migrate-prod.yml`)
+applique les migrations manquantes sur Neon à chaque fusion dans `main` qui
+touche `backend/migrations/`. Il ne tourne jamais sur une pull request.
+
+- Il n'applique que des migrations **additives** (`scripts/check-additive.sh`) :
+  si une migration à faire contient `DELETE`, `TRUNCATE`, `UPDATE`, `RENAME`,
+  `RULE`, `EXECUTE` (SQL dynamique), un `DROP` qui peut perdre des données
+  (table, colonne…), un `CASCADE` hors clé étrangère, un `TYPE` dans un
+  `ALTER TABLE`, un antislash (méta-commande psql) ou des guillemets `$tag$`,
+  **rien n'est appliqué**, le workflow passe en rouge (code 10) et la
+  migration reste à Michel (à la main, plus bas). Le texte des chaînes `'…'`
+  est vérifié lui aussi. Par prudence, ces mots sont refusés même dans le corps
+  d'une fonction ou dans un commentaire `COMMENT ON` : une fausse alerte coûte
+  seulement une application à la main. Écrire les corps de fonction entre `$$`.
+- Le journal (public) n'affiche ni l'URL, ni le serveur, ni l'utilisateur.
+- Sans le secret, il ne fait rien et reste vert (message « Secret
+  PROD_DATABASE_URL absent »). La voie manuelle ci-dessous reste alors la seule.
+- Le relancer à la main : onglet *Actions* → *Migrate production* →
+  *Run workflow* (branche `main` seulement).
+- Le code part sur Vercel en même temps : une migration doit donc toujours
+  laisser fonctionner le code déjà en ligne (c'est la règle « additive »).
+
+### Ajouter le secret (Michel, une seule fois, 2 minutes)
+
+1. Dans Vercel → projet API → *Settings* → *Environment Variables*, copier la
+   valeur de `DATABASE_URL_UNPOOLED` (connexion directe Neon, sans pooler).
+2. Sur GitHub → dépôt → *Settings* → *Environments* → *New environment* :
+   nom `production`.
+   - *Deployment branches and tags* → *Selected branches and tags* → ajouter
+     `main` (ainsi, aucun autre code que celui de `main` ne peut lire le secret).
+   - Ne pas cocher *Required reviewers* (sinon chaque fusion attend un clic).
+   - *Environment secrets* → *Add environment secret* : nom
+     `PROD_DATABASE_URL`, valeur = l'URL copiée. **Pas** en « repository
+     secret » : un secret de dépôt serait lisible par un workflow de n'importe
+     quelle branche.
+3. Onglet *Actions* → *Migrate production* → *Run workflow* sur `main` :
+   la première exécution applique ce qui attend (la fin du journal montre
+   l'état, comme `make migrate-status`). Une fois le secret en place, toute
+   fusion qui touche une migration (ou ce workflow) l'applique aussitôt.
+
+Si la base n'a encore aucune migration enregistrée, le script s'arrête et
+demande un `--baseline` : à faire une fois à la main (voir plus bas).
+
+### Contenu de départ en production
+
+Le workflow manuel **Seed starter content (production)**
+(`.github/workflows/seed-content-prod.yml`, même environnement et même
+secret ; jamais en même temps que les migrations) lance
+`cmd/seedcontent` sur `docs/marketing/contenu-depart/*.csv` :
+*Actions* → *Seed starter content (production)* → *Run workflow*.
+Sans cocher *apply*, il vérifie seulement les fichiers ; avec *apply*, il
+importe (le relancer n'ajoute pas de doublon). Avant, le compte officiel doit
+avoir le rôle `official` (docs/contenu-depart.md).
+
+## Production à la main (Neon)
 
 1. Dans Vercel → projet API → *Settings* → *Environment Variables*, copier la valeur
    de `DATABASE_URL_UNPOOLED` (connexion directe, sans pooler : à préférer pour les migrations).
@@ -23,7 +79,9 @@ Il faut le client `psql` (paquet `postgresql-client`, ou `brew install libpq` su
    pour une base distante.
 4. Il finit par « PostGIS est actif ». Sinon, il s'arrête avec une erreur.
 
-À relancer après chaque fusion qui ajoute un fichier dans `backend/migrations/`.
+À relancer après chaque fusion qui ajoute un fichier dans `backend/migrations/`,
+tant que le secret `PROD_DATABASE_URL` n'est pas en place, ou pour une migration
+refusée par le workflow (non additive).
 
 ## En local (Docker)
 
