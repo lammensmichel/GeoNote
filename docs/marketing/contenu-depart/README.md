@@ -47,7 +47,7 @@ Elles ne sont pas dans les fichiers et seront ajoutées une fois vérifiées.
 ## Corrections du 04/12 (relecture du directeur)
 
 - Namur : les 13 mystères suivent maintenant le format « Énigme : … Réponse : … », comme Bruxelles et Louvain-la-Neuve.
-- Messages au même point : décalés de 4 à 6 m pour ne pas se superposer sur la carte (Bruxelles 5, Louvain-la-Neuve 8, Namur 1).
+- Messages au même point : décalés d'environ 4 m pour ne pas se superposer sur la carte (Bruxelles 5, Louvain-la-Neuve 8, Namur 1).
 - Faits datés retirés ou réécrits, car ces messages n'expirent pas : jours de pêche aux étangs d'Ixelles, horaires des Terrasses des Minimes (Liège), date de réouverture du Stade des Jeux (Namur : « sa restauration a commencé en 2024 », d'après L'Avenir et la DH, 21/08/2024).
 
 Avant l'import, un contrôle rapide des positions sur openstreetmap.org reste conseillé.
