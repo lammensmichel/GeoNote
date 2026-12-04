@@ -5,6 +5,7 @@ import '../config/theme.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/ui.dart';
+import 'legal_screen.dart';
 
 /// Connexion ou inscription par e-mail (« Continuer avec un e-mail »).
 class EmailAuthScreen extends StatefulWidget {
@@ -190,6 +191,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                       label: "J'accepte les conditions d'utilisation et la politique de confidentialité",
                       onChanged: (v) => setState(() => _acceptTerms = v),
                     ),
+                    const LegalLinkButton(),
                   ],
                   if (_error != null) ...[
                     const SizedBox(height: 16),
