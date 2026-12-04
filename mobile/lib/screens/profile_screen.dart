@@ -5,6 +5,7 @@ import '../config/theme.dart';
 import '../models/message.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
+import '../widgets/block_actions.dart';
 import '../services/external_sign_in.dart';
 import '../widgets/auth_buttons.dart';
 import '../widgets/message_popup.dart';
@@ -86,6 +87,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onTap: () {
                   Navigator.pop(sheetContext);
                   auth.logout();
+                },
+              ),
+            ]),
+            const SizedBox(height: 16),
+            _Group(children: [
+              _GroupRow(
+                icon: Icons.block_rounded,
+                label: 'Personnes bloquées',
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  showBlockedUsersSheet(context);
                 },
               ),
             ]),

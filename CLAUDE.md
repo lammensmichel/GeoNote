@@ -40,6 +40,7 @@ mobile/
 - **message_unlocks**: message_id, user_id (mystery unlock tracking)
 - **user_streaks**: user_id, current_streak, max_streak, total_posts, total_zones, total_unlocks
 - **user_badges**: user_id, badge_type, earned_at
+- **user_blocks**: blocker_id, blocked_id, created_at — a block hides, both ways, notes and comments between the two users (nearby, profile messages, comments; SQL `blockedBetween` in `repository/block_repo.go`). Aggregates (heatmap, events, leaderboard) and hashtag search are not filtered
 - **users.role**: `user` (default) or `official` (the GeoNote account posting starter content; set only in SQL, never via the API). Official messages are left out of leaderboard and event detection (migration 014)
 - **messages.teaser**: optional mystery hint (≤120 chars) shown before unlock; filled by `cmd/seedcontent`, not yet exposed by the API. Imported starter messages never expire (`expires_at` NULL, all types; exception to the 24h rule)
 - Every table linked to `users` uses `ON DELETE CASCADE` (account deletion relies on it — keep it for new tables)
@@ -58,7 +59,7 @@ mobile/
 - `GET /api/v1/users/{id}/messages` (OptionalAuth) — the author sees all their messages; anyone else only public, not hidden, not expired, revealed ones, mystery text masked
 - `GET /api/v1/users/{id}/profile`
 - `POST /api/v1/waitlist` — public site waitlist `{"email","city","locale","accept_privacy","website"(honeypot)}` → `beta_signups`; always 202 (never reveals who is listed), per-IP limit (`waitlistRate`/`waitlistBurst` in `cmd/server/limiters.go`)
-- `GET /api/v1/messages/{id}/comments` (OptionalAuth) — 404 unless the caller may see the message (same rule as `/users/{id}/messages`: the author sees all, others only public, not hidden, not expired, revealed). Like, react, comment and report use the same check (`InteractionRepo.CanSeeMessage`)
+- `GET /api/v1/messages/{id}/comments` (OptionalAuth) — 404 unless the caller may see the message (same rule as `/users/{id}/messages`: the author sees all, others only public, not hidden, not expired, revealed). Like, react, comment and report use the same check (`InteractionRepo.CanSeeMessage`); signed in, a note whose author and caller blocked each other is a 404 too (except report), and comments of blocked users are left out
 
 ### Authenticated
 - `GET /api/v1/auth/me`
@@ -70,6 +71,8 @@ mobile/
 - `POST /api/v1/messages/{id}/like`
 - `POST /api/v1/messages/{id}/comments`
 - `DELETE /api/v1/comments/{commentId}`
+- `POST /api/v1/users/{id}/block` / `DELETE /api/v1/users/{id}/block` — block / unblock (idempotent; self = 400, unknown user = 404); clears both users' grid cache
+- `GET /api/v1/me/blocks` — people I blocked (`id`, `username`, `blocked_at`, max 500)
 
 ## 5 Viral Features
 
