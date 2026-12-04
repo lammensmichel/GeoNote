@@ -1,0 +1,72 @@
+name: Migrate production
+
+# Applique les migrations SQL additives sur la base de production (Neon)
+# apres chaque fusion dans main qui ajoute une migration (ticket #56).
+# Guide : docs/migrations.md. Jamais sur pull_request : le secret ne doit
+# pas etre accessible au code d'une PR.
+on:
+  push:
+    branches: [main]
+    paths: ['backend/migrations/**', 'scripts/migrate.sh', 'scripts/check-additive.sh', '.github/workflows/migrate-prod.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Une seule application a la fois, sans en annuler une en cours.
+concurrency:
+  group: migrate-prod
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    # Lancement manuel : seulement depuis main (pas depuis une autre branche).
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_SECRET: ${{ secrets.PROD_DATABASE_URL != '' }}
+    steps:
+      - name: Secret absent
+        if: env.HAS_SECRET != 'true'
+        run: |
+          echo "::notice title=Migrations production::Secret PROD_DATABASE_URL absent : rien n'est fait. Voir docs/migrations.md (make migrate a la main en attendant)."
+
+      # Le journal d'un depot public est public : le nom du serveur est
+      # masque (psql ou l'import peuvent l'afficher en cas d'erreur).
+      - name: Mask database host
+        if: env.HAS_SECRET == 'true'
+        env:
+          URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          rest="${URL#*://}"; rest="${rest##*@}"; host="${rest%%[:/?]*}"
+          if [ -n "$host" ]; then echo "::add-mask::$host"; fi
+
+      - uses: actions/checkout@v4
+        if: env.HAS_SECRET == 'true'
+
+      - name: Client PostgreSQL
+        if: env.HAS_SECRET == 'true'
+        run: command -v psql || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+
+      # --additive-only : une migration qui supprime ou reecrit des donnees
+      # bloque tout, rien n'est applique (elle reste a Michel).
+      # --hide-url : le journal ne montre pas la base visee.
+      - name: Apply additive migrations
+        if: env.HAS_SECRET == 'true'
+        env:
+          MIGRATE_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          set +e
+          scripts/migrate.sh --yes --additive-only --hide-url
+          code=$?
+          if [ "$code" = 3 ]; then
+            echo "::error title=Migration refusee::Une migration a faire n'est pas additive : rien n'a ete applique. Michel doit l'appliquer a la main (docs/migrations.md)."
+          fi
+          exit "$code"
+
+      - name: Status
+        if: env.HAS_SECRET == 'true'
+        env:
+          MIGRATE_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: scripts/migrate.sh --status --hide-url

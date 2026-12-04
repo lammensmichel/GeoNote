@@ -3,9 +3,9 @@ name: Migrations CI
 on:
   push:
     branches: [main]
-    paths: ['backend/migrations/**', 'backend/internal/repository/**', 'backend/internal/service/**', 'backend/cmd/seedcontent/**', 'backend/internal/seedcontent/**', 'backend/internal/model/**', 'backend/go.mod', 'backend/go.sum', 'scripts/migrate.sh', '.github/workflows/migrations-ci.yml', 'Makefile']
+    paths: ['backend/migrations/**', 'backend/internal/repository/**', 'backend/internal/service/**', 'backend/cmd/seedcontent/**', 'backend/internal/seedcontent/**', 'backend/internal/model/**', 'backend/go.mod', 'backend/go.sum', 'scripts/migrate.sh', 'scripts/check-additive.sh', 'scripts/check-additive_test.sh', 'scripts/testdata/**', '.github/workflows/migrations-ci.yml', '.github/workflows/migrate-prod.yml', 'Makefile']
   pull_request:
-    paths: ['backend/migrations/**', 'backend/internal/repository/**', 'backend/internal/service/**', 'backend/cmd/seedcontent/**', 'backend/internal/seedcontent/**', 'backend/internal/model/**', 'backend/go.mod', 'backend/go.sum', 'scripts/migrate.sh', '.github/workflows/migrations-ci.yml', 'Makefile']
+    paths: ['backend/migrations/**', 'backend/internal/repository/**', 'backend/internal/service/**', 'backend/cmd/seedcontent/**', 'backend/internal/seedcontent/**', 'backend/internal/model/**', 'backend/go.mod', 'backend/go.sum', 'scripts/migrate.sh', 'scripts/check-additive.sh', 'scripts/check-additive_test.sh', 'scripts/testdata/**', '.github/workflows/migrations-ci.yml', '.github/workflows/migrate-prod.yml', 'Makefile']
 
 jobs:
   migrate:
@@ -32,7 +32,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: ShellCheck
-        run: shellcheck scripts/migrate.sh
+        run: shellcheck scripts/migrate.sh scripts/check-additive.sh scripts/check-additive_test.sh
+
+      - name: Additive-only check (cases)
+        run: scripts/check-additive_test.sh
 
       - name: Apply migrations on an empty database
         run: scripts/migrate.sh
@@ -42,6 +45,29 @@ jobs:
           set -o pipefail
           scripts/migrate.sh | tee out.txt
           grep -q '^0 migration' out.txt
+
+      # Comme le workflow migrate-prod : une migration destructive a faire
+      # bloque tout (code 3, rien d'applique), l'URL n'est pas affichee.
+      - name: Additive-only mode (as migrate-prod)
+        run: |
+          set -o pipefail
+          tmp="$(mktemp -d)"
+          cp backend/migrations/*.up.sql "$tmp"/
+          echo "CREATE TABLE ci_additive_ok (id INT);" > "$tmp/998_ci_ok.up.sql"
+          echo "DELETE FROM users WHERE false;" > "$tmp/999_ci_bad.up.sql"
+          set +e
+          MIGRATIONS_DIR="$tmp" scripts/migrate.sh --yes --additive-only --hide-url | tee out.txt
+          code=$?
+          set -e
+          test "$code" = 3
+          grep -q '999_ci_bad' out.txt
+          test "$(psql "$DATABASE_URL" -Atc "SELECT to_regclass('ci_additive_ok') IS NULL")" = t
+          rm "$tmp/999_ci_bad.up.sql"
+          MIGRATIONS_DIR="$tmp" scripts/migrate.sh --yes --additive-only --hide-url | tee out.txt
+          grep -q '^1 migration' out.txt
+          grep -q '^Base : (masquee)' out.txt
+          if grep -q 'localhost' out.txt; then echo 'URL affichee'; exit 1; fi
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP TABLE ci_additive_ok; DELETE FROM schema_migrations WHERE version = '998_ci_ok';"
 
       - name: Status
         run: scripts/migrate.sh --status
