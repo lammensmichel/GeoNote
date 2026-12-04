@@ -11,6 +11,9 @@
 #   DATABASE_URL=postgres://... scripts/migrate.sh --seed           # + donnees de test
 #                                     # (refuse hors base locale)
 #   Option --yes : confirme une base distante sans question (ex. automatisation).
+#   Option --additive-only : refuse tout si une migration a faire supprime ou
+#     reecrit des donnees (scripts/check-additive.sh) ; rien n'est applique.
+#   Option --hide-url : n'affiche pas la base visee (journaux publics de la CI).
 #
 # URL utilisee : MIGRATE_DATABASE_URL, sinon DATABASE_URL. Pour Neon, prendre
 # l'URL directe (DATABASE_URL_UNPOOLED dans Vercel), pas celle du pooler.
@@ -22,6 +25,8 @@ MIGRATIONS_DIR="${MIGRATIONS_DIR:-$SCRIPT_DIR/../backend/migrations}"
 MODE="apply"
 WITH_SEED=0
 ASSUME_YES=0
+ADDITIVE_ONLY=0
+HIDE_URL=0
 BASELINE_UPTO=""
 
 for arg in "$@"; do
@@ -33,7 +38,9 @@ for arg in "$@"; do
       exit 2 ;;
     --seed) WITH_SEED=1 ;;
     --yes) ASSUME_YES=1 ;;
-    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --additive-only) ADDITIVE_ONLY=1 ;;
+    --hide-url) HIDE_URL=1 ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Option inconnue : $arg (voir --help)" >&2; exit 2 ;;
   esac
 done
@@ -91,7 +98,11 @@ if [[ "$WITH_SEED" == 1 ]] && ! is_local_db "$DB_URL"; then
   exit 1
 fi
 
-echo "Base : $(redacted_url "$DB_URL")"
+if [[ "$HIDE_URL" == 1 ]]; then
+  echo "Base : (masquee)"
+else
+  echo "Base : $(redacted_url "$DB_URL")"
+fi
 
 # Une base distante (Neon...) doit etre confirmee avant toute modification.
 if [[ "$MODE" != "status" ]] && ! is_local_db "$DB_URL" && [[ "$ASSUME_YES" != 1 ]]; then
@@ -210,6 +221,20 @@ case "$MODE" in
       echo "Erreur : la base contient deja des tables mais aucune migration n'est enregistree." >&2
       echo "Verifiez quelle est la derniere migration presente, puis : scripts/migrate.sh --baseline=NNN" >&2
       exit 1
+    fi
+    if [[ "$ADDITIVE_ONLY" == 1 ]]; then
+      # Toutes les migrations a faire sont verifiees avant d'en appliquer
+      # une seule : un refus laisse la base telle quelle.
+      todo=()
+      for f in "${FILES[@]}"; do
+        v="$(basename "$f" .up.sql)"
+        if ! is_applied "$v" && { ! is_seed "$v" || [[ "$WITH_SEED" == 1 ]]; }; then
+          todo+=("$f")
+        fi
+      done
+      if [[ ${#todo[@]} -gt 0 ]]; then
+        "$SCRIPT_DIR/check-additive.sh" "${todo[@]}" || exit 3
+      fi
     fi
     count=0
     for f in "${FILES[@]}"; do
