@@ -9,6 +9,7 @@
 ```
 backend/
   cmd/server/main.go          — Entry point, routes, DI
+  cmd/seedcontent/            — Starter-content CSV import as the official account (docs/contenu-depart.md)
   internal/
     config/                    — Env config loader
     model/                     — Domain models (Message, Interaction, etc.)
@@ -39,6 +40,8 @@ mobile/
 - **message_unlocks**: message_id, user_id (mystery unlock tracking)
 - **user_streaks**: user_id, current_streak, max_streak, total_posts, total_zones, total_unlocks
 - **user_badges**: user_id, badge_type, earned_at
+- **users.role**: `user` (default) or `official` (the GeoNote account posting starter content; set only in SQL, never via the API). Official messages are left out of leaderboard and event detection (migration 014)
+- **messages.teaser**: optional mystery hint (≤120 chars) shown before unlock; filled by `cmd/seedcontent`, not yet exposed by the API. Imported starter messages never expire (`expires_at` NULL, all types; exception to the 24h rule)
 - Every table linked to `users` uses `ON DELETE CASCADE` (account deletion relies on it — keep it for new tables)
 
 ## API Endpoints
@@ -99,14 +102,14 @@ mobile/
 ### 5. Streaks, Badges & Leaderboard
 - **Streaks**: consecutive posting days (auto-computed on each post)
 - **Badges**: first_post, explorer_5/10/25, streak_3/7/30, mystery_hunter_5/25, capsule_creator
-- **Leaderboard**: `GET /leaderboard` — local rankings (30-day window), score = posts*10 + likes*5; counts only public, not hidden, revealed messages (expired ones still count)
+- **Leaderboard**: `GET /leaderboard` — local rankings (30-day window), score = posts*10 + likes*5; counts only public, not hidden, revealed messages (expired ones still count); the official account is never ranked
 - `user_streaks` and `user_badges` tables
 - **Flutter**: gamified profile (streak bar, badge chips), dedicated leaderboard tab with medals
 
 ### 6. Event Detection (bonus)
 - Auto-detects clusters of posts at same location = live event
 - SQL function `detect_events(lat, lng, radius)`: groups messages from last 2h by grid cell (~111m)
-- Threshold: >= 3 messages from >= 2 distinct users (public, not hidden, not expired, revealed only; each message counted once)
+- Threshold: >= 3 messages from >= 2 distinct users (public, not hidden, not expired, revealed only, not from the official account; each message counted once)
 - Returns: grid coords, message count, user count, top hashtags
 - `GET /api/v1/events?lat=&lng=&radius=` (OptionalAuth, radius max 10km)
 - **Flutter**: red fire markers on map, tap for event details popup (messages, users, hashtags)
@@ -153,6 +156,9 @@ cd mobile && flutter run -d chrome --web-port=8080
 
 # Apply new SQL migrations (see docs/migrations.md)
 make migrate
+
+# Import starter content as the official account (dry run; add -apply to write)
+cd backend && go run ./cmd/seedcontent -author GeoNote ../docs/marketing/contenu-depart/*.csv
 
 # Backend API at http://localhost:3001
 # Frontend at http://localhost:8080
