@@ -13,12 +13,16 @@ applique les migrations manquantes sur Neon à chaque fusion dans `main` qui
 touche `backend/migrations/`. Il ne tourne jamais sur une pull request.
 
 - Il n'applique que des migrations **additives** (`scripts/check-additive.sh`) :
-  si une migration à faire contient `DELETE`, `TRUNCATE`, `UPDATE`, un `DROP`
-  qui peut perdre des données (table, colonne…), un `CASCADE` hors clé
-  étrangère ou un changement de type de colonne, **rien n'est appliqué**, le
-  workflow passe en rouge et la migration reste à Michel (à la main, plus bas).
-  Par prudence, un `UPDATE` dans le corps d'une fonction est aussi refusé.
-- Le journal (public) n'affiche ni l'URL ni le nom du serveur.
+  si une migration à faire contient `DELETE`, `TRUNCATE`, `UPDATE`, `RENAME`,
+  `RULE`, `EXECUTE` (SQL dynamique), un `DROP` qui peut perdre des données
+  (table, colonne…), un `CASCADE` hors clé étrangère, un `TYPE` dans un
+  `ALTER TABLE`, un antislash (méta-commande psql) ou des guillemets `$tag$`,
+  **rien n'est appliqué**, le workflow passe en rouge (code 10) et la
+  migration reste à Michel (à la main, plus bas). Le texte des chaînes `'…'`
+  est vérifié lui aussi. Par prudence, ces mots sont refusés même dans le corps
+  d'une fonction ou dans un commentaire `COMMENT ON` : une fausse alerte coûte
+  seulement une application à la main. Écrire les corps de fonction entre `$$`.
+- Le journal (public) n'affiche ni l'URL, ni le serveur, ni l'utilisateur.
 - Sans le secret, il ne fait rien et reste vert (message « Secret
   PROD_DATABASE_URL absent »). La voie manuelle ci-dessous reste alors la seule.
 - Le relancer à la main : onglet *Actions* → *Migrate production* →
@@ -30,11 +34,19 @@ touche `backend/migrations/`. Il ne tourne jamais sur une pull request.
 
 1. Dans Vercel → projet API → *Settings* → *Environment Variables*, copier la
    valeur de `DATABASE_URL_UNPOOLED` (connexion directe Neon, sans pooler).
-2. Sur GitHub → dépôt → *Settings* → *Secrets and variables* → *Actions* →
-   *New repository secret* : nom `PROD_DATABASE_URL`, valeur = l'URL copiée.
+2. Sur GitHub → dépôt → *Settings* → *Environments* → *New environment* :
+   nom `production`.
+   - *Deployment branches and tags* → *Selected branches and tags* → ajouter
+     `main` (ainsi, aucun autre code que celui de `main` ne peut lire le secret).
+   - Ne pas cocher *Required reviewers* (sinon chaque fusion attend un clic).
+   - *Environment secrets* → *Add environment secret* : nom
+     `PROD_DATABASE_URL`, valeur = l'URL copiée. **Pas** en « repository
+     secret » : un secret de dépôt serait lisible par un workflow de n'importe
+     quelle branche.
 3. Onglet *Actions* → *Migrate production* → *Run workflow* sur `main` :
    la première exécution applique ce qui attend (la fin du journal montre
-   l'état, comme `make migrate-status`).
+   l'état, comme `make migrate-status`). Une fois le secret en place, toute
+   fusion qui touche une migration (ou ce workflow) l'applique aussitôt.
 
 Si la base n'a encore aucune migration enregistrée, le script s'arrête et
 demande un `--baseline` : à faire une fois à la main (voir plus bas).
@@ -42,7 +54,8 @@ demande un `--baseline` : à faire une fois à la main (voir plus bas).
 ### Contenu de départ en production
 
 Le workflow manuel **Seed starter content (production)**
-(`.github/workflows/seed-content-prod.yml`, même secret) lance
+(`.github/workflows/seed-content-prod.yml`, même environnement et même
+secret ; jamais en même temps que les migrations) lance
 `cmd/seedcontent` sur `docs/marketing/contenu-depart/*.csv` :
 *Actions* → *Seed starter content (production)* → *Run workflow*.
 Sans cocher *apply*, il vérifie seulement les fichiers ; avec *apply*, il

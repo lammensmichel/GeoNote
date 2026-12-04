@@ -11,8 +11,9 @@
 #   DATABASE_URL=postgres://... scripts/migrate.sh --seed           # + donnees de test
 #                                     # (refuse hors base locale)
 #   Option --yes : confirme une base distante sans question (ex. automatisation).
-#   Option --additive-only : refuse tout si une migration a faire supprime ou
-#     reecrit des donnees (scripts/check-additive.sh) ; rien n'est applique.
+#   Option --additive-only : refuse tout (code 10) si une migration a faire
+#     supprime ou reecrit des donnees (scripts/check-additive.sh) ; rien
+#     n'est applique.
 #   Option --hide-url : n'affiche pas la base visee (journaux publics de la CI).
 #
 # URL utilisee : MIGRATE_DATABASE_URL, sinon DATABASE_URL. Pour Neon, prendre
@@ -40,7 +41,7 @@ for arg in "$@"; do
     --yes) ASSUME_YES=1 ;;
     --additive-only) ADDITIVE_ONLY=1 ;;
     --hide-url) HIDE_URL=1 ;;
-    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Option inconnue : $arg (voir --help)" >&2; exit 2 ;;
   esac
 done
@@ -233,7 +234,7 @@ case "$MODE" in
         fi
       done
       if [[ ${#todo[@]} -gt 0 ]]; then
-        "$SCRIPT_DIR/check-additive.sh" "${todo[@]}" || exit 3
+        "$SCRIPT_DIR/check-additive.sh" "${todo[@]}" || exit $?
       fi
     fi
     count=0

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests de scripts/check-additive.sh (lances par la CI des migrations).
 #   testdata/additive/ok/*.sql      : doivent passer (code 0)
-#   testdata/additive/refused/*.sql : doivent etre refuses (code 3)
+#   testdata/additive/refused/*.sql : doivent etre refuses (code 10)
 #   + les migrations additives deja fusionnees (012 a 014).
 set -uo pipefail
 
@@ -24,7 +24,7 @@ for f in "$DIR"/testdata/additive/ok/*.sql \
   expect 0 "$f"
 done
 for f in "$DIR"/testdata/additive/refused/*.sql; do
-  expect 3 "$f"
+  expect 10 "$f"
 done
 
 if [[ "$fail" == 1 ]]; then

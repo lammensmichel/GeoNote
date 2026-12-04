@@ -20,27 +20,37 @@ on:
 permissions:
   contents: read
 
+# Meme groupe que migrate-prod : jamais en meme temps sur la base.
 concurrency:
-  group: seed-content-prod
+  group: prod-database
   cancel-in-progress: false
 
 jobs:
   seed:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Le secret est dans l'environnement « production », reserve a main
+    # (docs/migrations.md) : aucun autre workflow ni branche ne peut le lire.
+    environment: production
     timeout-minutes: 10
-    env:
-      HAS_SECRET: ${{ secrets.PROD_DATABASE_URL != '' }}
     steps:
       # Le journal d'un depot public est public : le nom du serveur est
       # masque (psql ou l'import peuvent l'afficher en cas d'erreur).
-      - name: Mask database host
-        if: env.HAS_SECRET == 'true'
+      - name: Secret present + mask database host
+        id: secret
         env:
           URL: ${{ secrets.PROD_DATABASE_URL }}
         run: |
-          rest="${URL#*://}"; rest="${rest##*@}"; host="${rest%%[:/?]*}"
-          if [ -n "$host" ]; then echo "::add-mask::$host"; fi
+          if [ -z "$URL" ]; then echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+          # Serveur (ep-xxx.region.aws.neon.tech), son premier segment
+          # (identifiant Neon) et l'utilisateur.
+          rest="${URL#*://}"; creds="${rest%%@*}"; rest="${rest##*@}"
+          host="${rest%%[:/?]*}"; user="${creds%%:*}"
+          [ "$creds" = "${URL#*://}" ] && user=""
+          for v in "$host" "${host%%.*}" "$user"; do
+            if [ -n "$v" ]; then echo "::add-mask::$v"; fi
+          done
 
       - uses: actions/checkout@v4
 
@@ -56,13 +66,13 @@ jobs:
         run: go run ./cmd/seedcontent -author "$AUTHOR" ../docs/marketing/contenu-depart/*.csv
 
       - name: Secret absent
-        if: inputs.apply && env.HAS_SECRET != 'true'
+        if: inputs.apply && steps.secret.outputs.ok != 'true'
         run: |
           echo "::error title=Import contenu::Secret PROD_DATABASE_URL absent : rien n'a ete importe. Voir docs/migrations.md."
           exit 1
 
       - name: Import into production
-        if: inputs.apply && env.HAS_SECRET == 'true'
+        if: inputs.apply && steps.secret.outputs.ok == 'true'
         working-directory: backend
         env:
           AUTHOR: ${{ inputs.author }}
