@@ -21,6 +21,12 @@ type Message struct {
 	ScheduledAt   *time.Time `json:"scheduled_at,omitempty"`
 	UnlocksCount  int               `json:"unlocks_count,omitempty"`
 	Reactions     []ReactionSummary `json:"reactions,omitempty"`
+	// Teaser is the hint of a mystery message, shown before it is unlocked
+	// (empty for other types). Only the starter-content import fills it.
+	Teaser string `json:"teaser,omitempty"`
+	// AuthorOfficial is true when the author is the official GeoNote account
+	// (users.role = 'official'): the app shows a « GeoNote » badge.
+	AuthorOfficial bool `json:"author_official,omitempty"`
 }
 
 type CreateMessageRequest struct {

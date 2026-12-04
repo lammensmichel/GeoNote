@@ -680,7 +680,8 @@ class _SelectedNoteCard extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(m.username,
+                            AuthorName(
+                                message: m,
                                 style: const TextStyle(
                                     fontSize: 15, fontWeight: FontWeight.w600, color: GeoNoteTheme.text)),
                             Text(
