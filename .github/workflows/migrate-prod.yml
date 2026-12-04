@@ -13,9 +13,10 @@ on:
 permissions:
   contents: read
 
-# Une seule application a la fois, sans en annuler une en cours.
+# Un seul workflow a la fois sur la base de production (meme groupe que
+# seed-content-prod), sans en annuler un en cours.
 concurrency:
-  group: migrate-prod
+  group: prod-database
   cancel-in-progress: false
 
 jobs:
@@ -23,50 +24,59 @@ jobs:
     # Lancement manuel : seulement depuis main (pas depuis une autre branche).
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Le secret est dans l'environnement « production », reserve a main
+    # (docs/migrations.md) : aucun autre workflow ni branche ne peut le lire.
+    environment: production
     timeout-minutes: 10
-    env:
-      HAS_SECRET: ${{ secrets.PROD_DATABASE_URL != '' }}
     steps:
-      - name: Secret absent
-        if: env.HAS_SECRET != 'true'
-        run: |
-          echo "::notice title=Migrations production::Secret PROD_DATABASE_URL absent : rien n'est fait. Voir docs/migrations.md (make migrate a la main en attendant)."
-
       # Le journal d'un depot public est public : le nom du serveur est
       # masque (psql ou l'import peuvent l'afficher en cas d'erreur).
-      - name: Mask database host
-        if: env.HAS_SECRET == 'true'
+      - name: Secret present + mask database host
+        id: secret
         env:
           URL: ${{ secrets.PROD_DATABASE_URL }}
         run: |
-          rest="${URL#*://}"; rest="${rest##*@}"; host="${rest%%[:/?]*}"
-          if [ -n "$host" ]; then echo "::add-mask::$host"; fi
+          if [ -z "$URL" ]; then echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+          # Serveur (ep-xxx.region.aws.neon.tech), son premier segment
+          # (identifiant Neon) et l'utilisateur.
+          rest="${URL#*://}"; creds="${rest%%@*}"; rest="${rest##*@}"
+          host="${rest%%[:/?]*}"; user="${creds%%:*}"
+          [ "$creds" = "${URL#*://}" ] && user=""
+          for v in "$host" "${host%%.*}" "$user"; do
+            if [ -n "$v" ]; then echo "::add-mask::$v"; fi
+          done
+
+      - name: Secret absent
+        if: steps.secret.outputs.ok != 'true'
+        run: |
+          echo "::notice title=Migrations production::Secret PROD_DATABASE_URL absent : rien n'est fait. Voir docs/migrations.md (make migrate a la main en attendant)."
 
       - uses: actions/checkout@v4
-        if: env.HAS_SECRET == 'true'
+        if: steps.secret.outputs.ok == 'true'
 
       - name: Client PostgreSQL
-        if: env.HAS_SECRET == 'true'
+        if: steps.secret.outputs.ok == 'true'
         run: command -v psql || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
 
       # --additive-only : une migration qui supprime ou reecrit des donnees
       # bloque tout, rien n'est applique (elle reste a Michel).
       # --hide-url : le journal ne montre pas la base visee.
       - name: Apply additive migrations
-        if: env.HAS_SECRET == 'true'
+        if: steps.secret.outputs.ok == 'true'
         env:
           MIGRATE_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
         run: |
           set +e
           scripts/migrate.sh --yes --additive-only --hide-url
           code=$?
-          if [ "$code" = 3 ]; then
+          if [ "$code" = 10 ]; then
             echo "::error title=Migration refusee::Une migration a faire n'est pas additive : rien n'a ete applique. Michel doit l'appliquer a la main (docs/migrations.md)."
           fi
           exit "$code"
 
       - name: Status
-        if: env.HAS_SECRET == 'true'
+        if: steps.secret.outputs.ok == 'true'
         env:
           MIGRATE_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
         run: scripts/migrate.sh --status --hide-url

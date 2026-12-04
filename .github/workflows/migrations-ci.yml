@@ -47,7 +47,7 @@ jobs:
           grep -q '^0 migration' out.txt
 
       # Comme le workflow migrate-prod : une migration destructive a faire
-      # bloque tout (code 3, rien d'applique), l'URL n'est pas affichee.
+      # bloque tout (code 10, rien d'applique), l'URL n'est pas affichee.
       - name: Additive-only mode (as migrate-prod)
         run: |
           set -o pipefail
@@ -59,7 +59,7 @@ jobs:
           MIGRATIONS_DIR="$tmp" scripts/migrate.sh --yes --additive-only --hide-url | tee out.txt
           code=$?
           set -e
-          test "$code" = 3
+          test "$code" = 10
           grep -q '999_ci_bad' out.txt
           test "$(psql "$DATABASE_URL" -Atc "SELECT to_regclass('ci_additive_ok') IS NULL")" = t
           rm "$tmp/999_ci_bad.up.sql"

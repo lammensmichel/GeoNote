@@ -1,3 +1,0 @@
-Base : (masquee)
-  application 998_ci_ok
-1 migration(s) appliquee(s). PostGIS est actif.

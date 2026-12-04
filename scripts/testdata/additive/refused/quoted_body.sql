@@ -1,0 +1,2 @@
+CREATE FUNCTION zz() RETURNS void LANGUAGE sql AS 'DELETE FROM users';
+SELECT zz();
