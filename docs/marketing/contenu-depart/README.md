@@ -50,4 +50,14 @@ Elles ne sont pas dans les fichiers et seront ajoutées une fois vérifiées.
 - Messages au même point : décalés d'environ 4 m pour ne pas se superposer sur la carte (Bruxelles 5, Louvain-la-Neuve 8, Namur 1).
 - Faits datés retirés ou réécrits, car ces messages n'expirent pas : jours de pêche aux étangs d'Ixelles, horaires des Terrasses des Minimes (Liège), date de réouverture du Stade des Jeux (Namur : « sa restauration a commencé en 2024 », d'après L'Avenir et la DH, 21/08/2024).
 
+## Corrections du 07/12 (relecture du directeur après #51)
+
+- Faits corrigés, avec source :
+  - Rops (Namur) : « Les Épaves » date de 1866 ([page de titre](https://gutenberg.org/files/26710/26710-h/26710-h.htm)).
+  - Grétry (Liège) : le procès portait sur son cœur, revenu à Liège en 1828 ; statue de 1842, déplacée devant l'Opéra en 1866 ([ULiège, P. Raxhon](https://orbi.uliege.be/handle/2268/331332)).
+  - Musée d'Ixelles : « presque toutes » les affiches de Toulouse-Lautrec (toutes sauf une selon la [DH, 2004](https://www.dhnet.be/archives-journal/2004/11/08/la-belle-epoque-saffiche-IZ756KIU3RBPPKX4XY4Y7FIXTM/)).
+  - Montagne de Bueren (Liège) : les Franchimontois ne sont pas passés par cet escalier, construit au XIXe siècle ([Visitez Liège](https://visitezliege.be/en/offre/montagne-de-bueren), [Histoires de Liège](https://histoiresdeliege.wordpress.com/2023/10/16/la-montagne-de-bueren/)).
+- Les 41 mystères des 4 fichiers suivent le même format : « Énigme : … Réponse : … » ou « Raadsel: … Antwoord: … ».
+- Deux marques retirées (Liège).
+
 Avant l'import, un contrôle rapide des positions sur openstreetmap.org reste conseillé.
