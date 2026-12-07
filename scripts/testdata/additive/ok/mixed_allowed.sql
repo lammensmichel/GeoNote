@@ -18,3 +18,14 @@ BEGIN
 END;
 $$;
 INSERT INTO a (id) VALUES (1) ON CONFLICT DO NOTHING;
+/* imbriqué /* DELETE */ TRUNCATE */
+DO $$
+BEGIN
+  -- l'ancien DELETE est parti
+  IF NOT EXISTS (SELECT 1 FROM a WHERE id = 2) THEN
+    ALTER TABLE a ADD COLUMN IF NOT EXISTS note text DEFAULT 'x;y';
+  END IF;
+END $$;
+CREATE TYPE kind AS ENUM ('a', 'b');
+COMMENT ON COLUMN a.note IS $$l'accroche -- courte$$;
+CREATE FUNCTION h(int) RETURNS int LANGUAGE sql AS $$SELECT $1$$;
