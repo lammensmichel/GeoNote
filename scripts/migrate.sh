@@ -132,6 +132,13 @@ run_psql() {
   psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v VERBOSITY="$VERBOSITY" "$@"
 }
 
+# Une erreur de connexion cite le serveur, son adresse IP, l'utilisateur (et
+# un bout du mot de passe si l'URL est mal encodee) : rien de tout ca ici.
+if [[ "$HIDE_URL" == 1 ]] && ! run_psql -c "SELECT 1;" >/dev/null 2>&1; then
+  echo "Erreur : connexion a la base impossible (detail masque, journal public). Verifiez l'URL et que la base repond." >&2
+  exit 2
+fi
+
 # Applique un fichier et l'enregistre dans une seule transaction : en cas
 # d'erreur, rien n'est garde. lock_timeout : plutot echouer que bloquer l'API
 # derriere un verrou qui attend.

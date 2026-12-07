@@ -20,6 +20,11 @@
 #   - CASCADE, sauf dans une cle etrangere (ON DELETE/UPDATE CASCADE) ;
 #   - TYPE dans un ALTER TABLE, meme dans un bloc DO ou une fonction
 #     (changement de type = table reecrite) ;
+#   - DropGeometryColumn, DropGeometryTable, UpdateGeometrySRID (PostGIS),
+#     lo_unlink, SET SCHEMA, SET UNLOGGED ;
+#   - COMMIT, ROLLBACK, ABORT partout, et BEGIN, START, END ou PREPARE en debut
+#     d'instruction hors $$ : migrate.sh gere la transaction, un COMMIT au
+#     milieu laisserait une migration a moitie appliquee ;
 #   - tout antislash (meta-commandes psql \set, \gexec, \ir, \! ; chaines E'')
 #     et les guillemets dollar nommes ($tag$) : seul $$ est accepte, et pas
 #     colle a un mot (a$$ est un nom pour PostgreSQL, pas une ouverture) ;
@@ -50,6 +55,7 @@ normalize() {
       if (c == ";" && (st == 1 || st == 4)) c = "?"
       if (c ~ /[[:punct:]]/ && c != "_" && c != "$") c = " " c " "
       out = out c
+      if (!body && st == 0) top = top c
     }
     NR == 1 { sub(/^\357\273\277/, "") }   # BOM : ignore par psql
     { buf = buf $0 "\n" }
@@ -66,8 +72,8 @@ normalize() {
         }
         if (st == 0) {
           prev = c
-          if (d == "--") { st = 2; i++; out = out " " }
-          else if (d == "/*") { st = 3; depth = 1; i++; out = out " " }
+          if (d == "--") { st = 2; i++; out = out " "; top = top " " }
+          else if (d == "/*") { st = 3; depth = 1; i++; out = out " "; top = top " " }
           else if (c == "\047") { st = 1; out = out " " }
           else if (c == "\"") { st = 4; out = out " " }
           else emit(c)
@@ -87,6 +93,10 @@ normalize() {
           if (depth == 0) { st = 0; prev = "" }
         }
       }
+      # Debut de chaque instruction hors $$, chaines et commentaires.
+      k = split(toupper(top), stmts, ";")
+      for (i = 1; i <= k; i++)
+        if (stmts[i] ~ /^[[:space:]]*(BEGIN|START|END|PREPARE)([[:space:]]|$)/) bad = bad " __TRANSACTION__ "
       if (body || st == 1 || st == 3 || st == 4) bad = bad " __UNTERMINATED__ "
       print out bad
     }' "$1" \
@@ -128,15 +138,21 @@ for f in "$@"; do
     reasons+=("guillemets dollar nommes (\$tag\$)")
   fi
   text="$(normalize "$f" | strip_allowed)"
-  for word in DELETE TRUNCATE UPDATE DROP CASCADE RENAME RULE EXECUTE __UNTERMINATED__ __GLUED_DOLLAR__; do
+  for word in DELETE TRUNCATE UPDATE DROP CASCADE RENAME RULE EXECUTE \
+              DROPGEOMETRYCOLUMN DROPGEOMETRYTABLE UPDATEGEOMETRYSRID LO_UNLINK \
+              "SET SCHEMA" "SET UNLOGGED" COMMIT ROLLBACK ABORT \
+              __TRANSACTION__ __UNTERMINATED__ __GLUED_DOLLAR__; do
     if [[ "$text" == *" $word "* ]]; then
       reasons+=("$word")
     fi
   done
   # Instruction par instruction : TYPE dans un ALTER TABLE, ou qu'il soit
   # (DO $$ ... IF ... THEN ALTER TABLE ...). grep -c lit tout : avec
-  # pipefail, grep -q pourrait couper tr et masquer un refus.
-  if [[ "$(tr ';' '\n' <<<"$text" | grep -aEc ' ALTER TABLE .* TYPE( |$)' || true)" != 0 ]]; then
+  # pipefail, grep -q pourrait couper tr et masquer un refus. Une colonne
+  # nommee « type » (ADD COLUMN type, CHECK (type IN ...)) est acceptee.
+  if [[ "$(tr ';' '\n' <<<"$text" \
+    | sed -E 's/ ADD COLUMN (IF NOT EXISTS )?TYPE / _col_ /g; s/ \( TYPE / ( _col_ /g' \
+    | grep -aEc ' ALTER TABLE .* TYPE( |$)' || true)" != 0 ]]; then
     reasons+=("ALTER TABLE ... TYPE")
   fi
   if [[ ${#reasons[@]} -gt 0 ]]; then
