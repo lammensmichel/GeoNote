@@ -20,7 +20,7 @@ backend/
     cache/                     — Redis cache (grid-based keys)
     zonewatch/                 — Per-cell change counters (replaces WebSocket)
     site/                      — Public landing page FR/NL/EN (embedded static files)
-  migrations/                  — SQL migrations (Docker init in dev; scripts/migrate.sh elsewhere)
+  migrations/                  — SQL migrations (Docker init in dev; scripts/migrate.sh elsewhere; production: workflow migrate-prod on merge to main, additive only — scripts/check-additive.sh)
 docker/
   docker-compose.yml           — PostGIS + Redis + API (port 3001)
 mobile/
@@ -154,7 +154,8 @@ cd docker && docker compose up -d --build
 # Start frontend
 cd mobile && flutter run -d chrome --web-port=8080
 
-# Apply new SQL migrations (see docs/migrations.md)
+# Apply new SQL migrations (see docs/migrations.md). Production: automatic after merge
+# (workflow migrate-prod, secret PROD_DATABASE_URL); non-additive ones stay manual
 make migrate
 
 # Import starter content as the official account (dry run; add -apply to write)
