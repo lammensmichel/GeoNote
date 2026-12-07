@@ -44,11 +44,14 @@ jobs:
           if [ -z "$URL" ]; then echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           echo "ok=true" >> "$GITHUB_OUTPUT"
           # Serveur (ep-xxx.region.aws.neon.tech), son premier segment
-          # (identifiant Neon) et l'utilisateur.
-          rest="${URL#*://}"; creds="${rest%%@*}"; rest="${rest##*@}"
-          host="${rest%%[:/?]*}"; user="${creds%%:*}"
-          [ "$creds" = "${URL#*://}" ] && user=""
-          for v in "$host" "${host%%.*}" "$user"; do
+          # (identifiant Neon), l'utilisateur et le mot de passe (tel quel et
+          # decode : GitHub ne masque tout seul que l'URL entiere).
+          rest="${URL#*://}"; creds=""
+          case "$rest" in *@*) creds="${rest%@*}"; rest="${rest##*@}" ;; esac
+          host="${rest%%[:/?]*}"; user="${creds%%:*}"; pass=""
+          case "$creds" in *:*) pass="${creds#*:}" ;; esac
+          decoded="$(printf '%b' "${pass//%/\\x}")"
+          for v in "$host" "${host%%.*}" "$user" "$pass" "$decoded"; do
             if [ -n "$v" ]; then echo "::add-mask::$v"; fi
           done
 

@@ -14,7 +14,9 @@
 #   Option --additive-only : refuse tout (code 10) si une migration a faire
 #     supprime ou reecrit des donnees (scripts/check-additive.sh) ; rien
 #     n'est applique.
-#   Option --hide-url : n'affiche pas la base visee (journaux publics de la CI).
+#   Option --hide-url : journal public (CI). N'affiche ni la base visee, ni
+#     les lignes lues par une migration, ni le texte des erreurs SQL (il peut
+#     citer des donnees) : seulement le fichier, la ligne et le code SQLSTATE.
 #
 # URL utilisee : MIGRATE_DATABASE_URL, sinon DATABASE_URL. Pour Neon, prendre
 # l'URL directe (DATABASE_URL_UNPOOLED dans Vercel), pas celle du pooler.
@@ -41,7 +43,7 @@ for arg in "$@"; do
     --yes) ASSUME_YES=1 ;;
     --additive-only) ADDITIVE_ONLY=1 ;;
     --hide-url) HIDE_URL=1 ;;
-    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Option inconnue : $arg (voir --help)" >&2; exit 2 ;;
   esac
 done
@@ -119,8 +121,26 @@ if [[ "$MODE" != "status" ]] && ! is_local_db "$DB_URL" && [[ "$ASSUME_YES" != 1
   fi
 fi
 
+# VERBOSITY=sqlstate et pas terse : meme le message court peut citer une
+# valeur (« invalid input syntax for type integer: "..." », RAISE EXCEPTION).
+VERBOSITY="default"
+if [[ "$HIDE_URL" == 1 ]]; then
+  VERBOSITY="sqlstate"
+fi
+
 run_psql() {
-  psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 "$@"
+  psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v VERBOSITY="$VERBOSITY" "$@"
+}
+
+# Applique un fichier et l'enregistre dans une seule transaction : en cas
+# d'erreur, rien n'est garde. lock_timeout : plutot echouer que bloquer l'API
+# derriere un verrou qui attend.
+apply_file() {
+  run_psql --single-transaction \
+    -c "SET LOCAL client_min_messages = warning;" \
+    -c "SET LOCAL lock_timeout = '10s';" \
+    -f "$1" \
+    -c "INSERT INTO schema_migrations (version) VALUES ('$2');"
 }
 
 query() {
@@ -247,12 +267,16 @@ case "$MODE" in
         continue
       fi
       echo "  application $v"
-      # Le fichier et son enregistrement passent dans une seule transaction :
-      # en cas d'erreur, rien n'est garde.
-      run_psql --single-transaction \
-        -c "SET LOCAL client_min_messages = warning;" \
-        -f "$f" \
-        -c "INSERT INTO schema_migrations (version) VALUES ('$v');"
+      if [[ "$HIDE_URL" == 1 ]]; then
+        code=0
+        apply_file "$f" "$v" >/dev/null || code=$?
+        if [[ "$code" != 0 ]]; then
+          echo "Erreur : $v a echoue, rien n'est garde de cette migration. Detail masque (journal public) : voir le code SQLSTATE ci-dessus, ou relancer a la main (docs/migrations.md)." >&2
+          exit "$code"
+        fi
+      else
+        apply_file "$f" "$v"
+      fi
       count=$((count + 1))
     done
     postgis="$(query "SELECT count(*) FROM pg_extension WHERE extname = 'postgis';")"

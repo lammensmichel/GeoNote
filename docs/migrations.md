@@ -22,28 +22,43 @@ touche `backend/migrations/`. Il ne tourne jamais sur une pull request.
   est vérifié lui aussi. Par prudence, ces mots sont refusés même dans le corps
   d'une fonction ou dans un commentaire `COMMENT ON` : une fausse alerte coûte
   seulement une application à la main. Écrire les corps de fonction entre `$$`.
-- Le journal (public) n'affiche ni l'URL, ni le serveur, ni l'utilisateur.
+- Le journal (public) n'affiche ni l'URL, ni le serveur, ni l'utilisateur, ni
+  le mot de passe, ni aucune donnée : les lignes lues par une migration sont
+  jetées et une erreur SQL est réduite au fichier, à la ligne et au code
+  SQLSTATE (ex. `23505` = doublon, `55P03` = verrou attendu plus de 10 s : il
+  suffit de relancer). Pour lire le message complet, relancer à la main.
 - Sans le secret, il ne fait rien et reste vert (message « Secret
   PROD_DATABASE_URL absent »). La voie manuelle ci-dessous reste alors la seule.
 - Le relancer à la main : onglet *Actions* → *Migrate production* →
   *Run workflow* (branche `main` seulement).
 - Le code part sur Vercel en même temps : une migration doit donc toujours
   laisser fonctionner le code déjà en ligne (c'est la règle « additive »).
+- **Vercel déploie même si la migration est refusée ou échoue.** Si du nouveau
+  code a besoin d'une migration, fusionner d'abord la migration seule, vérifier
+  que *Migrate production* est vert, puis fusionner le code.
+- Une seule exécution à la fois sur la base (migrations et import du contenu).
+  GitHub n'en garde qu'**une en attente** : lancer l'import pendant qu'une
+  migration attend peut annuler cette migration. Ne pas lancer l'import tant
+  que *Migrate production* n'est pas fini ; si une exécution est marquée
+  « cancelled », la relancer (elle applique tout ce qui manque).
 
 ### Ajouter le secret (Michel, une seule fois, 2 minutes)
 
 1. Dans Vercel → projet API → *Settings* → *Environment Variables*, copier la
    valeur de `DATABASE_URL_UNPOOLED` (connexion directe Neon, sans pooler).
-2. Sur GitHub → dépôt → *Settings* → *Environments* → *New environment* :
-   nom `production`.
-   - *Deployment branches and tags* → *Selected branches and tags* → ajouter
-     `main` (ainsi, aucun autre code que celui de `main` ne peut lire le secret).
-   - Ne pas cocher *Required reviewers* (sinon chaque fusion attend un clic).
-   - *Environment secrets* → *Add environment secret* : nom
-     `PROD_DATABASE_URL`, valeur = l'URL copiée. **Pas** en « repository
-     secret » : un secret de dépôt serait lisible par un workflow de n'importe
-     quelle branche.
-3. Onglet *Actions* → *Migrate production* → *Run workflow* sur `main` :
+2. Sur GitHub → dépôt → *Settings* → *Environments* : ouvrir `production`
+   **s'il existe déjà**, sinon *New environment*, nom `production`. (La première
+   exécution du workflow crée cet environnement toute seule, mais **sans
+   aucune protection**.)
+3. **D'abord la protection, avant le secret** : *Deployment branches and tags* →
+   *Selected branches and tags* → ajouter `main`. Vérifier que `main` est la
+   seule ligne. Sans cela, un workflow de n'importe quelle branche pourrait
+   lire le secret. Ne pas cocher *Required reviewers* (sinon chaque fusion
+   attend un clic).
+4. **Ensuite seulement le secret** : *Environment secrets* → *Add environment
+   secret* : nom `PROD_DATABASE_URL`, valeur = l'URL copiée. **Pas** en
+   « repository secret » : il serait lisible depuis n'importe quelle branche.
+5. Onglet *Actions* → *Migrate production* → *Run workflow* sur `main` :
    la première exécution applique ce qui attend (la fin du journal montre
    l'état, comme `make migrate-status`). Une fois le secret en place, toute
    fusion qui touche une migration (ou ce workflow) l'applique aussitôt.
