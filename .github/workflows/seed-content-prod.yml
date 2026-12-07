@@ -1,0 +1,88 @@
+name: Seed starter content (production)
+
+# Importe le contenu de depart (docs/marketing/contenu-depart/*.csv) en
+# production, au nom du compte officiel (ticket #10, guide
+# docs/contenu-depart.md). Lancement manuel seulement, depuis main.
+# Par defaut : verification seule. Cocher « apply » pour ecrire.
+# Relancer n'ajoute rien de neuf : un message deja present est ignore.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Ecrire dans la base de production (sinon verification seule)"
+        type: boolean
+        default: false
+      author:
+        description: "Nom d'utilisateur du compte officiel (role 'official')"
+        type: string
+        default: GeoNote
+
+permissions:
+  contents: read
+
+# Meme groupe que migrate-prod : jamais en meme temps sur la base.
+concurrency:
+  group: prod-database
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Le secret est dans l'environnement « production », reserve a main
+    # (docs/migrations.md) : aucun autre workflow ni branche ne peut le lire.
+    environment: production
+    timeout-minutes: 10
+    steps:
+      # Le journal d'un depot public est public : le nom du serveur est
+      # masque (psql ou l'import peuvent l'afficher en cas d'erreur).
+      - name: Secret present + mask database host
+        id: secret
+        env:
+          URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          if [ -z "$URL" ]; then echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Autre forme (host=... password=...) : le masquage ne saurait pas la lire.
+          case "$URL" in
+            postgres://*|postgresql://*) ;;
+            *) echo "::error title=Secret::PROD_DATABASE_URL doit commencer par postgres:// ou postgresql://"; exit 1 ;;
+          esac
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+          # Serveur (ep-xxx.region.aws.neon.tech), son premier segment
+          # (identifiant Neon), l'utilisateur et le mot de passe (tel quel et
+          # decode : GitHub ne masque tout seul que l'URL entiere).
+          rest="${URL#*://}"; creds=""
+          case "$rest" in *@*) creds="${rest%@*}"; rest="${rest##*@}" ;; esac
+          host="${rest%%[:/?]*}"; user="${creds%%:*}"; pass=""
+          case "$creds" in *:*) pass="${creds#*:}" ;; esac
+          decoded="$(printf '%b' "${pass//%/\\x}")"
+          for v in "$host" "${host%%.*}" "$user" "$pass" "$decoded"; do
+            if [ -n "$v" ]; then echo "::add-mask::$v"; fi
+          done
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          cache-dependency-path: backend/go.sum
+
+      - name: Check the CSV files (writes nothing)
+        working-directory: backend
+        env:
+          AUTHOR: ${{ inputs.author }}
+        run: go run ./cmd/seedcontent -author "$AUTHOR" ../docs/marketing/contenu-depart/*.csv
+
+      - name: Secret absent
+        if: inputs.apply && steps.secret.outputs.ok != 'true'
+        run: |
+          echo "::error title=Import contenu::Secret PROD_DATABASE_URL absent : rien n'a ete importe. Voir docs/migrations.md."
+          exit 1
+
+      - name: Import into production
+        if: inputs.apply && steps.secret.outputs.ok == 'true'
+        working-directory: backend
+        env:
+          AUTHOR: ${{ inputs.author }}
+          SEED_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: go run ./cmd/seedcontent -author "$AUTHOR" -apply ../docs/marketing/contenu-depart/*.csv
