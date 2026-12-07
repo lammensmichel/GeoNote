@@ -29,3 +29,5 @@ END $$;
 CREATE TYPE kind AS ENUM ('a', 'b');
 COMMENT ON COLUMN a.note IS $$l'accroche -- courte$$;
 CREATE FUNCTION h(int) RETURNS int LANGUAGE sql AS $$SELECT $1$$;
+ALTER TABLE a ADD COLUMN type VARCHAR(20) NOT NULL DEFAULT 'x';
+ALTER TABLE a ADD CONSTRAINT k CHECK (type IN ('like', 'comment'));

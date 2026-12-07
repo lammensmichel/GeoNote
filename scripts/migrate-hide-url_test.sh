@@ -44,5 +44,13 @@ run_case "raise exception" 3 "P0001" \
 run_case "raise warning + select" 0 "^1 migration" \
   "DO \$\$ BEGIN RAISE WARNING 'adresse %', (SELECT min(email) FROM ci_hide); END \$\$; SELECT email FROM ci_hide;"
 
+# Connexion refusee : ni serveur, ni utilisateur, ni mot de passe.
+code=0
+MIGRATE_DATABASE_URL="postgres://ci_user:ci/pass@127.0.0.1:1/ci_base" \
+  "$DIR/migrate.sh" --yes --additive-only --hide-url > "$tmp/log" 2>&1 || code=$?
+if [[ "$code" != 2 ]] || grep -Eq 'ci|127\.0\.0\.1' "$tmp/log"; then
+  echo "ECHEC connexion : code $code (attendu 2) ou detail affiche"; cat "$tmp/log"; fail=1
+fi
+
 if [[ "$fail" == 1 ]]; then exit 1; fi
 echo "migrate --hide-url : aucune donnee dans le journal."

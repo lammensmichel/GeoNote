@@ -1,0 +1,1 @@
+SELECT DropGeometryColumn('messages','location');

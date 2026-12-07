@@ -16,7 +16,9 @@ touche `backend/migrations/`. Il ne tourne jamais sur une pull request.
   si une migration à faire contient `DELETE`, `TRUNCATE`, `UPDATE`, `RENAME`,
   `RULE`, `EXECUTE` (SQL dynamique), un `DROP` qui peut perdre des données
   (table, colonne…), un `CASCADE` hors clé étrangère, un `TYPE` dans un
-  `ALTER TABLE`, un antislash (méta-commande psql) ou des guillemets `$tag$`,
+  `ALTER TABLE`, un `COMMIT`/`BEGIN` hors corps de fonction,
+  une fonction PostGIS comme `DropGeometryColumn`, `SET SCHEMA`,
+  `SET UNLOGGED`, un antislash (méta-commande psql) ou des guillemets `$tag$`,
   **rien n'est appliqué**, le workflow passe en rouge (code 10) et la
   migration reste à Michel (à la main, plus bas). Le texte des chaînes `'…'`
   est vérifié lui aussi. Par prudence, ces mots sont refusés même dans le corps
@@ -32,7 +34,9 @@ touche `backend/migrations/`. Il ne tourne jamais sur une pull request.
 - Le relancer à la main : onglet *Actions* → *Migrate production* →
   *Run workflow* (branche `main` seulement).
 - Le code part sur Vercel en même temps : une migration doit donc toujours
-  laisser fonctionner le code déjà en ligne (c'est la règle « additive »).
+  laisser fonctionner le code déjà en ligne. Le contrôle protège les
+  **données**, pas cette compatibilité : un `DROP FUNCTION` d'une fonction
+  encore utilisée par l'API passe. C'est à la relecture de le voir.
 - **Vercel déploie même si la migration est refusée ou échoue.** Si du nouveau
   code a besoin d'une migration, fusionner d'abord la migration seule, vérifier
   que *Migrate production* est vert, puis fusionner le code.

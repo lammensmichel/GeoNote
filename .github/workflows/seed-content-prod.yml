@@ -42,6 +42,11 @@ jobs:
           URL: ${{ secrets.PROD_DATABASE_URL }}
         run: |
           if [ -z "$URL" ]; then echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Autre forme (host=... password=...) : le masquage ne saurait pas la lire.
+          case "$URL" in
+            postgres://*|postgresql://*) ;;
+            *) echo "::error title=Secret::PROD_DATABASE_URL doit commencer par postgres:// ou postgresql://"; exit 1 ;;
+          esac
           echo "ok=true" >> "$GITHUB_OUTPUT"
           # Serveur (ep-xxx.region.aws.neon.tech), son premier segment
           # (identifiant Neon), l'utilisateur et le mot de passe (tel quel et
