@@ -130,7 +130,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final center = _center;
     await _forceLoadMessages();
     // Seulement si la personne n'a pas bouge la carte entre-temps.
-    if (mounted && first && _center == center) _showAllNotes();
+    if (!mounted || !first || _center != center) return;
+    if (context.read<MessagesProvider>().map.nobodyHere) _showAllNotes();
   }
 
   /// Dezoome pour montrer toutes les notes d'une recherche elargie.

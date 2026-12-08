@@ -123,6 +123,7 @@ class _MessagePopupState extends State<MessagePopup> {
       _unlocking = true;
       _notice = null;
     });
+    final tooFar = 'Trop loin : rapprochez-vous à moins de ${m.mysteryRadius} m.';
     try {
       final location = await LocationService.getCurrentLocation().timeout(const Duration(seconds: 10));
       if (location == null) {
@@ -136,10 +137,13 @@ class _MessagePopupState extends State<MessagePopup> {
         setState(() => _unlockedContent = msg['content'] as String?);
         widget.onRefresh?.call();
       } else {
-        setState(() => _notice = 'Trop loin : rapprochez-vous à moins de ${m.mysteryRadius} m.');
+        setState(() => _notice = tooFar);
       }
     } on ApiException catch (e) {
-      if (mounted) setState(() => _notice = e.message);
+      // L'API cherche la note a moins de 1 km de la personne : au-dela (note
+      // trouvee par une recherche elargie), elle repond 404.
+      final farAway = e.statusCode == 404 && (m.distanceMeters ?? 0) > 1000;
+      if (mounted) setState(() => _notice = farAway ? tooFar : e.message);
     } catch (_) {
       if (mounted) setState(() => _notice = "Impossible d'ouvrir la note pour l'instant. Réessayez.");
     } finally {
