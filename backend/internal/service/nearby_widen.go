@@ -19,8 +19,8 @@ type nearbyResult struct {
 
 // fetchWidening calls fetch with radius, then with each larger radius of
 // widenRadii, until it returns enough notes. Most requests stop at the first
-// call: only places with few notes pay for the next ones, and a busy city is
-// never scanned over 20 km.
+// call: only places with few notes pay for the next ones, and the 20 km query
+// only runs when 5 km was not enough.
 func fetchWidening(radius, limit int, fetch func(radius int) ([]model.Message, error)) (nearbyResult, error) {
 	// A caller asking for 3 notes has enough with 3.
 	enough := min(minNearby, limit)

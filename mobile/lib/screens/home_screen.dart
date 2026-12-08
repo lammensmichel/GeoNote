@@ -26,7 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    // Nouvelle session (connexion, invite) : rien du compte precedent.
+    // Retour dans l'appli apres une deconnexion : rien du compte precedent.
     context.read<MessagesProvider>().clear();
   }
 
