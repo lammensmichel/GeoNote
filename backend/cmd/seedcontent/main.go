@@ -3,13 +3,14 @@
 // account (ticket #10). Guide: docs/contenu-depart.md.
 //
 //	go run ./cmd/seedcontent -author GeoNote fichier.csv...          # checks only
-//	go run ./cmd/seedcontent -author GeoNote -apply fichier.csv...   # writes
+//	go run ./cmd/seedcontent -author GeoNote -apply fichier.csv...   # asks, then writes
 //
 // Database: SEED_DATABASE_URL only (never DATABASE_URL, so a shell set up
 // for something else cannot be written to by mistake). Without -apply
-// nothing is written. A file with one bad line is not imported at all. Running it twice
-// adds nothing: a message already there (same author, text and point) is
-// skipped.
+// nothing is written. With -apply it shows the target and asks before
+// writing; -yes skips the question (CI). A file with one bad line is not
+// imported at all. Running it twice adds nothing: a message already there
+// (same author, text and point) is skipped.
 package main
 
 import (
@@ -28,8 +29,9 @@ import (
 func main() {
 	author := flag.String("author", "", "nom d'utilisateur du compte officiel (role 'official')")
 	apply := flag.Bool("apply", false, "ecrire dans la base (sans : verification seulement)")
+	yes := flag.Bool("yes", false, "avec -apply : ne pas demander de confirmation (CI)")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage : seedcontent -author GeoNote [-apply] fichier.csv...")
+		fmt.Fprintln(os.Stderr, "Usage : seedcontent -author GeoNote [-apply [-yes]] fichier.csv...")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -37,7 +39,7 @@ func main() {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := run(*author, *apply, flag.Args()); err != nil {
+	if err := run(*author, *apply, *yes, flag.Args()); err != nil {
 		fmt.Fprintln(os.Stderr, "Erreur :", err)
 		os.Exit(1)
 	}
@@ -48,10 +50,10 @@ type file struct {
 	rows []seedcontent.Row
 }
 
-func run(author string, apply bool, paths []string) error {
+func run(author string, apply, yes bool, paths []string) error {
 	now := time.Now()
 	var files []file
-	bad := false
+	bad, total := false, 0
 	for _, p := range paths {
 		rows, warns, errs, err := parseFile(p, now)
 		if err != nil {
@@ -68,6 +70,7 @@ func run(author string, apply bool, paths []string) error {
 		}
 		fmt.Printf("%s : %d message(s) valides, %d erreur(s)\n", p, len(rows), len(errs))
 		files = append(files, file{p, rows})
+		total += len(rows)
 	}
 	if bad {
 		return errors.New("corrigez les erreurs ci-dessus : rien n'a ete importe")
@@ -81,7 +84,7 @@ func run(author string, apply bool, paths []string) error {
 	if url == "" {
 		return errors.New("SEED_DATABASE_URL n'est pas defini")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	conn, err := pgx.Connect(ctx, url)
 	if err != nil {
@@ -94,8 +97,17 @@ func run(author string, apply bool, paths []string) error {
 		return err
 	}
 	fmt.Printf("Serveur %s, base %s ; auteur %s (%s)\n", conn.Config().Host, conn.Config().Database, author, userID)
+	if !yes {
+		question := fmt.Sprintf("Importer %d message(s) de %d fichier(s) dans cette base ?", total, len(files))
+		if err := confirm(os.Stdin, os.Stdout, question); err != nil {
+			return err
+		}
+	}
+	// New deadline: the time spent answering does not count.
+	importCtx, cancelImport := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancelImport()
 	for _, f := range files {
-		added, skipped, err := importFile(ctx, conn, userID, f.rows)
+		added, skipped, err := importFile(importCtx, conn, userID, f.rows)
 		if err != nil {
 			return fmt.Errorf("%s : %w (rien n'a ete importe pour ce fichier)", f.path, err)
 		}

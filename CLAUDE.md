@@ -158,7 +158,7 @@ cd mobile && flutter run -d chrome --web-port=8080
 # (workflow migrate-prod, secret PROD_DATABASE_URL); non-additive ones stay manual
 make migrate
 
-# Import starter content as the official account (dry run; add -apply to write)
+# Import starter content as the official account (dry run; add -apply to write, it asks first; -yes skips the question)
 cd backend && go run ./cmd/seedcontent -author GeoNote ../docs/marketing/contenu-depart/*.csv
 
 # Backend API at http://localhost:3001
