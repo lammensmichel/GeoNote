@@ -85,4 +85,5 @@ jobs:
         env:
           AUTHOR: ${{ inputs.author }}
           SEED_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
-        run: go run ./cmd/seedcontent -author "$AUTHOR" -apply ../docs/marketing/contenu-depart/*.csv
+        # -yes : pas de terminal ici, la case « apply » vaut confirmation.
+        run: go run ./cmd/seedcontent -author "$AUTHOR" -apply -yes ../docs/marketing/contenu-depart/*.csv
