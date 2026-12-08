@@ -37,7 +37,7 @@ Ticket #10. Le contenu de départ (fichiers CSV de `docs/marketing/contenu-depar
    SEED_DATABASE_URL='postgres://…' go run ./cmd/seedcontent -author GeoNote -apply ../docs/marketing/contenu-depart/*.csv
    ```
 
-   `SEED_DATABASE_URL` (obligatoire, `DATABASE_URL` n'est jamais utilisé) : l'URL directe de Neon, comme pour les migrations. Ne la collez jamais dans un fichier du dépôt. L'outil affiche l'hôte et la base visés avant d'écrire.
+   `SEED_DATABASE_URL` (obligatoire, `DATABASE_URL` n'est jamais utilisé) : l'URL directe de Neon, comme pour les migrations. Ne la collez jamais dans un fichier du dépôt. L'outil affiche l'hôte, la base et l'auteur, puis demande confirmation : tapez `o` (ou `oui`) pour écrire, toute autre réponse annule. Sans réponse possible (script, CI), il refuse d'écrire, sauf avec `-yes`.
 
    Sans PC : une fois le secret `PROD_DATABASE_URL` ajouté sur GitHub, le workflow manuel *Seed starter content (production)* fait les étapes 4 et 5 (case *apply* pour écrire). Voir docs/migrations.md.
 
