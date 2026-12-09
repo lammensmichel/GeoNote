@@ -42,6 +42,7 @@ mobile/
 - **user_badges**: user_id, badge_type, earned_at
 - **users.role**: `user` (default) or `official` (the GeoNote account posting starter content; set only in SQL, never via the API). Official messages are left out of leaderboard and event detection (migration 014)
 - **messages.teaser**: optional mystery hint (≤120 chars) shown before unlock; filled by `cmd/seedcontent`, not yet exposed by the API. Imported starter messages never expire (`expires_at` NULL, all types; exception to the 24h rule)
+- **advertisers** (shop name, contact, optional VAT) and **sponsored_campaigns** (advertiser_id, message_id, radius_meters 50–20 000, starts_at, ends_at, status `draft`/`pending_review`/`active`/`ended`, amount_cents) — migration 015, ticket #6. Campaigns are created in SQL for now (admin endpoints to come)
 - Every table linked to `users` uses `ON DELETE CASCADE` (account deletion relies on it — keep it for new tables)
 
 ## API Endpoints
@@ -50,7 +51,7 @@ mobile/
 - `GET /api/v1/health`
 - `POST /api/v1/auth/register` (requires `accept_terms` + `age_confirmed` = 16+, stored with `terms_version`) / `POST /api/v1/auth/login`
 - `POST /api/v1/auth/firebase` — « Continuer avec Google » : the app signs in with Firebase Auth (`lib/services/external_sign_in.dart`, web = `signInWithPopup`) and sends `{"id_token", "accept_terms", "age_confirmed"}`; the API verifies the token itself (`internal/firebaseauth`, RS256 + Google keys, `FIREBASE_PROJECT_ID`; unset = 503), finds the account by `users.firebase_uid`, else links the same email **only if `email_verified`** (erasing its password and setting `auth_provider`: the email of password accounts was never verified, so a squatter loses access), else creates it (consent required, `CONSENT_REQUIRED` → app asks, username from name/email, empty `password_hash` = password login refused). Same response as login
-- `GET /api/v1/messages/nearby?lat=&lng=&radius=&limit=&sort=&hashtag=&widen=` (OptionalAuth) — `widen=true`: fewer than 5 notes in `radius` → the server tries 5 km, then 20 km (`service/nearby_widen.go`; ignored with `hashtag`); the response `radius` is the one really used
+- `GET /api/v1/messages/nearby?lat=&lng=&radius=&limit=&sort=&hashtag=&widen=` (OptionalAuth) — `widen=true`: fewer than 5 notes in `radius` → the server tries 5 km, then 20 km (`service/nearby_widen.go`; ignored with `hashtag`); the response `radius` is the one really used. Each message has `is_sponsored` (+ `advertiser_name`, `campaign_id` when true): at most 1 sponsored per 8 items (one after each 7 ordinary notes, none below 7), only active campaigns whose zone contains the caller, only public visible standard notes; with `hashtag` no ad and the notes of running campaigns are removed; ads come on top of `limit` (≤ 57 items). Added after the grid cache (Redis never holds an ad); active campaigns cached 1 min per instance in memory, read by one request at a time, retried 10 s after an error (`service/sponsored.go`); a note under an active campaign never shows unlabeled
 - `GET /api/v1/heatmap?lat=&lng=&radius=` (OptionalAuth)
 - `GET /api/v1/leaderboard?lat=&lng=&radius=` (OptionalAuth)
 - `GET /api/v1/events?lat=&lng=&radius=` (OptionalAuth)

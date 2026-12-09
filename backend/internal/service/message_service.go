@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"math"
+	"math/rand"
 	"sort"
 	"time"
 
@@ -19,6 +20,7 @@ type MessageService struct {
 	interactionRepo *repository.InteractionRepo
 	cache           *cache.RedisCache
 	zones           zonewatch.Store
+	sponsored       *sponsoredCache // nil = no sponsored notes (EnableSponsored)
 }
 
 func NewMessageService(repo *repository.MessageRepo, gamRepo *repository.GamificationRepo, interactionRepo *repository.InteractionRepo, c *cache.RedisCache, zones zonewatch.Store) *MessageService {
@@ -71,7 +73,55 @@ func (s *MessageService) Create(ctx context.Context, userID string, req model.Cr
 // q.Widen, the search grows when there are too few notes (see fetchWidening).
 // Widen is ignored with a hashtag: that filter runs after the SQL limit, so
 // the number of matches says nothing about how empty the place is.
+// Sponsored notes (EnableSponsored) are added after the grid cache, so the
+// cache only ever holds ordinary notes. A hashtag search gets no ad, and the
+// notes of running campaigns are removed from it (never shown unlabeled).
+// The list can thus hold up to q.Limit notes plus the ads (1 per 8 items).
 func (s *MessageService) GetNearby(ctx context.Context, q model.NearbyQuery) ([]model.Message, int, error) {
+	messages, radius, err := s.getNearbyOrganic(ctx, q)
+	if err != nil || s.sponsored == nil {
+		return messages, radius, err
+	}
+	now := time.Now()
+	campaigns := s.sponsored.active(ctx, now)
+	if len(campaigns) == 0 {
+		return messages, radius, nil
+	}
+	if q.Hashtag != "" {
+		return removeSponsored(messages, campaigns, now), radius, nil
+	}
+	rng := rand.New(rand.NewSource(now.UnixNano()))
+	messages = addSponsored(messages, campaigns, q.Latitude, q.Longitude, now, rng)
+	s.addReactions(ctx, messages, q.UserID, func(m *model.Message) bool { return m.IsSponsored })
+	return messages, radius, nil
+}
+
+// addReactions fills the reactions of the notes selected by want.
+func (s *MessageService) addReactions(ctx context.Context, messages []model.Message, userID string, want func(*model.Message) bool) {
+	if s.interactionRepo == nil {
+		return
+	}
+	var ids []string
+	for i := range messages {
+		if want(&messages[i]) {
+			ids = append(ids, messages[i].ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	reactionsMap, err := s.interactionRepo.GetReactionsByMessages(ctx, ids, userID)
+	if err != nil || reactionsMap == nil {
+		return
+	}
+	for i := range messages {
+		if r, ok := reactionsMap[messages[i].ID]; ok && want(&messages[i]) {
+			messages[i].Reactions = r
+		}
+	}
+}
+
+func (s *MessageService) getNearbyOrganic(ctx context.Context, q model.NearbyQuery) ([]model.Message, int, error) {
 	if q.Radius <= 0 {
 		q.Radius = 1000
 	}
@@ -133,20 +183,7 @@ func (s *MessageService) GetNearby(ctx context.Context, q model.NearbyQuery) ([]
 	}
 
 	// Enrich messages with reactions
-	if s.interactionRepo != nil && len(messages) > 0 {
-		msgIDs := make([]string, len(messages))
-		for i := range messages {
-			msgIDs[i] = messages[i].ID
-		}
-		reactionsMap, err := s.interactionRepo.GetReactionsByMessages(ctx, msgIDs, q.UserID)
-		if err == nil && reactionsMap != nil {
-			for i := range messages {
-				if r, ok := reactionsMap[messages[i].ID]; ok {
-					messages[i].Reactions = r
-				}
-			}
-		}
-	}
+	s.addReactions(ctx, messages, q.UserID, func(*model.Message) bool { return true })
 
 	// Ranking
 	switch q.Sort {
