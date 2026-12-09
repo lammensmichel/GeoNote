@@ -6,11 +6,11 @@ Messages publiés par le compte officiel **GeoNote** au lancement, pour que la c
 
 | Fichier | Messages | Standard | Mystère | Capsule | Langues |
 | --- | --- | --- | --- | --- | --- |
-| `bruxelles.csv` (Ixelles, Saint-Gilles, ULB/VUB) | 41 | 22 | 14 | 5 | FR 31, NL 10 |
-| `louvain-la-neuve.csv` | 35 | 24 | 7 | 4 | FR 29, NL 4, EN 2 |
-| `liege.csv` | 30 | 18 | 7 | 5 | FR 25, NL 3, EN 2 |
-| `namur.csv` | 38 | 23 | 13 | 2 | FR 32, NL 4, EN 2 |
-| **Total** | **144** | **87** | **41** | **16** | |
+| `bruxelles.csv` (Ixelles, Saint-Gilles, ULB/VUB) | 34 | 22 | 7 | 5 | FR 26, NL 8 |
+| `louvain-la-neuve.csv` | 30 | 24 | 2 | 4 | FR 25, NL 3, EN 2 |
+| `liege.csv` | 29 | 18 | 6 | 5 | FR 24, NL 3, EN 2 |
+| `namur.csv` | 33 | 23 | 8 | 2 | FR 27, NL 4, EN 2 |
+| **Total** | **126** | **87** | **23** | **16** | |
 
 Gand et Leuven (92 messages, surtout en néerlandais) arriveront dans une PR suivante, après relecture par un néerlandophone.
 
@@ -60,4 +60,20 @@ Elles ne sont pas dans les fichiers et seront ajoutées une fois vérifiées.
 - Les 41 mystères des 4 fichiers suivent le même format : « Énigme : … Réponse : … » ou « Raadsel: … Antwoord: … ».
 - Deux marques retirées (Liège).
 
-Avant l'import, un contrôle rapide des positions sur openstreetmap.org reste conseillé.
+## Contrôle des positions des mystères (09/12)
+
+Un mystère ne se lit qu'à environ 50 m du point. Les 41 positions ont été recontrôlées avec des sources publiques (OpenStreetMap inaccessible), comme demandé par le directeur le 08/12 dans #18.
+
+- **23 mystères gardés** : point à moins d'environ 30 m de l'objet selon une source publique (Wikipédia, inventaires du patrimoine, Structurae, Street Art Cities, Waymarking…), ou objet sur la façade d'un bâtiment dont la position est sourcée.
+- **18 mystères mis de côté** dans `a-relever/mysteres.csv` (non importé : l'outil ne lit que les `*.csv` de ce dossier). Aucune source ne donne une position assez précise de l'objet. Ils reviennent dans les fichiers après un relevé sur place au téléphone.
+  - Bruxelles : pavillon Malibran, tympan de Saint-Boniface, buste de Depage, monument Ferrer (ULB), bâtiment Braem et « Denker in alle staten » (VUB). **La Porteuse d'eau** (Barrière de Saint-Gilles) a été démontée le 03/03/2026 pour travaux, retour annoncé à l'automne 2027 ([Brussels Times](https://www.brusselstimes.com/2000712/why-is-the-iconic-water-carrier-statue-in-saint-gilles-being-removed)).
+  - Namur : cheminée de la citadelle, monument Théodore Baron, plaque d'Henri Michaux, faculté d'informatique de l'UNamur, arches du pont de Jambes (le point était au milieu du tablier, d'où on ne voit pas les arches).
+  - Liège : cour du palais des Princes-Évêques (le point était celui du palais entier, à environ 70 m de l'entrée).
+  - Louvain-la-Neuve : pavé de Leuven, « Hommage au corps en douze fragments », fontaine aux masques (à réécrire aussi : l'eau coule par temps de pluie, d'après [cette étude UCLouvain](https://research.dial.uclouvain.be/bitstreams/0dcffc01-fab9-4d86-8a7c-3fdd305a5b76/download)), ronde des menhirs, fontaine « crotte de mammouth ».
+- **Corrigés** :
+  - Rue Vanderschrick (Saint-Gilles) : le point était à environ 270 m de la rue. Nouveau point devant le n° 19, entre les n° 17 et 21 ([pss-archi n° 17](https://www.pss-archi.eu/immeubles/BE-21013-18096.html), [n° 21](https://www.pss-archi.eu/immeubles/BE-21013-18098.html)). Le nombre de façades et la date « vers 1900 » sont retirés : les sources ne concordent pas.
+  - Place Flagey : l'énigme dit maintenant que l'église porte l'ancien nom de la place (Sainte-Croix), sans dire que la place tenait son nom d'elle ; « avant 1860 » devient « au milieu du XIXe siècle » ([Wikipédia](https://en.wikipedia.org/wiki/Place_Eug%C3%A8ne_Flagey)).
+  - Résidence de la Cambre : classée en 2005, pas en 2006 ([Wikipédia](https://en.wikipedia.org/wiki/R%C3%A9sidence_de_la_Cambre)).
+  - Fontaine Saint-Jean-Baptiste (Liège) : « en face du n° 46 » de la rue Hors-Château ([AWaP](https://lampspw.wallonie.be/dgo4/site_ipic/index.php/pdf/fiche/62024-INV-2024-01)).
+  - Cathédrale Saint-Aubain (Namur) : « la tour est médiévale » au lieu de « XIIIe siècle » ; l'inventaire wallon date sa base du XIe siècle et son sommet de 1648 ([AWaP](https://lampspw.wallonie.be/dgo4/site_ipic/index.php/pdf/fiche/92094-INV-0644-01)).
+- **À regarder sur place avant l'import**, si possible : les mini-sculptures d'Isaac Cordal à l'Hôtel de Ville de Namur (plusieurs autres figurines de l'artiste ont disparu en ville, d'après [Street Art Cities](https://streetartcities.com/markers/33117)).
