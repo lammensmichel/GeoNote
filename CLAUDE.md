@@ -20,7 +20,7 @@ backend/
     cache/                     — Redis cache (grid-based keys)
     zonewatch/                 — Per-cell change counters (replaces WebSocket)
     site/                      — Public landing page FR/NL/EN (embedded static files)
-  migrations/                  — SQL migrations (Docker init in dev; scripts/migrate.sh elsewhere)
+  migrations/                  — SQL migrations (Docker init in dev; scripts/migrate.sh elsewhere; production: workflow migrate-prod on merge to main, additive only — scripts/check-additive.sh)
 docker/
   docker-compose.yml           — PostGIS + Redis + API (port 3001)
 mobile/
@@ -40,9 +40,10 @@ mobile/
 - **message_unlocks**: message_id, user_id (mystery unlock tracking)
 - **user_streaks**: user_id, current_streak, max_streak, total_posts, total_zones, total_unlocks
 - **user_badges**: user_id, badge_type, earned_at
-- **user_blocks**: blocker_id, blocked_id, created_at — a block hides, both ways, notes and comments between the two users (nearby, profile messages, comments; SQL `blockedBetween` in `repository/block_repo.go`). Aggregates (heatmap, events, leaderboard) and hashtag search are not filtered
+- **user_blocks**: blocker_id, blocked_id, created_at — a block hides, both ways, notes and comments between the two users (nearby, profile messages, comments; SQL `blockedBetween` in `repository/block_repo.go`); sponsored notes too, after the shared campaign list: `MessageService.WithBlocks`, one indexed `BlockRepo.BlockedAmong` query only when a signed-in caller is inside a campaign zone, error = no ad for that request). Aggregates (heatmap, events, leaderboard) and hashtag search are not filtered
 - **users.role**: `user` (default) or `official` (the GeoNote account posting starter content; set only in SQL, never via the API). Official messages are left out of leaderboard and event detection (migration 014)
 - **messages.teaser**: optional mystery hint (≤120 chars) shown before unlock; filled by `cmd/seedcontent`, not yet exposed by the API. Imported starter messages never expire (`expires_at` NULL, all types; exception to the 24h rule)
+- **advertisers** (shop name, contact, optional VAT) and **sponsored_campaigns** (advertiser_id, message_id, radius_meters 50–20 000, starts_at, ends_at, status `draft`/`pending_review`/`active`/`ended`, amount_cents) — migration 015, ticket #6. Campaigns are created in SQL for now (admin endpoints to come)
 - Every table linked to `users` uses `ON DELETE CASCADE` (account deletion relies on it — keep it for new tables)
 
 ## API Endpoints
@@ -51,7 +52,7 @@ mobile/
 - `GET /api/v1/health`
 - `POST /api/v1/auth/register` (requires `accept_terms` + `age_confirmed` = 16+, stored with `terms_version`) / `POST /api/v1/auth/login`
 - `POST /api/v1/auth/firebase` — « Continuer avec Google » : the app signs in with Firebase Auth (`lib/services/external_sign_in.dart`, web = `signInWithPopup`) and sends `{"id_token", "accept_terms", "age_confirmed"}`; the API verifies the token itself (`internal/firebaseauth`, RS256 + Google keys, `FIREBASE_PROJECT_ID`; unset = 503), finds the account by `users.firebase_uid`, else links the same email **only if `email_verified`** (erasing its password and setting `auth_provider`: the email of password accounts was never verified, so a squatter loses access), else creates it (consent required, `CONSENT_REQUIRED` → app asks, username from name/email, empty `password_hash` = password login refused). Same response as login
-- `GET /api/v1/messages/nearby?lat=&lng=&radius=&limit=&sort=&hashtag=` (OptionalAuth)
+- `GET /api/v1/messages/nearby?lat=&lng=&radius=&limit=&sort=&hashtag=&widen=` (OptionalAuth) — `widen=true`: fewer than 5 notes in `radius` → the server tries 5 km, then 20 km (`service/nearby_widen.go`; ignored with `hashtag`); the response `radius` is the one really used. Each message has `is_sponsored` (+ `advertiser_name`, `campaign_id` when true): at most 1 sponsored per 8 items (one after each 7 ordinary notes, none below 7), only active campaigns whose zone contains the caller, only public visible standard notes; with `hashtag` no ad and the notes of running campaigns are removed; ads come on top of `limit` (≤ 57 items). Added after the grid cache (Redis never holds an ad); active campaigns cached 1 min per instance in memory, read by one request at a time, retried 10 s after an error (`service/sponsored.go`); a note under an active campaign never shows unlabeled
 - `GET /api/v1/heatmap?lat=&lng=&radius=` (OptionalAuth)
 - `GET /api/v1/leaderboard?lat=&lng=&radius=` (OptionalAuth)
 - `GET /api/v1/events?lat=&lng=&radius=` (OptionalAuth)
@@ -128,7 +129,7 @@ mobile/
 ## Performance
 - PostGIS `location geometry(Point, 4326)` with GIST index
 - Bounding box pre-filter (`ST_MakeEnvelope`) before `ST_DWithin`
-- Grid-based Redis cache (`grid:lat3:lng3:radius:uid`, uid = full user id in lowercase, or `anon`)
+- Grid-based Redis cache (`grid:lat3:lng3:radius:uid`, uid = full user id in lowercase, or `anon`; widened searches: `grid:widen:…`)
 - Token bucket rate limiter (10 req/s, burst 20) per client IP
 - Anti-spam: 1 message per cooldown per user (`postCooldown` in `cmd/server/limiters.go`, currently 5s)
 - Rate limiter + anti-spam state lives in Redis (`internal/ratelimit`), shared across instances; falls back to in-memory for 10s if Redis errors
@@ -137,9 +138,9 @@ mobile/
 - Vercel: `backend/vercel.json` (`"framework": "go"`, Root Directory `backend`, entry `cmd/server/main.go`, listens on `PORT`)
 - Deployed mode (`VERCEL` set or `APP_ENV=production`): startup refuses dev `JWT_SECRET`/`DATABASE_URL` and CORS wildcards; CORS origins come only from `CORS_ALLOWED_ORIGINS` (empty = no browser origin, see `middleware.CORS`); pgx pool size `DB_MAX_CONNS` (default 10 local, 5 deployed). Set `APP_ENV=production` on Vercel too
 - Realtime = zone versions (`internal/zonewatch`): 0.01° cells, Redis `zv:i:j` (48h TTL); only public, revealed messages bump a cell (create/delete) — never broadcast message content
-- Radius capped at 1000m, limit capped at 50
-- Ranked sort: 40% distance + 30% likes(log) + 30% recency(6h half-life)
-- Flutter: smart reload (>100m moved AND >5s elapsed)
+- Requested radius capped at 1000m (only `widen` goes further, up to 20 km), limit capped at 50
+- Ranked sort: 40% distance (relative to the radius used) + 30% likes(log) + 30% recency(6h half-life)
+- Flutter: smart reload (>100m moved AND >5s elapsed); the map and « Autour » each keep their own list and center (`NearbyNotes` in `messages_provider.dart`)
 
 ## Dev Credentials
 | Email | Password |
@@ -157,10 +158,11 @@ cd docker && docker compose up -d --build
 # Start frontend
 cd mobile && flutter run -d chrome --web-port=8080
 
-# Apply new SQL migrations (see docs/migrations.md)
+# Apply new SQL migrations (see docs/migrations.md). Production: automatic after merge
+# (workflow migrate-prod, secret PROD_DATABASE_URL); non-additive ones stay manual
 make migrate
 
-# Import starter content as the official account (dry run; add -apply to write)
+# Import starter content as the official account (dry run; add -apply to write, it asks first; -yes skips the question)
 cd backend && go run ./cmd/seedcontent -author GeoNote ../docs/marketing/contenu-depart/*.csv
 
 # Backend API at http://localhost:3001

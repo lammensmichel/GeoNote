@@ -7,7 +7,9 @@ import '../providers/auth_provider.dart';
 import '../providers/messages_provider.dart';
 import '../services/location_service.dart';
 import '../widgets/auth_buttons.dart';
+import '../widgets/create_sheet.dart';
 import '../widgets/message_card.dart';
+import '../widgets/nearby_banner.dart';
 import '../widgets/message_popup.dart';
 import '../widgets/block_actions.dart';
 import '../widgets/report_dialog.dart';
@@ -16,7 +18,10 @@ import '../widgets/ui.dart';
 
 /// Onglet « Autour » (maquette « 3. Autour de moi »).
 class FeedScreen extends StatefulWidget {
-  const FeedScreen({super.key});
+  /// Vrai quand l'onglet est affiche : on charge a chaque ouverture.
+  final bool active;
+
+  const FeedScreen({super.key, this.active = true});
 
   @override
   State<FeedScreen> createState() => _FeedScreenState();
@@ -37,7 +42,13 @@ class _FeedScreenState extends State<FeedScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.active) _load();
+  }
+
+  @override
+  void didUpdateWidget(FeedScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active) _load();
   }
 
   @override
@@ -49,7 +60,7 @@ class _FeedScreenState extends State<FeedScreen> {
   Future<void> _load() async {
     final location = await LocationService.currentOrDefault();
     if (!mounted) return;
-    await context.read<MessagesProvider>().loadNearby(location, radius: 50000);
+    await context.read<MessagesProvider>().around.load(location);
   }
 
   void _scrollTop() {
@@ -117,13 +128,13 @@ class _FeedScreenState extends State<FeedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<MessagesProvider>();
+    final notes = context.watch<MessagesProvider>().around;
     final me = context.watch<AuthProvider>().user;
     final topInset = MediaQuery.of(context).padding.top;
-    final items = _sorted(provider.messages);
+    final items = _sorted(notes.messages);
 
     final Widget body;
-    if (provider.error != null && provider.messages.isEmpty) {
+    if (notes.error != null && notes.messages.isEmpty) {
       body = SliverToBoxAdapter(
         child: EmptyState(
           icon: Icons.cloud_off_rounded,
@@ -133,7 +144,7 @@ class _FeedScreenState extends State<FeedScreen> {
           onAction: _load,
         ),
       );
-    } else if (provider.loading && provider.messages.isEmpty) {
+    } else if (!notes.loaded || (notes.loading && notes.messages.isEmpty)) {
       body = const SliverToBoxAdapter(
         child: Padding(
           padding: EdgeInsets.all(48),
@@ -150,10 +161,12 @@ class _FeedScreenState extends State<FeedScreen> {
                 actionLabel: 'Voir toutes les notes',
                 onAction: () => _setHashtag(null),
               )
-            : const EmptyState(
+            : EmptyState(
                 icon: Icons.explore_outlined,
-                title: 'Aucune note autour de vous',
-                message: 'Soyez le premier à en laisser une : touchez +.',
+                title: 'Soyez le premier à laisser une note ici',
+                message: 'Aucune note à moins de ${formatRadius(notes.radius)}.',
+                actionLabel: 'Écrire une note',
+                onAction: () => openComposer(context),
               ),
       );
     } else {
@@ -248,6 +261,13 @@ class _FeedScreenState extends State<FeedScreen> {
                   ),
                 ),
               ),
+              if (notes.isSparse && items.isNotEmpty && _filterHashtag == null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                    child: NearbyBanner(notes: notes, onWrite: () => openComposer(context)),
+                  ),
+                ),
               body,
             ],
           ),

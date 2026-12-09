@@ -29,7 +29,10 @@ Future<void> openComposer(BuildContext context, {LatLng? position, VoidCallback?
     context,
     position: where,
     pickedOnMap: position != null,
-    onCreated: onCreated ?? () => messages.loadNearby(where, radius: 1000),
+    onCreated: () {
+      (onCreated ?? messages.map.reload)();
+      messages.around.reload();
+    },
   );
 }
 

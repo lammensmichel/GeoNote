@@ -119,13 +119,16 @@ class ApiService {
 
   // ---- Messages ----
 
-  Future<List<Message>> getNearbyMessages({
+  /// Notes autour d'un point. Avec [widen], le serveur cherche plus loin (5 km,
+  /// puis 20 km) s'il trouve moins de 5 notes ; `radius` est le rayon utilise.
+  Future<({List<Message> messages, int radius})> getNearbyMessages({
     required double latitude,
     required double longitude,
     int radius = 1000,
     int limit = 50,
     String sort = 'distance',
     String? hashtag,
+    bool widen = false,
   }) async {
     final params = {
       'lat': latitude.toString(),
@@ -134,14 +137,19 @@ class ApiService {
       'limit': limit.toString(),
       'sort': sort,
       if (hashtag != null && hashtag.isNotEmpty) 'hashtag': hashtag,
+      if (widen) 'widen': 'true',
     };
     final uri = Uri.parse('${ApiConfig.baseUrl}/messages/nearby')
         .replace(queryParameters: params);
     final response = await http.get(uri, headers: _headers);
     _checkError(response);
     final body = jsonDecode(response.body) as Map<String, dynamic>;
-    final list = body['data']['messages'] as List<dynamic>;
-    return list.map((e) => Message.fromJson(e as Map<String, dynamic>)).toList();
+    final data = body['data'] as Map<String, dynamic>;
+    final list = data['messages'] as List<dynamic>;
+    return (
+      messages: list.map((e) => Message.fromJson(e as Map<String, dynamic>)).toList(),
+      radius: (data['radius'] as num?)?.toInt() ?? radius,
+    );
   }
 
   Future<Message> createMessage({

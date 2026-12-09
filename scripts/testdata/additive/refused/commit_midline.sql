@@ -1,0 +1,2 @@
+ALTER TABLE users ADD COLUMN zz int; COMMIT;
+SELECT 1/0;
