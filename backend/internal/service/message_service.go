@@ -74,16 +74,21 @@ func (s *MessageService) Create(ctx context.Context, userID string, req model.Cr
 // Widen is ignored with a hashtag: that filter runs after the SQL limit, so
 // the number of matches says nothing about how empty the place is.
 // Sponsored notes (EnableSponsored) are added after the grid cache, so the
-// cache only ever holds ordinary notes; none are added to a hashtag search.
+// cache only ever holds ordinary notes. A hashtag search gets no ad, and the
+// notes of running campaigns are removed from it (never shown unlabeled).
+// The list can thus hold up to q.Limit notes plus the ads (1 per 8 items).
 func (s *MessageService) GetNearby(ctx context.Context, q model.NearbyQuery) ([]model.Message, int, error) {
 	messages, radius, err := s.getNearbyOrganic(ctx, q)
-	if err != nil || s.sponsored == nil || q.Hashtag != "" {
+	if err != nil || s.sponsored == nil {
 		return messages, radius, err
 	}
 	now := time.Now()
 	campaigns := s.sponsored.active(ctx, now)
 	if len(campaigns) == 0 {
 		return messages, radius, nil
+	}
+	if q.Hashtag != "" {
+		return removeSponsored(messages, campaigns, now), radius, nil
 	}
 	rng := rand.New(rand.NewSource(now.UnixNano()))
 	messages = addSponsored(messages, campaigns, q.Latitude, q.Longitude, now, rng)
