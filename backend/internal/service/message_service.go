@@ -94,6 +94,9 @@ func (s *MessageService) GetNearby(ctx context.Context, q model.NearbyQuery) ([]
 	// Remove the unlabeled copies with every campaign, then insert only the
 	// ads the caller may see (none from a user blocked either way).
 	messages = removeSponsored(messages, campaigns, now)
+	if len(messages) < sponsoredEvery-1 { // no room for an ad: skip the block check
+		return messages, radius, nil
+	}
 	shown := s.withoutBlockedAuthors(ctx, campaigns, q, now)
 	rng := rand.New(rand.NewSource(now.UnixNano()))
 	messages = addSponsored(messages, shown, q.Latitude, q.Longitude, now, rng)
