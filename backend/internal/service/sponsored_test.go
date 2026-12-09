@@ -219,3 +219,66 @@ func TestSponsoredCacheErrorIsEmptyAndThrottled(t *testing.T) {
 		t.Fatalf("%d reads after an error, want 1 per TTL", src.calls)
 	}
 }
+
+func TestSponsoredCacheRetriesSoonAndKeepsList(t *testing.T) {
+	camp := campaign("a", 0, 1000, time.Now().Add(time.Hour))
+	src := &fakeCampaigns{list: []repository.ActiveCampaign{camp}}
+	c := &sponsoredCache{src: src}
+	t0 := time.Now()
+	c.active(context.Background(), t0)
+
+	// The refresh fails: the previous list is kept, retried after sponsoredRetry.
+	src.err, src.list = errors.New("timeout"), nil
+	if got := c.active(context.Background(), t0.Add(sponsoredTTL)); len(got) != 1 {
+		t.Fatalf("got %d campaigns after a failed refresh, want the previous 1", len(got))
+	}
+	c.active(context.Background(), t0.Add(sponsoredTTL+sponsoredRetry/2))
+	if src.calls != 2 {
+		t.Fatalf("%d reads, want 2 (no retry before sponsoredRetry)", src.calls)
+	}
+	src.err, src.list = nil, []repository.ActiveCampaign{camp, campaign("b", 0, 1000, time.Now().Add(time.Hour))}
+	if got := c.active(context.Background(), t0.Add(sponsoredTTL+sponsoredRetry)); len(got) != 2 || src.calls != 3 {
+		t.Fatalf("after retry: %d campaigns, %d reads", len(got), src.calls)
+	}
+}
+
+// A client that leaves during the read must not cancel it for everyone.
+func TestSponsoredCacheIgnoresCallerCancel(t *testing.T) {
+	var sawErr error
+	src := ctxCheckSource(func(ctx context.Context) { sawErr = ctx.Err() })
+	c := &sponsoredCache{src: src}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	c.active(ctx, time.Now())
+	if sawErr != nil {
+		t.Fatalf("read ran with a canceled context: %v", sawErr)
+	}
+}
+
+type ctxCheckSource func(ctx context.Context)
+
+func (f ctxCheckSource) ListActive(ctx context.Context) ([]repository.ActiveCampaign, error) {
+	f(ctx)
+	return nil, nil
+}
+
+func TestRemoveSponsoredForHashtagSearch(t *testing.T) {
+	now := time.Now()
+	camps := []repository.ActiveCampaign{campaign("a", 0.1, 1000, now.Add(time.Hour))}
+	notes := organicNotes(10)
+	notes[3].ID = "ad-a"
+	got := removeSponsored(notes, camps, now)
+	if len(got) != 9 || len(sponsoredIndexes(got)) != 0 {
+		t.Fatalf("%d notes, ads at %v", len(got), sponsoredIndexes(got))
+	}
+	for _, m := range got {
+		if m.ID == "ad-a" {
+			t.Fatal("sponsored note kept unlabeled")
+		}
+	}
+	// Ended campaign: its note is an ordinary note again.
+	camps[0].EndsAt = now.Add(-time.Second)
+	if got := removeSponsored(notes, camps, now); len(got) != 10 {
+		t.Fatalf("%d notes, want 10", len(got))
+	}
+}
