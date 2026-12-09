@@ -1,0 +1,1 @@
+ALTER TABLE t ADD COLUMN type text, ALTER b TYPE int;

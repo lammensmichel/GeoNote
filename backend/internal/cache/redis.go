@@ -56,6 +56,13 @@ func GridKey(lat, lng float64, radius int, userID string) string {
 	return fmt.Sprintf("grid:%.3f:%.3f:%d:%s", lat, lng, radius, uid)
 }
 
+// WidenedGridKey est la cle d'une recherche elargie : meme lieu et meme rayon
+// demande, mais un autre resultat. Garde le prefixe "grid:" (InvalidateZone)
+// et l'id de l'utilisateur en dernier, comme GridKey.
+func WidenedGridKey(lat, lng float64, radius int, userID string) string {
+	return strings.Replace(GridKey(lat, lng, radius, userID), "grid:", "grid:widen:", 1)
+}
+
 // Get recupere une valeur du cache et la deserialise.
 func (c *RedisCache) Get(ctx context.Context, key string, dest interface{}) error {
 	if c.client == nil {

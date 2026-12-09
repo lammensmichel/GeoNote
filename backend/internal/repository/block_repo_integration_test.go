@@ -223,3 +223,50 @@ func TestBlockedWithAuthor(t *testing.T) {
 		t.Fatalf("id invalide: %v %v", got, err)
 	}
 }
+
+// TestBlockedAmongBothWays: same database as above (skipped without
+// GEONOTE_POSTGIS_TEST_URL).
+func TestBlockedAmongBothWays(t *testing.T) {
+	url := os.Getenv("GEONOTE_POSTGIS_TEST_URL")
+	if url == "" {
+		t.Skip("GEONOTE_POSTGIS_TEST_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+
+	newUser := func(name string) string {
+		var id string
+		if err := pool.QueryRow(ctx, `INSERT INTO users (email, username, password_hash)
+			VALUES ($1 || '@example.test', $1, 'x') RETURNING id`, name).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { pool.Exec(context.Background(), `DELETE FROM users WHERE id = $1`, id) })
+		return id
+	}
+	me, shopA, shopB, shopC := newUser("among_me"), newUser("among_a"), newUser("among_b"), newUser("among_c")
+
+	blocks := NewBlockRepo(pool)
+	if err := blocks.Block(ctx, me, shopA); err != nil { // I blocked A
+		t.Fatal(err)
+	}
+	if err := blocks.Block(ctx, shopB, me); err != nil { // B blocked me
+		t.Fatal(err)
+	}
+
+	got, err := blocks.BlockedAmong(ctx, me, []string{shopA, shopB, shopC})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || !got[shopA] || !got[shopB] || got[shopC] {
+		t.Fatalf("BlockedAmong = %v, attendu A et B seulement", got)
+	}
+
+	empty, err := blocks.BlockedAmong(ctx, "", []string{shopA})
+	if err != nil || len(empty) != 0 {
+		t.Fatalf("sans utilisateur: %v, %v", empty, err)
+	}
+}

@@ -42,3 +42,6 @@ node_modules/
 
 # Vercel (identifiants du projet lies en local)
 .vercel/
+
+# Sorties de test locales (CI des migrations)
+out.txt

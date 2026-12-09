@@ -109,3 +109,32 @@ func (r *BlockRepo) ListBlocked(ctx context.Context, blockerID string) ([]Blocke
 	}
 	return users, rows.Err()
 }
+
+// BlockedAmong returns, among others, the users that userID blocked or who
+// blocked userID. Used to keep the ads of a blocked author away from the
+// caller (the sponsored notes come from a shared list, not from a query that
+// already hides blocked authors). Both lookups use an index (primary key and
+// idx_user_blocks_blocked).
+func (r *BlockRepo) BlockedAmong(ctx context.Context, userID string, others []string) (map[string]bool, error) {
+	out := make(map[string]bool)
+	if userID == "" || len(others) == 0 {
+		return out, nil
+	}
+	rows, err := r.pool.Query(ctx,
+		`SELECT blocked_id FROM user_blocks WHERE blocker_id = $1 AND blocked_id = ANY($2::uuid[])
+		 UNION
+		 SELECT blocker_id FROM user_blocks WHERE blocked_id = $1 AND blocker_id = ANY($2::uuid[])`,
+		userID, others)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}

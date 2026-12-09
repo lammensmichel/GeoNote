@@ -17,3 +17,15 @@ func TestGridKeyUsesFullLowercaseUserID(t *testing.T) {
 		t.Fatalf("anonyme: %q", got)
 	}
 }
+
+func TestWidenedGridKey(t *testing.T) {
+	const uid = "8f14e45f-ceea-467f-a0e6-3f8e2c6d5b1a"
+	got := WidenedGridKey(50.8467, 4.3525, 1000, uid)
+	// "grid:" first (zone invalidation), user id last (per-user invalidation).
+	if want := "grid:widen:50.847:4.353:1000:" + uid; got != want {
+		t.Fatalf("WidenedGridKey = %q, attendu %q", got, want)
+	}
+	if got == GridKey(50.8467, 4.3525, 1000, uid) {
+		t.Fatal("une recherche elargie partage la cle d'une recherche normale")
+	}
+}

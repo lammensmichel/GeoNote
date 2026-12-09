@@ -81,7 +81,8 @@ func main() {
 	} else {
 		log.Printf("FIREBASE_PROJECT_ID absent : POST /auth/firebase repond 503")
 	}
-	messageSvc := service.NewMessageService(messageRepo, gamRepo, interactionRepo, redisCache, zones)
+	messageSvc := service.NewMessageService(messageRepo, gamRepo, interactionRepo, redisCache, zones).WithBlocks(blockRepo)
+	messageSvc.EnableSponsored(repository.NewSponsoredRepo(pool))
 	interactionSvc := service.NewInteractionService(interactionRepo, zones).WithBlocks(blockRepo)
 	gamSvc := service.NewGamificationService(gamRepo)
 	searchSvc := service.NewSearchService(messageRepo, userRepo)
