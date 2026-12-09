@@ -31,6 +31,9 @@ func (h *MessageHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 		limit = 50
 	}
 
+	// Missing or invalid = false: the search stays within radius.
+	widen, _ := strconv.ParseBool(r.URL.Query().Get("widen"))
+
 	q := model.NearbyQuery{
 		Latitude:  parseFloat(r, "lat", 48.8566),
 		Longitude: parseFloat(r, "lng", 2.3522),
@@ -39,9 +42,10 @@ func (h *MessageHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 		Sort:      r.URL.Query().Get("sort"),
 		Hashtag:   r.URL.Query().Get("hashtag"),
 		UserID:    middleware.GetUserID(r.Context()),
+		Widen:     widen,
 	}
 
-	messages, err := h.svc.GetNearby(r.Context(), q)
+	messages, usedRadius, err := h.svc.GetNearby(r.Context(), q)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "FETCH_ERROR", "Erreur serveur")
 		return
@@ -55,7 +59,7 @@ func (h *MessageHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 		"messages": messages,
 		"count":    len(messages),
 		"center":   map[string]float64{"lat": q.Latitude, "lng": q.Longitude},
-		"radius":   q.Radius,
+		"radius":   usedRadius,
 	})
 }
 
