@@ -71,6 +71,8 @@ type NearbyQuery struct {
 	Sort      string
 	Hashtag   string
 	UserID    string
+	// Widen lets the search grow to 5 km, then 20 km, when there are too few notes.
+	Widen bool
 }
 
 type HeatmapPoint struct {

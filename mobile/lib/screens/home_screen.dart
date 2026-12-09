@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
+import '../providers/messages_provider.dart';
 import '../widgets/auth_buttons.dart';
 import '../widgets/create_sheet.dart';
 import 'activity_screen.dart';
@@ -21,6 +22,13 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   /// 0 Carte, 1 Autour, 2 Activité, 3 Moi.
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Retour dans l'appli apres une deconnexion : rien du compte precedent.
+    context.read<MessagesProvider>().clear();
+  }
 
   void _select(int index) {
     if (index == 3 && !context.read<AuthProvider>().isLoggedIn) {
@@ -41,7 +49,7 @@ class _HomeScreenState extends State<HomeScreen> {
         index: index,
         children: [
           MapScreen(active: index == 0),
-          const FeedScreen(),
+          FeedScreen(active: index == 1),
           ActivityScreen(active: index == 2),
           const ProfileScreen(),
         ],
