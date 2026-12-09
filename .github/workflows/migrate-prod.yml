@@ -1,0 +1,93 @@
+name: Migrate production
+
+# Applique les migrations SQL additives sur la base de production (Neon)
+# apres chaque fusion dans main qui ajoute une migration (ticket #56).
+# Guide : docs/migrations.md. Jamais sur pull_request : le secret ne doit
+# pas etre accessible au code d'une PR.
+on:
+  push:
+    branches: [main]
+    paths: ['backend/migrations/**', 'scripts/migrate.sh', 'scripts/check-additive.sh', '.github/workflows/migrate-prod.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un seul workflow a la fois sur la base de production (meme groupe que
+# seed-content-prod), sans en annuler un en cours. GitHub ne garde qu'une
+# execution en attente par groupe : une migration en attente peut etre annulee
+# par un lancement plus recent. Il suffit de la relancer (docs/migrations.md).
+concurrency:
+  group: prod-database
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    # Lancement manuel : seulement depuis main (pas depuis une autre branche).
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Le secret est dans l'environnement « production », reserve a main
+    # (docs/migrations.md) : aucun autre workflow ni branche ne peut le lire.
+    environment: production
+    timeout-minutes: 10
+    steps:
+      # Le journal d'un depot public est public : le nom du serveur est
+      # masque (psql ou l'import peuvent l'afficher en cas d'erreur).
+      - name: Secret present + mask database host
+        id: secret
+        env:
+          URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          if [ -z "$URL" ]; then echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Autre forme (host=... password=...) : le masquage ne saurait pas la lire.
+          case "$URL" in
+            postgres://*|postgresql://*) ;;
+            *) echo "::error title=Secret::PROD_DATABASE_URL doit commencer par postgres:// ou postgresql://"; exit 1 ;;
+          esac
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+          # Serveur (ep-xxx.region.aws.neon.tech), son premier segment
+          # (identifiant Neon), l'utilisateur et le mot de passe (tel quel et
+          # decode : GitHub ne masque tout seul que l'URL entiere).
+          rest="${URL#*://}"; creds=""
+          case "$rest" in *@*) creds="${rest%@*}"; rest="${rest##*@}" ;; esac
+          host="${rest%%[:/?]*}"; user="${creds%%:*}"; pass=""
+          case "$creds" in *:*) pass="${creds#*:}" ;; esac
+          decoded="$(printf '%b' "${pass//%/\\x}")"
+          for v in "$host" "${host%%.*}" "$user" "$pass" "$decoded"; do
+            if [ -n "$v" ]; then echo "::add-mask::$v"; fi
+          done
+
+      - name: Secret absent
+        if: steps.secret.outputs.ok != 'true'
+        run: |
+          echo "::notice title=Migrations production::Secret PROD_DATABASE_URL absent : rien n'est fait. Voir docs/migrations.md (make migrate a la main en attendant)."
+
+      - uses: actions/checkout@v4
+        if: steps.secret.outputs.ok == 'true'
+
+      - name: Client PostgreSQL
+        if: steps.secret.outputs.ok == 'true'
+        run: command -v psql || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+
+      # --additive-only : une migration qui supprime ou reecrit des donnees
+      # bloque tout, rien n'est applique (elle reste a Michel).
+      # --hide-url : le journal ne montre ni la base visee, ni des donnees
+      # (erreurs SQL reduites au code SQLSTATE).
+      - name: Apply additive migrations
+        if: steps.secret.outputs.ok == 'true'
+        env:
+          MIGRATE_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          set +e
+          scripts/migrate.sh --yes --additive-only --hide-url
+          code=$?
+          if [ "$code" = 10 ]; then
+            echo "::error title=Migration refusee::Une migration a faire n'est pas additive : rien n'a ete applique. Michel doit l'appliquer a la main (docs/migrations.md)."
+          fi
+          exit "$code"
+
+      - name: Status
+        if: steps.secret.outputs.ok == 'true'
+        env:
+          MIGRATE_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: scripts/migrate.sh --status --hide-url

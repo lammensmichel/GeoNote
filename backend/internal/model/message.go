@@ -3,22 +3,22 @@ package model
 import "time"
 
 type Message struct {
-	ID            string     `json:"id"`
-	UserID        string     `json:"user_id"`
-	Username      string     `json:"username"`
-	Content       string     `json:"content"`
-	Latitude      float64    `json:"latitude"`
-	Longitude     float64    `json:"longitude"`
-	Visibility    string     `json:"visibility"`
-	Hashtags      []string   `json:"hashtags"`
-	LikesCount    int        `json:"likes_count"`
-	CommentsCount int        `json:"comments_count"`
-	Distance      *float64   `json:"distance_meters,omitempty"`
-	CreatedAt     time.Time  `json:"created_at"`
-	MessageType   string     `json:"message_type"`
-	ExpiresAt     *time.Time `json:"expires_at,omitempty"`
-	MysteryRadius int        `json:"mystery_radius,omitempty"`
-	ScheduledAt   *time.Time `json:"scheduled_at,omitempty"`
+	ID            string            `json:"id"`
+	UserID        string            `json:"user_id"`
+	Username      string            `json:"username"`
+	Content       string            `json:"content"`
+	Latitude      float64           `json:"latitude"`
+	Longitude     float64           `json:"longitude"`
+	Visibility    string            `json:"visibility"`
+	Hashtags      []string          `json:"hashtags"`
+	LikesCount    int               `json:"likes_count"`
+	CommentsCount int               `json:"comments_count"`
+	Distance      *float64          `json:"distance_meters,omitempty"`
+	CreatedAt     time.Time         `json:"created_at"`
+	MessageType   string            `json:"message_type"`
+	ExpiresAt     *time.Time        `json:"expires_at,omitempty"`
+	MysteryRadius int               `json:"mystery_radius,omitempty"`
+	ScheduledAt   *time.Time        `json:"scheduled_at,omitempty"`
 	UnlocksCount  int               `json:"unlocks_count,omitempty"`
 	Reactions     []ReactionSummary `json:"reactions,omitempty"`
 	// Teaser is the hint of a mystery message, shown before it is unlocked
@@ -27,6 +27,11 @@ type Message struct {
 	// AuthorOfficial is true when the author is the official GeoNote account
 	// (users.role = 'official'): the app shows a « GeoNote » badge.
 	AuthorOfficial bool `json:"author_official,omitempty"`
+	// IsSponsored marks a paid note (ticket #6): the app must label it as an
+	// ad. AdvertiserName and CampaignID are only set when it is true.
+	IsSponsored    bool   `json:"is_sponsored"`
+	AdvertiserName string `json:"advertiser_name,omitempty"`
+	CampaignID     string `json:"campaign_id,omitempty"`
 }
 
 type CreateMessageRequest struct {
@@ -77,6 +82,8 @@ type NearbyQuery struct {
 	Sort      string
 	Hashtag   string
 	UserID    string
+	// Widen lets the search grow to 5 km, then 20 km, when there are too few notes.
+	Widen bool
 }
 
 type HeatmapPoint struct {

@@ -11,6 +11,12 @@
 #   DATABASE_URL=postgres://... scripts/migrate.sh --seed           # + donnees de test
 #                                     # (refuse hors base locale)
 #   Option --yes : confirme une base distante sans question (ex. automatisation).
+#   Option --additive-only : refuse tout (code 10) si une migration a faire
+#     supprime ou reecrit des donnees (scripts/check-additive.sh) ; rien
+#     n'est applique.
+#   Option --hide-url : journal public (CI). N'affiche ni la base visee, ni
+#     les lignes lues par une migration, ni le texte des erreurs SQL (il peut
+#     citer des donnees) : seulement le fichier, la ligne et le code SQLSTATE.
 #
 # URL utilisee : MIGRATE_DATABASE_URL, sinon DATABASE_URL. Pour Neon, prendre
 # l'URL directe (DATABASE_URL_UNPOOLED dans Vercel), pas celle du pooler.
@@ -22,6 +28,8 @@ MIGRATIONS_DIR="${MIGRATIONS_DIR:-$SCRIPT_DIR/../backend/migrations}"
 MODE="apply"
 WITH_SEED=0
 ASSUME_YES=0
+ADDITIVE_ONLY=0
+HIDE_URL=0
 BASELINE_UPTO=""
 
 for arg in "$@"; do
@@ -33,7 +41,9 @@ for arg in "$@"; do
       exit 2 ;;
     --seed) WITH_SEED=1 ;;
     --yes) ASSUME_YES=1 ;;
-    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --additive-only) ADDITIVE_ONLY=1 ;;
+    --hide-url) HIDE_URL=1 ;;
+    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Option inconnue : $arg (voir --help)" >&2; exit 2 ;;
   esac
 done
@@ -91,7 +101,11 @@ if [[ "$WITH_SEED" == 1 ]] && ! is_local_db "$DB_URL"; then
   exit 1
 fi
 
-echo "Base : $(redacted_url "$DB_URL")"
+if [[ "$HIDE_URL" == 1 ]]; then
+  echo "Base : (masquee)"
+else
+  echo "Base : $(redacted_url "$DB_URL")"
+fi
 
 # Une base distante (Neon...) doit etre confirmee avant toute modification.
 if [[ "$MODE" != "status" ]] && ! is_local_db "$DB_URL" && [[ "$ASSUME_YES" != 1 ]]; then
@@ -107,8 +121,33 @@ if [[ "$MODE" != "status" ]] && ! is_local_db "$DB_URL" && [[ "$ASSUME_YES" != 1
   fi
 fi
 
+# VERBOSITY=sqlstate et pas terse : meme le message court peut citer une
+# valeur (« invalid input syntax for type integer: "..." », RAISE EXCEPTION).
+VERBOSITY="default"
+if [[ "$HIDE_URL" == 1 ]]; then
+  VERBOSITY="sqlstate"
+fi
+
 run_psql() {
-  psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 "$@"
+  psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v VERBOSITY="$VERBOSITY" "$@"
+}
+
+# Une erreur de connexion cite le serveur, son adresse IP, l'utilisateur (et
+# un bout du mot de passe si l'URL est mal encodee) : rien de tout ca ici.
+if [[ "$HIDE_URL" == 1 ]] && ! run_psql -c "SELECT 1;" >/dev/null 2>&1; then
+  echo "Erreur : connexion a la base impossible (detail masque, journal public). Verifiez l'URL et que la base repond." >&2
+  exit 2
+fi
+
+# Applique un fichier et l'enregistre dans une seule transaction : en cas
+# d'erreur, rien n'est garde. lock_timeout : plutot echouer que bloquer l'API
+# derriere un verrou qui attend.
+apply_file() {
+  run_psql --single-transaction \
+    -c "SET LOCAL client_min_messages = warning;" \
+    -c "SET LOCAL lock_timeout = '10s';" \
+    -f "$1" \
+    -c "INSERT INTO schema_migrations (version) VALUES ('$2');"
 }
 
 query() {
@@ -211,6 +250,20 @@ case "$MODE" in
       echo "Verifiez quelle est la derniere migration presente, puis : scripts/migrate.sh --baseline=NNN" >&2
       exit 1
     fi
+    if [[ "$ADDITIVE_ONLY" == 1 ]]; then
+      # Toutes les migrations a faire sont verifiees avant d'en appliquer
+      # une seule : un refus laisse la base telle quelle.
+      todo=()
+      for f in "${FILES[@]}"; do
+        v="$(basename "$f" .up.sql)"
+        if ! is_applied "$v" && { ! is_seed "$v" || [[ "$WITH_SEED" == 1 ]]; }; then
+          todo+=("$f")
+        fi
+      done
+      if [[ ${#todo[@]} -gt 0 ]]; then
+        "$SCRIPT_DIR/check-additive.sh" "${todo[@]}" || exit $?
+      fi
+    fi
     count=0
     for f in "${FILES[@]}"; do
       v="$(basename "$f" .up.sql)"
@@ -221,12 +274,16 @@ case "$MODE" in
         continue
       fi
       echo "  application $v"
-      # Le fichier et son enregistrement passent dans une seule transaction :
-      # en cas d'erreur, rien n'est garde.
-      run_psql --single-transaction \
-        -c "SET LOCAL client_min_messages = warning;" \
-        -f "$f" \
-        -c "INSERT INTO schema_migrations (version) VALUES ('$v');"
+      if [[ "$HIDE_URL" == 1 ]]; then
+        code=0
+        apply_file "$f" "$v" >/dev/null || code=$?
+        if [[ "$code" != 0 ]]; then
+          echo "Erreur : $v a echoue, rien n'est garde de cette migration. Detail masque (journal public) : voir le code SQLSTATE ci-dessus, ou relancer a la main (docs/migrations.md)." >&2
+          exit "$code"
+        fi
+      else
+        apply_file "$f" "$v"
+      fi
       count=$((count + 1))
     done
     postgis="$(query "SELECT count(*) FROM pg_extension WHERE extname = 'postgis';")"
