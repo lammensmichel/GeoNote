@@ -60,7 +60,11 @@ Reponse 200 : `{ "id": "...", "username": "...", ... }`
 ### Messages
 
 #### GET /messages/nearby
-Query params : `lat`, `lng`, `radius` (metres), `limit`, `sort` (distance|recent|popular), `hashtag`
+Query params : `lat`, `lng`, `radius` (metres), `limit`, `sort` (distance|recent|popular), `hashtag`, `widen` (true|false, defaut false)
+
+`radius` est plafonne a 1000 m. Avec `widen=true`, si moins de 5 messages sont trouves, le serveur
+cherche a 5 km puis a 20 km. Le champ `radius` de la reponse est le rayon vraiment utilise.
+`widen` est ignore avec `hashtag`.
 
 Reponse 200 :
 ```json
@@ -68,7 +72,7 @@ Reponse 200 :
   "messages": [ { "id": "...", "content": "...", "distance_meters": 150.5, ... } ],
   "count": 10,
   "center": { "lat": 48.85, "lng": 2.35 },
-  "radius": 10000
+  "radius": 5000
 }
 ```
 

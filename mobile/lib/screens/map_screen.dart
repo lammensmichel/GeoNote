@@ -18,6 +18,7 @@ import '../services/zone_watcher.dart';
 import '../widgets/auth_buttons.dart';
 import '../widgets/create_sheet.dart';
 import '../widgets/message_popup.dart';
+import '../widgets/nearby_banner.dart';
 import '../widgets/search_bar_widget.dart';
 import '../widgets/ui.dart';
 
@@ -47,6 +48,10 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   );
   Timer? _debounce;
   DateTime _lastLoad = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Premier chargement pas encore fait : s'il n'y a rien tout pres, on
+  /// dezoome une fois jusqu'aux notes trouvees plus loin.
+  bool _firstLoad = true;
   bool _showHeatmap = false;
   List<Map<String, dynamic>> _heatmapPoints = [];
 
@@ -120,17 +125,44 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     } else if (_myLocation == null) {
       showToast(context, 'Position indisponible : la carte est centrée sur Bruxelles.');
     }
-    _forceLoadMessages();
+    final first = _firstLoad;
+    _firstLoad = false;
+    final center = _center;
+    await _forceLoadMessages();
+    // Seulement si la personne n'a pas bouge la carte entre-temps.
+    if (!mounted || !first || _center != center) return;
+    if (context.read<MessagesProvider>().map.nobodyHere) _showAllNotes();
+  }
+
+  /// Dezoome pour montrer toutes les notes d'une recherche elargie.
+  void _showAllNotes() {
+    final notes = context.read<MessagesProvider>().map;
+    final center = notes.center;
+    if (center == null || notes.error != null || !notes.isSparse || notes.messages.isEmpty) return;
+    final farthest = notes.messages.map((m) => m.distanceMeters ?? 0.0).reduce(math.max);
+    if (farthest <= 0) return;
+    // Marge pour les bulles et les barres.
+    final halfSize = math.max(MediaQuery.of(context).size.shortestSide / 2 - 48, 48.0);
+    final zoom = zoomForDistance(farthest, center.latitude, halfSize);
+    _mapController.move(center, math.min(zoom, _mapController.camera.zoom));
+  }
+
+  /// Ecrire depuis le bandeau : « ici » est le centre de la carte, ou ma
+  /// position si la carte est centree dessus.
+  void _writeHere() {
+    final me = _myLocation;
+    final atMyPlace = me != null && _distanceMeters(me, _center) < _minReloadDistanceMeters;
+    openComposer(context, position: atMyPlace ? null : _center, onCreated: _forceLoadMessages);
   }
 
   /// Always load, ignoring debounce/distance checks.
-  void _forceLoadMessages() {
+  Future<void> _forceLoadMessages() {
     _lastLoadCenter = _center;
     _lastLoad = DateTime.now();
     _zoneWatcher.setCenter(_center);
-    context.read<MessagesProvider>().loadNearby(_center, radius: 1000);
     context.read<EventsProvider>().loadNearby(_center, radius: 5000);
     if (_showHeatmap) _loadHeatmap();
+    return context.read<MessagesProvider>().map.load(_center);
   }
 
   Future<void> _loadHeatmap() async {
@@ -274,9 +306,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final messagesProvider = context.watch<MessagesProvider>();
+    final notes = context.watch<MessagesProvider>().map;
     final eventsProvider = context.watch<EventsProvider>();
-    final messages = _visible(messagesProvider.messages);
+    final messages = _visible(notes.messages);
     final topInset = MediaQuery.of(context).padding.top;
 
     final markers = messages
@@ -402,7 +434,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       Expanded(
                         child: SearchBarWidget(
                           floating: true,
-                          busy: messagesProvider.loading,
+                          busy: notes.loading,
                           onHashtagSelected: (tag) => setState(() {
                             _hashtag = tag;
                             _selected = null;
@@ -435,7 +467,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       ),
                     ],
                   ),
-                  if (_hashtag != null || messagesProvider.error != null) const SizedBox(height: 10),
+                  if (_hashtag != null || notes.error != null) const SizedBox(height: 10),
                   if (_hashtag != null)
                     Align(
                       alignment: Alignment.centerLeft,
@@ -444,7 +476,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                         onClear: () => setState(() => _hashtag = null),
                       ),
                     ),
-                  if (messagesProvider.error != null && !messagesProvider.loading)
+                  if (notes.error != null && !notes.loading)
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Padding(
@@ -456,6 +488,20 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               ),
             ),
           ),
+
+          // Peu de notes ici : recherche elargie, invitation a ecrire.
+          if (_selected == null && _hashtag == null && notes.error == null && notes.isSparse)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 24,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: GeoNoteTheme.maxContentWidth),
+                  child: NearbyBanner(notes: notes, onWrite: _writeHere, onShowAll: _showAllNotes),
+                ),
+              ),
+            ),
 
           // Fiche de la note choisie.
           if (_selected != null)
