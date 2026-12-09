@@ -57,7 +57,7 @@ Elles ne sont pas dans les fichiers et seront ajoutées une fois vérifiées.
   - Grétry (Liège) : le procès portait sur son cœur, revenu à Liège en 1828 ; statue de 1842, déplacée devant l'Opéra en 1866 ([ULiège, P. Raxhon](https://orbi.uliege.be/handle/2268/331332)).
   - Musée d'Ixelles : « presque toutes » les affiches de Toulouse-Lautrec (toutes sauf une selon la [DH, 2004](https://www.dhnet.be/archives-journal/2004/11/08/la-belle-epoque-saffiche-IZ756KIU3RBPPKX4XY4Y7FIXTM/)).
   - Montagne de Bueren (Liège) : les Franchimontois ne sont pas passés par cet escalier, construit au XIXe siècle ([Visitez Liège](https://visitezliege.be/en/offre/montagne-de-bueren), [Histoires de Liège](https://histoiresdeliege.wordpress.com/2023/10/16/la-montagne-de-bueren/)).
-- Les 41 mystères des 4 fichiers suivent le même format : « Énigme : … Réponse : … » ou « Raadsel: … Antwoord: … ».
+- Les 41 mystères d'origine (23 dans les fichiers de ville et 18 dans `a-relever/` depuis le 09/12) suivent le même format : « Énigme : … Réponse : … » ou « Raadsel: … Antwoord: … ».
 - Deux marques retirées (Liège).
 
 ## Contrôle des positions des mystères (09/12)
@@ -65,7 +65,7 @@ Elles ne sont pas dans les fichiers et seront ajoutées une fois vérifiées.
 Un mystère ne se lit qu'à environ 50 m du point. Les 41 positions ont été recontrôlées avec des sources publiques (OpenStreetMap inaccessible), comme demandé par le directeur le 08/12 dans #18.
 
 - **23 mystères gardés** : point à moins d'environ 30 m de l'objet selon une source publique (Wikipédia, inventaires du patrimoine, Structurae, Street Art Cities, Waymarking…), ou objet sur la façade d'un bâtiment dont la position est sourcée.
-- **18 mystères mis de côté** dans `a-relever/mysteres.csv` (non importé : l'outil ne lit que les `*.csv` de ce dossier). Aucune source ne donne une position assez précise de l'objet. Ils reviennent dans les fichiers après un relevé sur place au téléphone.
+- **18 mystères mis de côté** dans `a-relever/mysteres.csv` (non importé : l'outil ne lit que les `*.csv` de ce dossier). Aucune source ne donne une position assez précise de l'objet. Ils reviennent dans les fichiers après un relevé sur place au téléphone. Pour remettre une ligne dans un fichier de ville, enlever la première colonne `zone` : elle n'existe que dans `a-relever/mysteres.csv`, et l'outil refuse un en-tête différent.
   - Bruxelles : pavillon Malibran, tympan de Saint-Boniface, buste de Depage, monument Ferrer (ULB), bâtiment Braem et « Denker in alle staten » (VUB). **La Porteuse d'eau** (Barrière de Saint-Gilles) a été démontée le 03/03/2026 pour travaux, retour annoncé à l'automne 2027 ([Brussels Times](https://www.brusselstimes.com/2000712/why-is-the-iconic-water-carrier-statue-in-saint-gilles-being-removed)).
   - Namur : cheminée de la citadelle, monument Théodore Baron, plaque d'Henri Michaux, faculté d'informatique de l'UNamur, arches du pont de Jambes (le point était au milieu du tablier, d'où on ne voit pas les arches).
   - Liège : cour du palais des Princes-Évêques (le point était celui du palais entier, à environ 70 m de l'entrée).
