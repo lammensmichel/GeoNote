@@ -58,6 +58,8 @@ void main() {
       expect(canShare(_note()), isTrue);
       expect(canShare(_note(visibility: 'private')), isFalse);
       expect(canShare(_note(visibility: 'friends')), isFalse);
+      final pending = _note(type: 'capsule', scheduledAt: DateTime.now().add(const Duration(days: 1)));
+      expect(canShare(pending), isFalse);
     });
   });
 

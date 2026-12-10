@@ -28,9 +28,10 @@ String? sharedNoteIdFrom(Uri uri) {
   return _uuid.hasMatch(id) ? id.toLowerCase() : null;
 }
 
-/// « Partager » n'existe que pour les notes publiques : une note privee ou
-/// reservee aux amis ne s'ouvrirait chez personne.
-bool canShare(Message m) => m.visibility == 'public';
+/// « Partager » n'existe que pour les notes publiques et deja visibles : une
+/// note privee, reservee aux amis ou une capsule pas encore ouverte ne
+/// s'ouvrirait chez personne.
+bool canShare(Message m) => m.visibility == 'public' && !m.isCapsulePending;
 
 /// Texte partage pour une note (bouton « Partager »). Un mystere n'envoie
 /// jamais son texte, meme deja ouvert : il faut aller sur place pour le lire.
