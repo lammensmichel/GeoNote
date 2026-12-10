@@ -123,6 +123,21 @@ func (h *MessageHandler) GetByUser(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// GetByID handles GET /messages/{id} (OptionalAuth), used by shared links
+// (#66). 404 for any note the caller may not see, whatever the reason.
+func (h *MessageHandler) GetByID(w http.ResponseWriter, r *http.Request) {
+	msg, err := h.svc.GetByID(r.Context(), chi.URLParam(r, "id"), middleware.GetUserID(r.Context()))
+	if errors.Is(err, repository.ErrNotFound) {
+		WriteError(w, http.StatusNotFound, "NOT_FOUND", "Message introuvable")
+		return
+	}
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "FETCH_ERROR", "Erreur serveur")
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]interface{}{"message": msg})
+}
+
 // UnlockMystery handles POST /messages/{id}/unlock
 func (h *MessageHandler) UnlockMystery(w http.ResponseWriter, r *http.Request) {
 	messageID := chi.URLParam(r, "id")
