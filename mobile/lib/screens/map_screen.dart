@@ -156,26 +156,33 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       note = await _api.getMessage(id);
     } catch (_) {
       if (!mounted) return;
-      _followShared = false;
+      _backToMyLocation();
       showToast(context, "La note n'a pas pu être chargée. Vérifiez votre connexion.");
       return;
     }
     if (!mounted) return;
     if (note == null) {
-      _followShared = false;
-      final me = _myLocation;
-      if (me != null) {
-        setState(() => _center = me);
-        _mapController.move(me, 15);
-        _forceLoadMessages();
-      }
+      _backToMyLocation();
       await showNoteGoneDialog(context);
       return;
     }
+    // La note est affichee : « Ma position » recentre de nouveau la carte.
+    _followShared = false;
     final position = LatLng(note.latitude, note.longitude);
     setState(() => _center = position);
     _select(note);
     _mapController.move(position, 16);
+    _forceLoadMessages();
+  }
+
+  /// Lien partage sans note a montrer : la carte revient a ma position si
+  /// elle est deja connue (sinon _initLocation s'en charge).
+  void _backToMyLocation() {
+    _followShared = false;
+    final me = _myLocation;
+    if (me == null) return;
+    setState(() => _center = me);
+    _mapController.move(me, 15);
     _forceLoadMessages();
   }
 
