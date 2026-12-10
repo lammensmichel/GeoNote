@@ -145,6 +145,8 @@ func main() {
 			r.Get("/zone/version", messageH.GetZoneVersion)
 			// The author sees all their messages, others only the public ones.
 			r.Get("/users/{id}/messages", messageH.GetByUser)
+			// One note, same rule as its comments; used by shared links (#66).
+			r.Get("/messages/{id}", messageH.GetByID)
 			// The author reads the comments of all their messages, others only
 			// those of public messages (#53). Signed in: comments of blocked
 			// people are left out (#5).
