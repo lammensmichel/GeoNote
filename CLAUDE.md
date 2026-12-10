@@ -59,6 +59,7 @@ mobile/
 - `GET /api/v1/users/{id}/messages` (OptionalAuth) — the author sees all their messages; anyone else only public, not hidden, not expired, revealed ones, mystery text masked
 - `GET /api/v1/users/{id}/profile`
 - `POST /api/v1/waitlist` — public site waitlist `{"email","city","locale","accept_privacy","website"(honeypot)}` → `beta_signups`; always 202 (never reveals who is listed), per-IP limit (`waitlistRate`/`waitlistBurst` in `cmd/server/limiters.go`)
+- `GET /api/v1/messages/{id}` (OptionalAuth) — one note for shared links (#66): `{"message": …}`, same visibility rule as the comments (`MessageRepo.GetVisible`), else 404 whatever the reason (deleted, expired, private, hidden, capsule not revealed, bad id). Mystery text and hashtags masked until opened; a note of a running campaign carries `is_sponsored`. One indexed query, no cache
 - `GET /api/v1/messages/{id}/comments` (OptionalAuth) — 404 unless the caller may see the message (same rule as `/users/{id}/messages`: the author sees all, others only public, not hidden, not expired, revealed). Like, react, comment and report use the same check (`InteractionRepo.CanSeeMessage`)
 
 ### Authenticated
