@@ -1,6 +1,12 @@
 package repository
 
-import "context"
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/mimi6060/GeoNote/backend/internal/model"
+)
 
 // CanSeeMessage reports whether viewerID ("" = not signed in) may see the
 // message, and so read or post its comments, likes and reactions (#53).
@@ -50,4 +56,54 @@ func looksLikeUUID(s string) bool {
 		}
 	}
 	return true
+}
+
+// GetVisible returns one message as viewerID ("" = not signed in) may see it,
+// with the same rule as CanSeeMessage (#66, shared links). Unlocked tells
+// whether viewerID has opened it (mystery). A message the viewer may not see,
+// an unknown or malformed id all give ErrNotFound, so the caller cannot tell
+// them apart. Content is NOT masked here: the service does it.
+func (r *MessageRepo) GetVisible(ctx context.Context, messageID, viewerID string) (m *model.Message, unlocked bool, err error) {
+	if !looksLikeUUID(messageID) {
+		return nil, false, ErrNotFound
+	}
+	var viewer any
+	if looksLikeUUID(viewerID) {
+		viewer = viewerID
+	}
+	var msg model.Message
+	err = r.pool.QueryRow(ctx,
+		`SELECT m.id, m.user_id, u.username, m.content,
+		        ST_Y(m.location), ST_X(m.location),
+		        m.visibility, m.hashtags, m.likes_count, m.comments_count, m.created_at,
+		        m.message_type, m.expires_at, m.mystery_radius, m.scheduled_at, m.unlocks_count,
+		        ($2::uuid IS NOT NULL AND EXISTS (
+		          SELECT 1 FROM message_unlocks mu
+		          WHERE mu.message_id = m.id AND mu.user_id = $2::uuid))
+		 FROM messages m
+		 JOIN users u ON u.id = m.user_id
+		 WHERE m.id = $1::uuid
+		   AND (m.user_id = $2::uuid
+		        OR (m.visibility = 'public'
+		            AND NOT m.is_hidden
+		            AND (m.expires_at IS NULL OR m.expires_at > NOW())
+		            AND (m.scheduled_at IS NULL OR m.scheduled_at <= NOW())))`,
+		messageID, viewer,
+	).Scan(
+		&msg.ID, &msg.UserID, &msg.Username, &msg.Content,
+		&msg.Latitude, &msg.Longitude, &msg.Visibility, &msg.Hashtags,
+		&msg.LikesCount, &msg.CommentsCount, &msg.CreatedAt,
+		&msg.MessageType, &msg.ExpiresAt, &msg.MysteryRadius, &msg.ScheduledAt, &msg.UnlocksCount,
+		&unlocked,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, ErrNotFound
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	if msg.Hashtags == nil {
+		msg.Hashtags = []string{}
+	}
+	return &msg, unlocked, nil
 }
