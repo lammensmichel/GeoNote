@@ -11,9 +11,11 @@
 //   - base qui a des tables mais aucune migration enregistree : rien
 //     (il faut d'abord un --baseline a la main) ;
 //   - chaque migration dans sa transaction, sous un verrou Postgres
-//     (pg_advisory_xact_lock) : plusieurs instances qui demarrent ensemble
-//     n'appliquent rien deux fois. Le verrou est lie a la transaction, donc
-//     il marche aussi derriere un pooler (PgBouncer en mode transaction) ;
+//     (pg_try_advisory_xact_lock, aussi pris par scripts/migrate.sh) :
+//     plusieurs instances qui demarrent ensemble n'appliquent rien deux
+//     fois, et celle qui ne l'a pas n'attend pas. Le verrou est lie a la
+//     transaction, donc il marche aussi derriere un pooler (PgBouncer en
+//     mode transaction) ; la connexion utilisee est ensuite fermee ;
 //   - le journal ne cite ni l'URL de la base ni le texte d'une erreur SQL
 //     (il peut contenir des donnees) : seulement le fichier et le SQLSTATE.
 //
@@ -21,6 +23,7 @@
 package dbmigrate
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -32,23 +35,20 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // lockKey : cle du verrou consultatif reservee a ces migrations (valeur
 // arbitraire ; aucun autre code de GeoNote n'en prend).
 const lockKey int64 = 7_202_612_110_072
 
-// Conn : ce qu'il faut de la base (pgxpool.Pool ou pgx.Conn).
-type Conn interface {
-	Begin(ctx context.Context) (pgx.Tx, error)
-	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
-}
-
 // Result : ce que Run a fait.
 type Result struct {
 	Applied []string            // appliquees par cet appel, dans l'ordre
 	Refused map[string][]string // migrations non additives -> raisons
+	// Busy : une autre instance appliquait deja ; celle-ci n'attend pas,
+	// la suite se fera a son prochain demarrage si besoin.
+	Busy bool
 }
 
 // Erreurs renvoyees par Run (rien n'est applique dans les trois cas).
@@ -162,7 +162,7 @@ func pending(files []file, s state) ([]file, map[string][]string, error) {
 
 // Run applique les migrations additives de fsys qui manquent. logf recoit
 // une ligne par migration appliquee ou refusee (jamais l'URL ni de donnee).
-func Run(ctx context.Context, db Conn, fsys fs.FS, logf func(format string, args ...any)) (Result, error) {
+func Run(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS, logf func(format string, args ...any)) (Result, error) {
 	var res Result
 	files, err := load(fsys)
 	if err != nil {
@@ -170,7 +170,7 @@ func Run(ctx context.Context, db Conn, fsys fs.FS, logf func(format string, args
 	}
 
 	// Chemin rapide, sans verrou : base a jour = une seule lecture.
-	s, err := readState(ctx, db)
+	s, err := readState(ctx, pool)
 	if err != nil {
 		return res, safeErr("lecture de schema_migrations", err)
 	}
@@ -187,43 +187,77 @@ func Run(ctx context.Context, db Conn, fsys fs.FS, logf func(format string, args
 	// Une transaction par migration ; tout est relu sous le verrou, car une
 	// autre instance a pu avancer entre-temps.
 	for range todo {
-		v, refused, err := applyNext(ctx, db, files, logf)
+		step, err := applyNext(ctx, pool, files)
 		if err != nil {
-			res.Refused = refused
+			res.Refused = step.refused
+			logRefused(logf, step.refused)
 			return res, err
 		}
-		if v == "" {
+		if step.busy {
+			res.Busy = true
+			logf("[migrations] une autre instance applique les migrations : rien a faire ici")
 			break
 		}
-		res.Applied = append(res.Applied, v)
-		logf("[migrations] appliquee : %s", v)
+		if step.version == "" {
+			break
+		}
+		res.Applied = append(res.Applied, step.version)
+		logf("[migrations] appliquee : %s", step.version)
 	}
 	return res, nil
 }
 
+type stepResult struct {
+	version string              // appliquee, "" si plus rien a faire
+	busy    bool                // verrou pris par une autre instance
+	refused map[string][]string // raisons d'un refus vu sous le verrou
+}
+
+var bom = []byte("\xEF\xBB\xBF")
+
 // applyNext applique la premiere migration qui manque, sous le verrou.
-// Renvoie "" s'il n'y a plus rien a faire.
-func applyNext(ctx context.Context, db Conn, files []file, logf func(string, ...any)) (string, map[string][]string, error) {
-	tx, err := db.Begin(ctx)
+// Sans attente : si une autre instance tient le verrou, elle s'en charge et
+// celle-ci demarre tout de suite (pas de demarrage bloque derriere elle).
+func applyNext(ctx context.Context, pool *pgxpool.Pool, files []file) (stepResult, error) {
+	var r stepResult
+	c, err := pool.Acquire(ctx)
 	if err != nil {
-		return "", nil, safeErr("ouverture de transaction", err)
+		return r, safeErr("connexion", err)
+	}
+	// Une migration peut changer sa session (SET, table temporaire...) :
+	// cette connexion n'est pas rendue au pool, elle est fermee.
+	defer func() {
+		conn := c.Hijack()
+		closeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = conn.Close(closeCtx)
+	}()
+
+	tx, err := c.Begin(ctx)
+	if err != nil {
+		return r, safeErr("ouverture de transaction", err)
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck // sans effet apres Commit
 
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, lockKey); err != nil {
-		return "", nil, safeErr("verrou", err)
+	var locked bool
+	if err := tx.QueryRow(ctx, `SELECT pg_try_advisory_xact_lock($1)`, lockKey).Scan(&locked); err != nil {
+		return r, safeErr("verrou", err)
+	}
+	if !locked {
+		r.busy = true
+		return r, nil
 	}
 	s, err := readState(ctx, tx)
 	if err != nil {
-		return "", nil, safeErr("lecture de schema_migrations", err)
+		return r, safeErr("lecture de schema_migrations", err)
 	}
 	todo, refused, err := pending(files, s)
 	if err != nil {
-		logRefused(logf, refused)
-		return "", refused, err
+		r.refused = refused
+		return r, err
 	}
 	if len(todo) == 0 {
-		return "", nil, nil
+		return r, nil
 	}
 	f := todo[0]
 
@@ -232,28 +266,34 @@ func applyNext(ctx context.Context, db Conn, files []file, logf func(string, ...
 			version TEXT PRIMARY KEY,
 			applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 		)`); err != nil {
-			return "", nil, safeErr("creation de schema_migrations", err)
+			return r, safeErr("creation de schema_migrations", err)
 		}
 	}
-	// Apres le verrou consultatif : lock_timeout ne limite que les verrous
-	// de tables pris par la migration.
+	// lock_timeout ne limite que les verrous de tables pris par la migration.
 	if _, err := tx.Exec(ctx, fmt.Sprintf(`SET LOCAL lock_timeout = '%dms'`, LockTimeout.Milliseconds())); err != nil {
-		return "", nil, safeErr("lock_timeout", err)
+		return r, safeErr("lock_timeout", err)
 	}
 	if _, err := tx.Exec(ctx, `SET LOCAL client_min_messages = warning`); err != nil {
-		return "", nil, safeErr("client_min_messages", err)
+		return r, safeErr("client_min_messages", err)
 	}
 	// Sans argument : protocole simple, plusieurs instructions permises.
-	if _, err := tx.Exec(ctx, string(f.sql)); err != nil {
-		return "", nil, safeErr(f.version+" a echoue, rien n'est garde de cette migration", err)
+	// psql ignore un BOM en tete de fichier, PostgreSQL non.
+	if _, err := tx.Exec(ctx, string(bytes.TrimPrefix(f.sql, bom))); err != nil {
+		return r, safeErr(f.version+" a echoue, rien n'est garde de cette migration", err)
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO schema_migrations (version) VALUES ($1)`, f.version); err != nil {
-		return "", nil, safeErr("enregistrement de "+f.version, err)
+		return r, safeErr("enregistrement de "+f.version, err)
+	}
+	// Derriere un pooler (mode transaction), la session serveur sert a
+	// d'autres : on efface ce que la migration aurait pu y laisser.
+	if _, err := tx.Exec(ctx, `RESET ALL; SELECT pg_advisory_unlock_all(); DISCARD TEMP`); err != nil {
+		return r, safeErr("remise a zero de la session", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return "", nil, safeErr("validation de "+f.version, err)
+		return r, safeErr("validation de "+f.version, err)
 	}
-	return f.version, nil, nil
+	r.version = f.version
+	return r, nil
 }
 
 func logRefused(logf func(string, ...any), refused map[string][]string) {
@@ -277,5 +317,5 @@ func safeErr(step string, err error) error {
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return fmt.Errorf("%s : delai depasse", step)
 	}
-	return fmt.Errorf("%s : erreur de connexion (detail masque)", step)
+	return fmt.Errorf("%s : erreur (detail masque : il peut citer la base)", step)
 }

@@ -102,6 +102,18 @@ var inlineCases = []struct {
 	{"bom begin", "\xEF\xBB\xBFBEGIN; CREATE TABLE a (id INT);", false},
 	{"comment hides nothing", "-- DELETE\nCREATE TABLE a (id INT);", true},
 	{"crlf comment", "-- x\rDELETE FROM t;", false},
+	{"string continuation", "CREATE FUNCTION w() RETURNS void LANGUAGE sql AS 'DEL'\n'ETE FROM v';", false},
+	{"string continuation crlf", "SELECT 'TRUNC'\r\n  'ATE';", false},
+	{"string continuation comment", "SELECT 'a' -- c\n'b';", false},
+	{"strings in a list", "INSERT INTO t VALUES ('a',\n'b');", true},
+	{"strings in two statements", "COMMENT ON TABLE t IS 'a';\n\nCOMMENT ON TABLE u IS 'b';", true},
+	{"string then dollar body", "SELECT 'a'\n$$ x $$;", true},
+}
+
+func TestCheckAdditiveRefusesNul(t *testing.T) {
+	if r := CheckAdditive([]byte("CREATE TABLE a (id INT);\x00")); len(r) == 0 {
+		t.Fatal("octet nul accepte")
+	}
 }
 
 func TestCheckAdditiveInline(t *testing.T) {

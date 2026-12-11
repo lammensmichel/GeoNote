@@ -16,6 +16,11 @@ import (
 // doit suivre. En cas de doute, refuser.
 func CheckAdditive(sql []byte) []string {
 	var reasons []string
+	// Octet nul : PostgreSQL le refuse, et bash le retire (le script ne
+	// voit donc pas la meme chose) ; refuser.
+	if bytes.IndexByte(sql, 0) >= 0 {
+		reasons = append(reasons, "octet nul")
+	}
 	if bytes.IndexByte(sql, '\\') >= 0 {
 		reasons = append(reasons, "antislash (meta-commande psql ou chaine E'')")
 	}
@@ -39,6 +44,7 @@ var refusedWords = []string{
 	"DROPGEOMETRYCOLUMN", "DROPGEOMETRYTABLE", "UPDATEGEOMETRYSRID", "LO_UNLINK",
 	"SET SCHEMA", "SET UNLOGGED", "COMMIT", "ROLLBACK", "ABORT",
 	"__TRANSACTION__", "__UNTERMINATED__", "__GLUED_DOLLAR__",
+	"__STRING_CONTINUATION__",
 }
 
 // Classes de caracteres de la locale C (octet par octet), comme le script.
@@ -114,6 +120,9 @@ func normalize(src []byte) string {
 		ident
 	)
 	st, body, depth := code, false, 0
+	// cont : 1 juste apres une chaine '...', 2 si un retour a la ligne a
+	// suivi (une nouvelle chaine serait collee a la premiere).
+	cont := 0
 	var prev byte
 	hasPrev := false
 
@@ -146,6 +155,7 @@ func normalize(src []byte) string {
 			i++
 			out.WriteByte(' ')
 			hasPrev = false
+			cont = 0
 			continue
 		}
 		var next byte
@@ -154,6 +164,20 @@ func normalize(src []byte) string {
 		}
 		switch st {
 		case code:
+			if cont > 0 {
+				switch {
+				case c == '\n' || c == '\r':
+					cont = 2
+				case c == '\'':
+					if cont == 2 {
+						bad.WriteString(" __STRING_CONTINUATION__ ")
+					}
+					cont = 0
+				case c != ' ' && c != '\t' && c != '\f' && c != '\v' &&
+					!(c == '-' && next == '-') && !(c == '/' && next == '*'):
+					cont = 0
+				}
+			}
 			prev, hasPrev = c, true
 			switch {
 			case c == '-' && next == '-':
@@ -187,6 +211,9 @@ func normalize(src []byte) string {
 			case c == q:
 				st = code
 				out.WriteByte(' ')
+				if q == '\'' {
+					cont = 1
+				}
 			default:
 				emit(c)
 			}
@@ -194,9 +221,14 @@ func normalize(src []byte) string {
 			if c == '\n' || c == '\r' {
 				st = code
 				hasPrev = false
+				if cont > 0 {
+					cont = 2
+				}
 			}
 		case blockComment:
 			switch {
+			case cont > 0 && (c == '\n' || c == '\r'):
+				cont = 2
 			case c == '/' && next == '*':
 				depth++
 				i++
