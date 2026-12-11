@@ -123,7 +123,8 @@ Quand le domaine est acheté (dépense : décision du propriétaire) :
    nu (`<domaine>` et `www.<domaine>`) s'ajoute au même projet.
 3. `geo-note` : ajouter l'adresse de l'appli à `CORS_ALLOWED_ORIGINS`
    (garder l'ancienne le temps de la transition), puis *Redeploy*.
-4. `geonote-web` : mettre `API_URL=https://api.<domaine>/api/v1` et
+4. `geonote-web` : mettre `API_URL=https://api.<domaine>/api/v1`,
+   `APP_URL=https://app.<domaine>` (adresse des liens « Partager ») et
    `FIREBASE_AUTH_DOMAIN=app.<domaine>` (la connexion Google passe par le
    domaine de l'appli, voir les redirections de `mobile/vercel.json`), puis *Redeploy*.
 5. « Continuer avec Google », sinon la connexion est refusée :
