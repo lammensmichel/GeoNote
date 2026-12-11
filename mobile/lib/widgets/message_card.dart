@@ -3,10 +3,8 @@ import 'package:share_plus/share_plus.dart';
 
 import '../config/theme.dart';
 import '../models/message.dart';
+import '../services/share_link.dart';
 import 'ui.dart';
-
-/// Texte partage pour une note (bouton « Partager »).
-String shareTextFor(Message m) => '${messagePreview(m)}\n\nDécouvrez cette note sur GeoNote !';
 
 /// Carte d'une note dans « Autour de moi » (maquette « 3. Autour de moi »).
 class MessageCard extends StatelessWidget {
@@ -137,7 +135,7 @@ class MessageCard extends StatelessWidget {
               ),
               const Spacer(),
               _MoreMenu(
-                onShare: () => Share.share(shareTextFor(m)),
+                onShare: canShare(m) ? () => Share.share(shareTextFor(m)) : null,
                 username: m.username,
                 onReport: onReport,
                 onBlock: onBlock,
@@ -219,29 +217,30 @@ class _Counter extends StatelessWidget {
   }
 }
 
-/// Menu « … » d'une note : Partager, Signaler, Bloquer, Supprimer.
+/// Menu « … » d'une note : Partager (notes publiques), Signaler, Bloquer, Supprimer.
 class _MoreMenu extends StatelessWidget {
-  final VoidCallback onShare;
+  final VoidCallback? onShare;
   final VoidCallback? onReport;
   final VoidCallback? onBlock;
   final String username;
   final VoidCallback? onDelete;
 
-  const _MoreMenu({required this.onShare, required this.username, this.onReport, this.onBlock, this.onDelete});
+  const _MoreMenu({required this.username, this.onShare, this.onReport, this.onBlock, this.onDelete});
 
   @override
   Widget build(BuildContext context) {
+    if (onShare == null && onReport == null && onBlock == null && onDelete == null) return const SizedBox.shrink();
     return PopupMenuButton<String>(
       tooltip: "Plus d'options",
       icon: const Icon(Icons.more_horiz, color: GeoNoteTheme.textSecondary),
       onSelected: (v) {
-        if (v == 'share') onShare();
+        if (v == 'share') onShare?.call();
         if (v == 'report') onReport?.call();
         if (v == 'block') onBlock?.call();
         if (v == 'delete') onDelete?.call();
       },
       itemBuilder: (_) => [
-        const PopupMenuItem(value: 'share', child: Text('Partager')),
+        if (onShare != null) const PopupMenuItem(value: 'share', child: Text('Partager')),
         if (onReport != null) const PopupMenuItem(value: 'report', child: Text('Signaler')),
         if (onBlock != null) PopupMenuItem(value: 'block', child: Text('Bloquer $username')),
         if (onDelete != null)

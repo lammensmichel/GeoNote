@@ -141,6 +141,7 @@ mobile/
 - Realtime = zone versions (`internal/zonewatch`): 0.01° cells, Redis `zv:i:j` (48h TTL); only public, revealed messages bump a cell (create/delete) — never broadcast message content
 - Requested radius capped at 1000m (only `widen` goes further, up to 20 km), limit capped at 50
 - Ranked sort: 40% distance (relative to the radius used) + 30% likes(log) + 30% recency(6h half-life)
+- Flutter: « Partager » (public notes only) sends `<APP_URL>/n/{id}` (`lib/services/share_link.dart`, `--dart-define=APP_URL`, default the current Vercel address); a mystery never sends its text. The web app opened on `/n/{id}` enters guest mode if needed, centers the map on the note and shows its card (`GET /messages/{id}`), else « Cette note a disparu ». Vercel rewrites every path to `index.html`
 - Flutter: smart reload (>100m moved AND >5s elapsed); the map and « Autour » each keep their own list and center (`NearbyNotes` in `messages_provider.dart`)
 
 ## Dev Credentials
