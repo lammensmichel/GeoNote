@@ -8,9 +8,9 @@ import '../models/message.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
+import '../services/share_link.dart';
 import 'auth_buttons.dart';
 import 'block_actions.dart';
-import 'message_card.dart' show shareTextFor;
 import 'report_dialog.dart';
 import 'ui.dart';
 
@@ -268,7 +268,7 @@ class _MessagePopupState extends State<MessagePopup> {
                             if (v == 'delete') _deleteNote();
                           },
                           itemBuilder: (_) => [
-                            const PopupMenuItem(value: 'share', child: Text('Partager')),
+                            if (canShare(m)) const PopupMenuItem(value: 'share', child: Text('Partager')),
                             if (!isOwn) const PopupMenuItem(value: 'report', child: Text('Signaler')),
                             if (!isOwn) PopupMenuItem(value: 'block', child: Text('Bloquer ${m.username}')),
                             if (isOwn)
