@@ -62,7 +62,7 @@ func TestRedisOptionsFastTimeouts(t *testing.T) {
 
 // clearEnv neutralise les variables lues par Load pour un test isole.
 func clearEnv(t *testing.T) {
-	for _, k := range []string{"VERCEL", "APP_ENV", "DATABASE_URL", "JWT_SECRET", "DB_MAX_CONNS", "CORS_ALLOWED_ORIGINS", "REDIS_URL", "KV_URL"} {
+	for _, k := range []string{"VERCEL", "APP_ENV", "DATABASE_URL", "JWT_SECRET", "DB_MAX_CONNS", "CORS_ALLOWED_ORIGINS", "REDIS_URL", "KV_URL", "AUTO_MIGRATE"} {
 		t.Setenv(k, "")
 	}
 }
@@ -278,5 +278,25 @@ func TestSiteEnabled(t *testing.T) {
 		if got := siteEnabled(c.v, c.deployed); got != c.want {
 			t.Errorf("siteEnabled(%q, %v) = %v, want %v", c.v, c.deployed, got, c.want)
 		}
+	}
+}
+
+func TestAutoMigrate(t *testing.T) {
+	clearEnv(t)
+	if Load().AutoMigrate {
+		t.Fatal("pas de migration automatique en local par defaut")
+	}
+	t.Setenv("VERCEL", "1")
+	if !Load().AutoMigrate {
+		t.Fatal("migration automatique attendue en mode deploye")
+	}
+	t.Setenv("AUTO_MIGRATE", "off")
+	if Load().AutoMigrate {
+		t.Fatal("AUTO_MIGRATE=off doit la couper")
+	}
+	clearEnv(t)
+	t.Setenv("AUTO_MIGRATE", "1")
+	if !Load().AutoMigrate {
+		t.Fatal("AUTO_MIGRATE=1 doit l'activer en local")
 	}
 }

@@ -3,6 +3,9 @@
 # ne reecrivent aucune donnee. Utilise par scripts/migrate.sh --additive-only
 # (workflow migrate-prod) : une migration refusee ici reste a appliquer par
 # Michel, a la main (docs/migrations.md).
+# Copie en Go : backend/internal/dbmigrate/additive.go (migrations au
+# demarrage de l'API). Changer l'un = changer l'autre ; le test Go
+# TestCheckAdditiveMatchesScript compare les deux sur les memes cas.
 #
 # Usage : scripts/check-additive.sh fichier.sql...
 # Sortie : 0 si tout est additif, 10 sinon (avec la liste des refus).
