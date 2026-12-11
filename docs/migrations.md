@@ -18,7 +18,9 @@ touche `backend/migrations/`. Il ne tourne jamais sur une pull request.
   (table, colonne…), un `CASCADE` hors clé étrangère, un `TYPE` dans un
   `ALTER TABLE`, un `COMMIT`/`BEGIN` hors corps de fonction,
   une fonction PostGIS comme `DropGeometryColumn`, `SET SCHEMA`,
-  `SET UNLOGGED`, un antislash (méta-commande psql) ou des guillemets `$tag$`,
+  `SET UNLOGGED`, un antislash (méta-commande psql), des guillemets `$tag$`
+  ou deux chaînes `'…'` séparées par un retour à la ligne (PostgreSQL les
+  colle : `'DEL'` + `'ETE'` = `'DELETE'`),
   **rien n'est appliqué**, le workflow passe en rouge (code 10) et la
   migration reste à Michel (à la main, plus bas). Le texte des chaînes `'…'`
   est vérifié lui aussi. Par prudence, ces mots sont refusés même dans le corps
@@ -69,6 +71,48 @@ touche `backend/migrations/`. Il ne tourne jamais sur une pull request.
 
 Si la base n'a encore aucune migration enregistrée, le script s'arrête et
 demande un `--baseline` : à faire une fois à la main (voir plus bas).
+
+### Secours : l'API applique ce qui manque au démarrage
+
+Tant que le secret ci-dessus manque (ou si le workflow ne tourne pas),
+l'API de production applique elle-même, à chaque démarrage d'une instance
+Vercel, les migrations **additives** qui manquent (`backend/internal/dbmigrate`,
+ticket #72). Les fichiers SQL sont inclus dans le binaire
+(`backend/migrations/embed.go`).
+
+- Mêmes règles que le workflow : même table `schema_migrations`, même
+  contrôle « additive » (copie en Go de `scripts/check-additive.sh`, testée
+  sur les mêmes cas et comparée au script en CI). **Une seule migration
+  refusée et rien n'est appliqué** ; elle reste à Michel, à la main.
+- Jamais les données de test (`002_seed_data`).
+- Base avec des tables mais aucune migration enregistrée : rien n'est fait
+  (il faut d'abord le `--baseline` à la main, plus bas). Une base **vide**
+  n'est pas créée non plus : 001 et 003 ne sont pas additives (`UPDATE` dans
+  un déclencheur), on la crée à la main.
+- Chaque migration a sa transaction, avec un verrou Postgres
+  (`pg_try_advisory_xact_lock`) : si plusieurs instances démarrent en même
+  temps, une seule applique ; les autres n'attendent pas et démarrent
+  aussitôt. `scripts/migrate.sh` prend le même verrou : le workflow et l'API
+  ne travaillent jamais en même temps (si l'API a été plus rapide, le
+  workflow échoue sur un doublon sans rien changer : le relancer). Le
+  verrou suit la transaction, donc il marche aussi avec l'URL du pooler
+  Neon. La connexion utilisée est ensuite fermée (une migration qui change
+  sa session ne touche pas les autres requêtes). En cas d'erreur, rien n'est
+  gardé de cette migration ; nouvel essai au démarrage suivant.
+- L'API démarre **toujours**, même après un refus ou une erreur. Le journal
+  Vercel montre une ligne `[migrations] …` : version appliquée, ou version
+  refusée et pourquoi, ou étape en erreur avec seulement le code SQLSTATE.
+  Jamais l'URL de la base ni le texte d'une erreur SQL.
+- Base à jour : une seule lecture de `schema_migrations`, aucun verrou.
+- Actif seulement en production : `VERCEL_ENV=production` sur Vercel
+  (**jamais sur une preview** de branche, qui peut partager la base de
+  production mais porte du code pas encore relu), ou `APP_ENV=production`
+  hors Vercel. Pour le couper : `AUTO_MIGRATE=0` dans Vercel. En local il est
+  coupé (Docker crée la base) ; `AUTO_MIGRATE=1` l'active.
+- Le rôle de `DATABASE_URL` doit pouvoir créer des tables (c'est le cas du
+  rôle propriétaire Neon utilisé aujourd'hui).
+- Ce secours ne remplace pas la règle ci-dessous : une migration doit
+  toujours laisser fonctionner le code déjà en ligne.
 
 ### Contenu de départ en production
 
