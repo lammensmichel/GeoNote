@@ -41,7 +41,7 @@ mobile/
 - **user_streaks**: user_id, current_streak, max_streak, total_posts, total_zones, total_unlocks
 - **user_badges**: user_id, badge_type, earned_at
 - **users.role**: `user` (default) or `official` (the GeoNote account posting starter content; set only in SQL, never via the API). Official messages are left out of leaderboard and event detection (migration 014)
-- **messages.teaser**: optional mystery hint (≤120 chars) shown before unlock; filled by `cmd/seedcontent`, not yet exposed by the API. Imported starter messages never expire (`expires_at` NULL, all types; exception to the 24h rule)
+- **messages.teaser**: optional mystery hint (≤120 chars) shown before unlock; filled by `cmd/seedcontent` only. Message responses (nearby, profile, search, create, `GET /messages/{id}`) carry `teaser` (mystery messages only, never masked) and `author_official` (author role = `official`, the app shows a « GeoNote » badge), via joins on top of `get_nearby_messages`, no function change. Imported starter messages never expire (`expires_at` NULL, all types; exception to the 24h rule)
 - **advertisers** (shop name, contact, optional VAT) and **sponsored_campaigns** (advertiser_id, message_id, radius_meters 50–20 000, starts_at, ends_at, status `draft`/`pending_review`/`active`/`ended`, amount_cents) — migration 015, ticket #6. Campaigns are created in SQL for now (admin endpoints to come)
 - Every table linked to `users` uses `ON DELETE CASCADE` (account deletion relies on it — keep it for new tables)
 
