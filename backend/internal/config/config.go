@@ -64,8 +64,10 @@ type Config struct {
 	// une fois les textes legaux publies.
 	SiteEnabled bool
 	// AutoMigrate : au demarrage, applique les migrations additives qui
-	// manquent (internal/dbmigrate). Actif par defaut en mode deploye
-	// seulement ; AUTO_MIGRATE=0 le coupe, AUTO_MIGRATE=1 l'active en local.
+	// manquent (internal/dbmigrate). Actif par defaut seulement en
+	// production : sur Vercel, VERCEL_ENV=production (jamais une preview
+	// de branche, qui peut partager la base mais porte du code non relu).
+	// AUTO_MIGRATE=0 le coupe, AUTO_MIGRATE=1 l'active ailleurs.
 	AutoMigrate bool
 }
 
@@ -118,7 +120,7 @@ func Load() *Config {
 		TrustedIPHeader:   getEnv("TRUSTED_IP_HEADER", ""),
 		FirebaseProjectID: strings.TrimSpace(getEnv("FIREBASE_PROJECT_ID", "")),
 		SiteEnabled:       siteEnabled(getEnv("SITE_ENABLED", ""), deployed),
-		AutoMigrate:       boolSetting(getEnv("AUTO_MIGRATE", ""), deployed),
+		AutoMigrate:       boolSetting(getEnv("AUTO_MIGRATE", ""), isProductionDeploy(deployed)),
 	}
 }
 
@@ -242,6 +244,15 @@ func getEnv(key, fallback string) string {
 // local, inactif une fois deploye.
 func siteEnabled(v string, deployed bool) bool {
 	return boolSetting(v, !deployed)
+}
+
+// isProductionDeploy : sur Vercel, seulement le deploiement de production
+// (pas les previews ni le developpement) ; ailleurs, le mode deploye.
+func isProductionDeploy(deployed bool) bool {
+	if getEnv("VERCEL", "") != "" {
+		return getEnv("VERCEL_ENV", "") == "production"
+	}
+	return deployed
 }
 
 // boolSetting lit un interrupteur (1/0, true/false, yes/no, on/off) ;

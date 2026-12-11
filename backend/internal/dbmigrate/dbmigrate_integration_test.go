@@ -402,3 +402,75 @@ func TestRunConcurrentStarts(t *testing.T) {
 		t.Fatalf("schema_migrations = %v", got)
 	}
 }
+
+// Une autre instance tient le verrou : pas d'attente, rien d'applique,
+// pas d'erreur (elle s'en charge).
+func TestRunDoesNotWaitForLock(t *testing.T) {
+	dbURL := tempDB(t)
+	pool := openPool(t, dbURL)
+	applyManually(t, pool, "014")
+	ctx := context.Background()
+
+	holder, err := pgx.Connect(ctx, dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Close(ctx)
+	tx, err := holder.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, lockKey); err != nil {
+		t.Fatal(err)
+	}
+
+	started := time.Now()
+	res, err := Run(ctx, pool, migrations.Files, (&logs{}).printf)
+	if err != nil || !res.Busy || len(res.Applied) != 0 {
+		t.Fatalf("res = %+v, err = %v", res, err)
+	}
+	if d := time.Since(started); d > 5*time.Second {
+		t.Fatalf("a attendu %v", d)
+	}
+	_ = tx.Rollback(ctx)
+
+	res, err = Run(ctx, pool, migrations.Files, (&logs{}).printf)
+	if err != nil || len(res.Applied) != 1 || !strings.HasPrefix(res.Applied[0], "015_") {
+		t.Fatalf("apres le verrou : %+v, %v", res, err)
+	}
+}
+
+// Ce qu'une migration change dans sa session ne reste pas sur les
+// connexions de l'API ; un BOM en tete de fichier passe (comme psql).
+func TestRunSessionAndBOM(t *testing.T) {
+	dbURL := tempDB(t)
+	cfg, err := pgxpool.ParseConfig(dbURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.MaxConns = 1
+	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	ctx := context.Background()
+
+	fsys := fstest.MapFS{
+		"001_a.up.sql": {Data: []byte("\xEF\xBB\xBFCREATE TABLE a (id INT);")},
+		"002_b.up.sql": {Data: []byte("CREATE TABLE b (id INT); SET work_mem = '7MB'; CREATE TEMP TABLE tmp_x (id INT);")},
+	}
+	res, err := Run(ctx, pool, fsys, (&logs{}).printf)
+	if err != nil || len(res.Applied) != 2 {
+		t.Fatalf("res = %+v, err = %v", res, err)
+	}
+	var workMem string
+	var tmp bool
+	if err := pool.QueryRow(ctx, `SELECT current_setting('work_mem'), to_regclass('pg_temp.tmp_x') IS NOT NULL`).Scan(&workMem, &tmp); err != nil {
+		t.Fatal(err)
+	}
+	if workMem == "7MB" || tmp {
+		t.Fatalf("session modifiee : work_mem=%s temp=%v", workMem, tmp)
+	}
+}
