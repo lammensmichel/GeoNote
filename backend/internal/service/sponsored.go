@@ -174,3 +174,58 @@ func removeSponsored(notes []model.Message, campaigns []repository.ActiveCampaig
 	_, organic := splitSponsored(notes, campaigns, now)
 	return organic
 }
+
+// BlockedAuthorSource tells which of some users blocked userID or were
+// blocked by userID (repository.BlockRepo).
+type BlockedAuthorSource interface {
+	BlockedAmong(ctx context.Context, userID string, others []string) (map[string]bool, error)
+}
+
+// WithBlocks keeps the ads of a user blocked by the caller, or who blocked
+// the caller, out of GetNearby (ticket #5): the ordinary notes of such a user
+// are already hidden by the SQL, the ads come from the shared campaign list.
+func (s *MessageService) WithBlocks(b BlockedAuthorSource) *MessageService {
+	s.blocks = b
+	return s
+}
+
+// withoutBlockedAuthors returns the campaigns whose author the caller may
+// see. Only the running campaigns whose zone contains the caller are checked,
+// so a signed-out caller or a place without ads costs no query. If the check
+// fails, no ad is shown for this request (never one from a blocked author).
+func (s *MessageService) withoutBlockedAuthors(ctx context.Context, campaigns []repository.ActiveCampaign, q model.NearbyQuery, now time.Time) []repository.ActiveCampaign {
+	if s.blocks == nil || q.UserID == "" {
+		return campaigns
+	}
+	live, _ := splitSponsored(nil, campaigns, now)
+	var authors []string
+	seen := make(map[string]bool)
+	for _, c := range live {
+		if seen[c.Message.UserID] || c.Message.UserID == q.UserID {
+			continue
+		}
+		if geo.DistanceMeters(q.Latitude, q.Longitude, c.Message.Latitude, c.Message.Longitude) > float64(c.RadiusMeters) {
+			continue
+		}
+		seen[c.Message.UserID] = true
+		authors = append(authors, c.Message.UserID)
+	}
+	if len(authors) == 0 {
+		return campaigns
+	}
+	blocked, err := s.blocks.BlockedAmong(ctx, q.UserID, authors)
+	if err != nil {
+		log.Printf("[sponsored] lecture des blocages echouee: %v", err)
+		return nil
+	}
+	if len(blocked) == 0 {
+		return campaigns
+	}
+	out := make([]repository.ActiveCampaign, 0, len(campaigns))
+	for _, c := range campaigns {
+		if !blocked[c.Message.UserID] {
+			out = append(out, c)
+		}
+	}
+	return out
+}

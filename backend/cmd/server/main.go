@@ -69,6 +69,7 @@ func main() {
 	messageRepo := repository.NewMessageRepo(pool)
 	interactionRepo := repository.NewInteractionRepo(pool)
 	gamRepo := repository.NewGamificationRepo(pool)
+	blockRepo := repository.NewBlockRepo(pool)
 	waitlistRepo := repository.NewWaitlistRepo(pool)
 
 	// ---- Services ----
@@ -80,11 +81,12 @@ func main() {
 	} else {
 		log.Printf("FIREBASE_PROJECT_ID absent : POST /auth/firebase repond 503")
 	}
-	messageSvc := service.NewMessageService(messageRepo, gamRepo, interactionRepo, redisCache, zones)
+	messageSvc := service.NewMessageService(messageRepo, gamRepo, interactionRepo, redisCache, zones).WithBlocks(blockRepo)
 	messageSvc.EnableSponsored(repository.NewSponsoredRepo(pool))
-	interactionSvc := service.NewInteractionService(interactionRepo, zones)
+	interactionSvc := service.NewInteractionService(interactionRepo, zones).WithBlocks(blockRepo)
 	gamSvc := service.NewGamificationService(gamRepo)
 	searchSvc := service.NewSearchService(messageRepo, userRepo)
+	blockSvc := service.NewBlockService(blockRepo, redisCache)
 
 	// ---- Handlers ----
 	authH := handler.NewAuthHandler(authSvc)
@@ -92,6 +94,7 @@ func main() {
 	interactionH := handler.NewInteractionHandler(interactionSvc)
 	gamH := handler.NewGamificationHandler(gamSvc)
 	searchH := handler.NewSearchHandler(searchSvc)
+	blockH := handler.NewBlockHandler(blockSvc)
 	waitlistH := handler.NewWaitlistHandler(waitlistRepo)
 
 	// ---- Router ----
@@ -145,7 +148,8 @@ func main() {
 			// One note, same rule as its comments; used by shared links (#66).
 			r.Get("/messages/{id}", messageH.GetByID)
 			// The author reads the comments of all their messages, others only
-			// those of public messages (#53).
+			// those of public messages (#53). Signed in: comments of blocked
+			// people are left out (#5).
 			r.Get("/messages/{id}/comments", interactionH.GetComments)
 		})
 
@@ -161,6 +165,9 @@ func main() {
 			r.Get("/auth/me", authH.Me)
 			r.Get("/me/profile", gamH.GetMyProfile)
 			r.Delete("/me", authH.DeleteAccount)
+			r.Get("/me/blocks", blockH.List)
+			r.Post("/users/{id}/block", blockH.Block)
+			r.Delete("/users/{id}/block", blockH.Unblock)
 
 			r.With(middleware.AntiSpam(postLimiter)).Post("/messages", messageH.Create)
 			r.Delete("/messages/{id}", messageH.Delete)

@@ -10,6 +10,7 @@ import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../services/share_link.dart';
 import 'auth_buttons.dart';
+import 'block_actions.dart';
 import 'report_dialog.dart';
 import 'ui.dart';
 
@@ -177,6 +178,27 @@ class _MessagePopupState extends State<MessagePopup> {
     }
   }
 
+  Future<void> _blockAuthor() async {
+    if (!_requireLogin('bloquer quelqu’un')) return;
+    final done = await blockUserWithConfirm(context, m.userId, m.username);
+    if (done && mounted) {
+      widget.onRefresh?.call();
+      Navigator.pop(context);
+    }
+  }
+
+  Future<void> _blockCommenter(Map<String, dynamic> comment) async {
+    final done = await blockUserWithConfirm(
+      context,
+      comment['user_id'] as String,
+      comment['username'] as String? ?? 'Cette personne',
+    );
+    if (done && mounted) {
+      await _loadComments();
+      widget.onRefresh?.call();
+    }
+  }
+
   Future<void> _deleteNote() async {
     final done = await deleteNoteWithConfirm(context, m.id);
     if (done && mounted) {
@@ -242,11 +264,13 @@ class _MessagePopupState extends State<MessagePopup> {
                           onSelected: (v) {
                             if (v == 'share') Share.share(shareTextFor(m));
                             if (v == 'report' && _requireLogin('signaler une note')) showReportDialog(context, m.id);
+                            if (v == 'block') _blockAuthor();
                             if (v == 'delete') _deleteNote();
                           },
                           itemBuilder: (_) => [
                             if (canShare(m)) const PopupMenuItem(value: 'share', child: Text('Partager')),
                             if (!isOwn) const PopupMenuItem(value: 'report', child: Text('Signaler')),
+                            if (!isOwn) PopupMenuItem(value: 'block', child: Text('Bloquer ${m.username}')),
                             if (isOwn)
                               const PopupMenuItem(
                                 value: 'delete',
@@ -325,6 +349,9 @@ class _MessagePopupState extends State<MessagePopup> {
                             comment: c,
                             canDelete: auth.user != null && c['user_id'] == auth.user!.id,
                             onDelete: () => _deleteComment(c['id'] as String),
+                            onBlock: auth.user != null && c['user_id'] != auth.user!.id
+                                ? () => _blockCommenter(c)
+                                : null,
                           )),
                   ],
                 ),
@@ -500,7 +527,10 @@ class _CommentTile extends StatelessWidget {
   final bool canDelete;
   final VoidCallback onDelete;
 
-  const _CommentTile({required this.comment, required this.canDelete, required this.onDelete});
+  /// Bloquer l'auteur du commentaire (connecte, commentaire d'un autre).
+  final VoidCallback? onBlock;
+
+  const _CommentTile({required this.comment, required this.canDelete, required this.onDelete, this.onBlock});
 
   @override
   Widget build(BuildContext context) {
@@ -543,6 +573,17 @@ class _CommentTile extends StatelessWidget {
               tooltip: 'Supprimer le commentaire',
               onPressed: onDelete,
               icon: const Icon(Icons.delete_outline, size: 20, color: GeoNoteTheme.textSecondary),
+            )
+          else if (onBlock != null)
+            PopupMenuButton<String>(
+              tooltip: 'Options du commentaire',
+              icon: const Icon(Icons.more_horiz, size: 20, color: GeoNoteTheme.textSecondary),
+              onSelected: (v) {
+                if (v == 'block') onBlock!();
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'block', child: Text('Bloquer $username')),
+              ],
             ),
         ],
       ),

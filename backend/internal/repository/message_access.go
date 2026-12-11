@@ -61,8 +61,9 @@ func looksLikeUUID(s string) bool {
 // GetVisible returns one message as viewerID ("" = not signed in) may see it,
 // with the same rule as CanSeeMessage (#66, shared links). Unlocked tells
 // whether viewerID has opened it (mystery). A message the viewer may not see,
-// an unknown or malformed id all give ErrNotFound, so the caller cannot tell
-// them apart. Content is NOT masked here: the service does it.
+// a note whose author and viewer blocked each other (#5), an unknown or
+// malformed id all give ErrNotFound, so the caller cannot tell them apart.
+// Content is NOT masked here: the service does it.
 func (r *MessageRepo) GetVisible(ctx context.Context, messageID, viewerID string) (m *model.Message, unlocked bool, err error) {
 	if !looksLikeUUID(messageID) {
 		return nil, false, ErrNotFound
@@ -87,7 +88,8 @@ func (r *MessageRepo) GetVisible(ctx context.Context, messageID, viewerID string
 		        OR (m.visibility = 'public'
 		            AND NOT m.is_hidden
 		            AND (m.expires_at IS NULL OR m.expires_at > NOW())
-		            AND (m.scheduled_at IS NULL OR m.scheduled_at <= NOW())))`,
+		            AND (m.scheduled_at IS NULL OR m.scheduled_at <= NOW())))
+		   AND NOT `+blockedBetween("$2::uuid", "m.user_id"),
 		messageID, viewer,
 	).Scan(
 		&msg.ID, &msg.UserID, &msg.Username, &msg.Content,

@@ -20,7 +20,8 @@ type MessageService struct {
 	interactionRepo *repository.InteractionRepo
 	cache           *cache.RedisCache
 	zones           zonewatch.Store
-	sponsored       *sponsoredCache // nil = no sponsored notes (EnableSponsored)
+	sponsored       *sponsoredCache     // nil = no sponsored notes (EnableSponsored)
+	blocks          BlockedAuthorSource // nil = no ad filtering by block (WithBlocks)
 }
 
 func NewMessageService(repo *repository.MessageRepo, gamRepo *repository.GamificationRepo, interactionRepo *repository.InteractionRepo, c *cache.RedisCache, zones zonewatch.Store) *MessageService {
@@ -90,8 +91,15 @@ func (s *MessageService) GetNearby(ctx context.Context, q model.NearbyQuery) ([]
 	if q.Hashtag != "" {
 		return removeSponsored(messages, campaigns, now), radius, nil
 	}
+	// Remove the unlabeled copies with every campaign, then insert only the
+	// ads the caller may see (none from a user blocked either way).
+	messages = removeSponsored(messages, campaigns, now)
+	if len(messages) < sponsoredEvery-1 { // no room for an ad: skip the block check
+		return messages, radius, nil
+	}
+	shown := s.withoutBlockedAuthors(ctx, campaigns, q, now)
 	rng := rand.New(rand.NewSource(now.UnixNano()))
-	messages = addSponsored(messages, campaigns, q.Latitude, q.Longitude, now, rng)
+	messages = addSponsored(messages, shown, q.Latitude, q.Longitude, now, rng)
 	s.addReactions(ctx, messages, q.UserID, func(m *model.Message) bool { return m.IsSponsored })
 	return messages, radius, nil
 }
@@ -242,7 +250,7 @@ func (s *MessageService) Delete(ctx context.Context, id, userID string) error {
 // revealed messages, with mystery content masked until they unlocked it.
 func (s *MessageService) GetByUser(ctx context.Context, ownerID, viewerID string) ([]model.Message, error) {
 	isOwner := viewerID != "" && viewerID == ownerID
-	messages, err := s.repo.GetByUser(ctx, ownerID, !isOwner)
+	messages, err := s.repo.GetByUser(ctx, ownerID, viewerID, !isOwner)
 	if err != nil || isOwner {
 		return messages, err
 	}

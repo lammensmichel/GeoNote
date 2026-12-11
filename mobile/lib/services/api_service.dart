@@ -404,6 +404,38 @@ class ApiService {
     _checkError(response);
   }
 
+  // ---- Blocage (ticket #5) ----
+
+  /// Bloque un utilisateur : ses notes et commentaires disparaissent pour moi,
+  /// et les miens pour lui.
+  Future<void> blockUser(String userId) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/users/$userId/block'),
+      headers: _headers,
+    );
+    _checkError(response);
+  }
+
+  Future<void> unblockUser(String userId) async {
+    final response = await http.delete(
+      Uri.parse('${ApiConfig.baseUrl}/users/$userId/block'),
+      headers: _headers,
+    );
+    _checkError(response);
+  }
+
+  /// Personnes que j'ai bloquées : `id`, `username`, `blocked_at`.
+  Future<List<Map<String, dynamic>>> getBlockedUsers() async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/me/blocks'),
+      headers: _headers,
+    );
+    _checkError(response);
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    final list = body['data']['users'] as List<dynamic>;
+    return list.cast<Map<String, dynamic>>();
+  }
+
   void _checkError(http.Response response) {
     if (response.statusCode >= 400) {
       final body = jsonDecode(response.body) as Map<String, dynamic>;
