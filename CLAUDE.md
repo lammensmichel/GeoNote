@@ -20,7 +20,7 @@ backend/
     cache/                     — Redis cache (grid-based keys)
     zonewatch/                 — Per-cell change counters (replaces WebSocket)
     site/                      — Public landing page FR/NL/EN (embedded static files)
-  migrations/                  — SQL migrations (Docker init in dev; scripts/migrate.sh elsewhere; production: workflow migrate-prod on merge to main, additive only — scripts/check-additive.sh)
+  migrations/                  — SQL migrations (Docker init in dev; scripts/migrate.sh elsewhere; production: workflow migrate-prod on merge to main, additive only — scripts/check-additive.sh; fallback: the production API (never a preview) applies missing additive ones at startup, same advisory lock as migrate.sh — internal/dbmigrate, embedded via migrations/embed.go, AUTO_MIGRATE=0 turns it off)
 docker/
   docker-compose.yml           — PostGIS + Redis + API (port 3001)
 mobile/

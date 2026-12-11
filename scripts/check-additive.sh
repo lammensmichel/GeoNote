@@ -3,6 +3,9 @@
 # ne reecrivent aucune donnee. Utilise par scripts/migrate.sh --additive-only
 # (workflow migrate-prod) : une migration refusee ici reste a appliquer par
 # Michel, a la main (docs/migrations.md).
+# Copie en Go : backend/internal/dbmigrate/additive.go (migrations au
+# demarrage de l'API). Changer l'un = changer l'autre ; le test Go
+# TestCheckAdditiveMatchesScript compare les deux sur les memes cas.
 #
 # Usage : scripts/check-additive.sh fichier.sql...
 # Sortie : 0 si tout est additif, 10 sinon (avec la liste des refus).
@@ -28,7 +31,9 @@
 #   - tout antislash (meta-commandes psql \set, \gexec, \ir, \! ; chaines E'')
 #     et les guillemets dollar nommes ($tag$) : seul $$ est accepte, et pas
 #     colle a un mot (a$$ est un nom pour PostgreSQL, pas une ouverture) ;
-#   - une chaine, un nom ou un commentaire /* qui ne se ferme pas.
+#   - une chaine, un nom ou un commentaire /* qui ne se ferme pas ;
+#   - deux chaines '...' separees seulement par des espaces et un retour a
+#     la ligne (PostgreSQL les colle : 'DEL'<ligne>'ETE' = 'DELETE').
 # Autorise : CREATE, CREATE OR REPLACE, ALTER TABLE ... ADD, INSERT, COMMENT,
 # les declencheurs (AFTER INSERT OR DELETE ...), ON DELETE CASCADE.
 set -euo pipefail
@@ -61,16 +66,23 @@ normalize() {
     { buf = buf $0 "\n" }
     END {
       out = ""; st = 0   # 0 code, 1 chaine, 2 commentaire --, 3 /* */, 4 nom "..."
-      body = 0; depth = 0; prev = ""; bad = ""
+      body = 0; depth = 0; prev = ""; bad = ""; cont = 0
       n = length(buf)
       for (i = 1; i <= n; i++) {
         c = substr(buf, i, 1); d = substr(buf, i, 2)
         if (d == "$$" && (body || st == 0)) {
           if (!body && prev ~ /[^[:punct:][:space:]]|[_$]/) bad = bad " __GLUED_DOLLAR__ "
-          body = !body; st = 0; depth = 0; i++; out = out " "; prev = ""
+          body = !body; st = 0; depth = 0; i++; out = out " "; prev = ""; cont = 0
           continue
         }
         if (st == 0) {
+          # Deux chaines separees par un retour a la ligne = une seule
+          # chaine pour PostgreSQL : un mot interdit pourrait y etre coupe.
+          if (cont) {
+            if (c == "\n" || c == "\r") cont = 2
+            else if (c == "\047") { if (cont == 2) bad = bad " __STRING_CONTINUATION__ "; cont = 0 }
+            else if (c !~ /[ \t\f\v]/ && d != "--" && d != "/*") cont = 0
+          }
           prev = c
           if (d == "--") { st = 2; i++; out = out " "; top = top " " }
           else if (d == "/*") { st = 3; depth = 1; i++; out = out " "; top = top " " }
@@ -79,14 +91,16 @@ normalize() {
           else emit(c)
         } else if (st == 1) {
           if (d == "\047\047") { i++; out = out " " }
-          else if (c == "\047") { st = 0; out = out " " }
+          else if (c == "\047") { st = 0; out = out " "; cont = 1 }
           else emit(c)
         } else if (st == 4) {
           if (d == "\"\"") { i++; out = out " " }
           else if (c == "\"") { st = 0; out = out " " }
           else emit(c)
         } else if (st == 2) {
-          if (c == "\n" || c == "\r") { st = 0; prev = "" }
+          if (c == "\n" || c == "\r") { st = 0; prev = ""; if (cont) cont = 2 }
+        } else if (cont && (c == "\n" || c == "\r")) {
+          cont = 2
         } else if (d == "/*") { depth++; i++ }
         else if (d == "*/") {
           i++; depth--
@@ -141,7 +155,8 @@ for f in "$@"; do
   for word in DELETE TRUNCATE UPDATE DROP CASCADE RENAME RULE EXECUTE \
               DROPGEOMETRYCOLUMN DROPGEOMETRYTABLE UPDATEGEOMETRYSRID LO_UNLINK \
               "SET SCHEMA" "SET UNLOGGED" COMMIT ROLLBACK ABORT \
-              __TRANSACTION__ __UNTERMINATED__ __GLUED_DOLLAR__; do
+              __TRANSACTION__ __UNTERMINATED__ __GLUED_DOLLAR__ \
+              __STRING_CONTINUATION__; do
     if [[ "$text" == *" $word "* ]]; then
       reasons+=("$word")
     fi

@@ -15,6 +15,7 @@ import (
 
 	"github.com/mimi6060/GeoNote/backend/internal/cache"
 	"github.com/mimi6060/GeoNote/backend/internal/config"
+	"github.com/mimi6060/GeoNote/backend/internal/dbmigrate"
 	"github.com/mimi6060/GeoNote/backend/internal/firebaseauth"
 	"github.com/mimi6060/GeoNote/backend/internal/handler"
 	"github.com/mimi6060/GeoNote/backend/internal/middleware"
@@ -22,6 +23,7 @@ import (
 	"github.com/mimi6060/GeoNote/backend/internal/service"
 	"github.com/mimi6060/GeoNote/backend/internal/site"
 	"github.com/mimi6060/GeoNote/backend/internal/zonewatch"
+	"github.com/mimi6060/GeoNote/backend/migrations"
 )
 
 func main() {
@@ -48,6 +50,11 @@ func main() {
 		log.Fatalf("ping DB echoue: %v", err)
 	}
 	log.Printf("connecte a PostgreSQL + PostGIS (pool max %d)", cfg.DBMaxConns)
+
+	// ---- Migrations additives qui manquent (secours de migrate-prod, #72) ----
+	if cfg.AutoMigrate {
+		runStartupMigrations(pool)
+	}
 
 	// ---- Redis Cache ----
 	redisOpts, err := cfg.RedisOptions()
@@ -203,4 +210,19 @@ func main() {
 		log.Fatalf("arret force: %v", err)
 	}
 	log.Println("serveur arrete")
+}
+
+// runStartupMigrations applique les migrations additives qui manquent
+// (internal/dbmigrate). Un refus ou un echec est journalise, sans URL ni
+// donnee, et l'API demarre quand meme.
+func runStartupMigrations(pool *pgxpool.Pool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	res, err := dbmigrate.Run(ctx, pool, migrations.Files, log.Printf)
+	switch {
+	case err != nil:
+		log.Printf("[migrations] rien de plus n'est applique : %v", err)
+	case len(res.Applied) > 0:
+		log.Printf("[migrations] %d migration(s) appliquee(s)", len(res.Applied))
+	}
 }
