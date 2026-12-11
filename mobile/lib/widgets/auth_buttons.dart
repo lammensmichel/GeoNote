@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../config/theme.dart';
 import '../providers/auth_provider.dart';
 import '../screens/email_auth_screen.dart';
+import '../screens/legal_screen.dart';
 import '../services/api_service.dart';
 import '../services/external_sign_in.dart';
 import 'ui.dart';
@@ -169,6 +170,7 @@ Future<bool> showSignUpConsentDialog(BuildContext context) async {
               contentPadding: EdgeInsets.zero,
               title: const Text("J'accepte les conditions d'utilisation et la politique de confidentialité"),
             ),
+            const LegalLinkButton(),
           ],
         ),
         actions: [
