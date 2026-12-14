@@ -57,7 +57,9 @@ curl https://geo-note-pi.vercel.app/api/v1/health
 curl "https://geo-note-pi.vercel.app/api/v1/zone/version?lat=50.8467&lng=4.3525"
 ```
 
-- `health` doit répondre avec `db: connected`.
+- `health` doit répondre avec `db: connected` et `schema: a_jour` (toutes les
+  migrations sont faites ; `en_attente` ou `inconnu` : voir
+  `docs/migrations.md`).
 - `zone/version` doit renvoyer `{"success":true,"data":{"version":<nombre>}}`.
 
 Dans Vercel → `geo-note` → *Logs*, au démarrage :
