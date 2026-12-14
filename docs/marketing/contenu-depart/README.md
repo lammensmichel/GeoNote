@@ -6,11 +6,11 @@ Messages publiés par le compte officiel **GeoNote** au lancement, pour que la c
 
 | Fichier | Messages | Standard | Mystère | Capsule | Langues |
 | --- | --- | --- | --- | --- | --- |
-| `bruxelles.csv` (Ixelles, Saint-Gilles, ULB/VUB) | 34 | 22 | 7 | 5 | FR 26, NL 8 |
-| `louvain-la-neuve.csv` | 30 | 24 | 2 | 4 | FR 25, NL 3, EN 2 |
+| `bruxelles.csv` (Ixelles, Saint-Gilles, ULB/VUB) | 40 | 22 | 13 | 5 | FR 29, NL 11 |
+| `louvain-la-neuve.csv` | 35 | 24 | 7 | 4 | FR 30, NL 3, EN 2 |
 | `liege.csv` | 29 | 18 | 6 | 5 | FR 24, NL 3, EN 2 |
 | `namur.csv` | 33 | 23 | 8 | 2 | FR 27, NL 4, EN 2 |
-| **Total** | **126** | **87** | **23** | **16** | |
+| **Total** | **137** | **87** | **34** | **16** | |
 
 Gand et Leuven (92 messages, surtout en néerlandais) arriveront dans une PR suivante, après relecture par un néerlandophone.
 
@@ -77,3 +77,36 @@ Un mystère ne se lit qu'à environ 50 m du point. Les 41 positions ont été re
   - Fontaine Saint-Jean-Baptiste (Liège) : « en face du n° 46 » de la rue Hors-Château ([AWaP](https://lampspw.wallonie.be/dgo4/site_ipic/index.php/pdf/fiche/62024-INV-2024-01)).
   - Cathédrale Saint-Aubain (Namur) : « la tour est médiévale » au lieu de « XIIIe siècle » ; l'inventaire wallon date sa base du XIe siècle et son sommet de 1648 ([AWaP](https://lampspw.wallonie.be/dgo4/site_ipic/index.php/pdf/fiche/92094-INV-0644-01)).
 - **À regarder sur place avant l'import**, si possible : les mini-sculptures d'Isaac Cordal à l'Hôtel de Ville de Namur (plusieurs autres figurines de l'artiste ont disparu en ville, d'après [Street Art Cities](https://streetartcities.com/markers/33117)).
+
+## Mystères de remplacement (11/12)
+
+Décision du directeur du 11/12 dans #18 : remplacer les mystères mis de côté par d'autres, sur des objets dont la position vient d'une source publique. 11 mystères ajoutés : Louvain-la-Neuve passe de 2 à 7, Bruxelles de 7 à 13. OpenStreetMap et Wikidata restent inaccessibles depuis la session de l'agent ; les coordonnées viennent des pages citées ci-dessous.
+
+Quand un mystère tombe sur le point d'une note standard, il est décalé d'environ 4 m vers le nord (Musée L : 4 m vers le sud, à cause de la capsule voisine).
+
+### Louvain-la-Neuve
+
+| Objet | Coordonnées (source) | Faits (sources) |
+| --- | --- | --- |
+| Monument Georges Lemaître, place des Sciences (craie) | [komoot 5896154](https://www.komoot.com/fr-fr/highlight/5896154), point posé par un utilisateur ; à ~43 m du Musée L, cohérent | [National Geographic](https://www.nationalgeographicla.com/viajes/2021/11/la-ciudad-belga-donde-surgio-la-teoria-del-big-bang) (craie, tableau de cuivre), komoot (socle, Gigi Warny) |
+| Musée L, piliers en L | [Wikipédia](https://en.wikipedia.org/wiki/Mus%C3%A9e_L) et [komoot 5583246](https://www.komoot.com/highlight/5583246), à 17 m l'un de l'autre | [Wikipédia](https://en.wikipedia.org/wiki/Mus%C3%A9e_L) |
+| Fontaine Léon et Valérie, place de l'Université (livre) | [komoot 5892806](https://www.komoot.com/highlight/5892806) | [L'Avenir](https://www.lavenir.net/cnt/dmf20180420_01158703/photos-ces-oeuvres-d-art-a-ne-pas-manquer-au-coin-de-votre-rue), komoot |
+| La main au diplôme, façade des Halles (à 10 m de la fontaine) | [komoot 5893963](https://www.komoot.com/highlight/5893963) | [Tourisme OLLN](https://en.tourisme-olln.be/explore/awaken-your-senses/touch), [UCLouvain](https://www.uclouvain.be/fr/patrimoine/les-halles-universitaires) |
+| Clocher de l'église Saint-François d'Assise (4 échancrures) | [komoot 6286399](https://www.komoot.com/fr-fr/highlight/6286399) et [Religiana](https://religiana.com/node/9821), à 24 m l'un de l'autre | [UCLouvain](https://www.uclouvain.be/fr/patrimoine/eglise-saint-francois), [AWaP](https://lampspw.wallonie.be/dgo4/site_ipic/index.php/pdf/fiche/25121-INV-0074-01) (Jean Cosse) |
+
+Écartés : Aula Magna (la note standard au même point parle déjà d'un « navire de verre », la réponse serait donnée), Porteur d'eau de Thérèse Chotteau (une seule source, arrondie à la seconde), ferme du Biéreau (deux sources à 70 m l'une de l'autre).
+
+### Bruxelles
+
+| Objet | Coordonnées (source) | Faits (sources) |
+| --- | --- | --- |
+| Hôtel Hannon, « La Fileuse » de Victor Rousseau | [Wikipédia](https://en.wikipedia.org/wiki/H%C3%B4tel_Hannon), précision ~15 m ; une seule source | [Wikipédia](https://en.wikipedia.org/wiki/H%C3%B4tel_Hannon), [Belvicci](https://www.belvicci.com/sight/belgium/bruxelles-sud-brussel-zuid-brugmann-quarter/hotel-hannon-huis-hannon), [Inside Art Nouveau](https://insideartnouveau.eu/en_building_Q941560) |
+| Hôtel de ville de Saint-Gilles, soubassement en granit rose | [Wikipédia](https://en.wikipedia.org/wiki/Saint-Gilles_Municipal_Hall) et [Waymarking wm14B59](https://www.waymarking.com/waymarks/wm14B59_Htel_de_ville_de_Saint_Gilles_Saint_Gilles_Bruxelles_Belgium), à 1 m l'un de l'autre | Waymarking [wm14B59](https://www.waymarking.com/waymarks/wm14B59_Htel_de_ville_de_Saint_Gilles_Saint_Gilles_Bruxelles_Belgium) et [wmZTH3](https://www.waymarking.com/waymarks/wmZTH3_Htel_de_ville_Saint_Gilles_Bruxelles_Capitale_Belgique) |
+| Villa Empain, façades en granit poli | [Wikipédia](https://en.wikipedia.org/wiki/Villa_Empain) | [Wikipédia](https://en.wikipedia.org/wiki/Villa_Empain) |
+| Hôtel Tassel, colonnes en fer (NL) | [UNESCO, élément 1005-001](https://whc.unesco.org/en/list/1005/maps) ; Waymarking à 31 m | [Wikiwand](https://www.wikiwand.com/en/articles/Hotel_Tassel), UNESCO |
+| Église de la Sainte-Trinité, façade de l'église des Augustins (NL) | [Waymarking WMMVBP](https://www.waymarking.com/waymarks/WMMVBP_glise_de_la_Sainte_Trinit_Brussels_Belgium) ; une seule source | [Wikipédia](https://en.wikipedia.org/wiki/Temple_of_the_Augustinians,_Brussels), Waymarking (construction 1895-1908) |
+| Maison et atelier Horta (NL) | [UNESCO, élément 1005-004](https://whc.unesco.org/en/list/1005/maps) ; Waymarking à 34 m | [Waymarking WMF7E8](https://www.waymarking.com/waymarks/WMF7E8_Maison_Atelier_Horta_Rue_Amricaine_25_Brussels), [Wikipédia](https://en.wikipedia.org/wiki/Horta_Museum) |
+
+Écartés : mémorial de guerre d'Ixelles (Edith Cavell sur la liste des noms : une seule source de coordonnées, peut-être arrondie ; à remettre après contrôle sur une carte), monument De Coster (coordonnées arrondies, emplacement contradictoire), prison de Saint-Gilles (point au centre d'un très grand site), œuvres du campus VUB et statue de Verhaegen (aucune coordonnée par œuvre).
+
+Le style de l'hôtel de ville de Saint-Gilles n'est pas cité dans le mystère : la note standard dit « néo-Renaissance flamande », Waymarking dit « française ». À trancher avant l'import.
