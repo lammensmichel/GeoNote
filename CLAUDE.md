@@ -5,6 +5,11 @@
 - **Frontend**: Flutter (web + mobile) with flutter_map
 - **Infra**: Docker Compose (db, redis, api)
 
+## Agents & feedback rule (Michel, 14/12/2026)
+- Michel does not give feedback on agents' work. The **directeur** agent (also called « agent CRO ») reviews deliverables and PRs and gives the feedback (« Retour du directeur », « Décision du directeur »); other agents follow it and never wait for Michel.
+- Only actions Michel alone can do (spending, creating accounts, legal commitments, sending or publishing outside) stay with him, listed in the journal (#1).
+- In a case of force majeure only (production down or data lost, security flaw or personal-data leak, immediate legal or financial risk, a blocker only Michel can lift that would miss a plan date), the directeur sends Michel one short e-mail. No other agent e-mails him.
+
 ## Project Structure
 ```
 backend/
