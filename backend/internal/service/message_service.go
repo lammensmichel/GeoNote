@@ -291,9 +291,9 @@ func (s *MessageService) UnlockMystery(ctx context.Context, messageID, userID st
 		return target, false, nil
 	}
 
-	// Too far: the text stays masked, as on the map (#70). The author and
-	// those who already opened it keep the real text.
-	if target.Distance != nil && *target.Distance > float64(target.MysteryRadius) {
+	// Too far (or distance unknown): the text stays masked, as on the map
+	// (#70). The author and those who already opened it keep the real text.
+	if target.Distance == nil || *target.Distance > float64(target.MysteryRadius) {
 		maskMysteries(messages[i:i+1], userID, func(id string) bool {
 			unlocked, err := s.repo.IsUnlocked(ctx, id, userID)
 			return err == nil && unlocked
