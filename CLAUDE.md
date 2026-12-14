@@ -84,7 +84,7 @@ mobile/
 ### 2. Mystery Messages (geo-locked)
 - `message_type = 'mystery'`, content shows "???" until unlocked
 - Must physically go within `mystery_radius` (default 50m) to read
-- `POST /messages/{id}/unlock` checks distance via PostGIS
+- `POST /messages/{id}/unlock` checks distance via PostGIS; too far = text and hashtags masked in the answer (`maskMysteries`), except for the author and those who already opened it
 - `message_unlocks` table tracks who unlocked
 - Badges: mystery_hunter_5, mystery_hunter_25
 - **Flutter**: purple markers with "?" badge, lock UI in popup with "Tenter de deverrouiller" button, unlock count display
