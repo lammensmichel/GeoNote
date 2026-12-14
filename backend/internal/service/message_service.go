@@ -5,6 +5,7 @@ import (
 	"log"
 	"math"
 	"math/rand"
+	"slices"
 	"sort"
 	"time"
 
@@ -281,22 +282,22 @@ func (s *MessageService) UnlockMystery(ctx context.Context, messageID, userID st
 		return nil, false, err
 	}
 
-	var target *model.Message
-	for i := range messages {
-		if messages[i].ID == messageID {
-			target = &messages[i]
-			break
-		}
-	}
-	if target == nil {
+	i := slices.IndexFunc(messages, func(m model.Message) bool { return m.ID == messageID })
+	if i < 0 {
 		return nil, false, repository.ErrNotFound
 	}
+	target := &messages[i]
 	if target.MessageType != "mystery" {
 		return target, false, nil
 	}
 
-	// Check distance
+	// Too far: the text stays masked, as on the map (#70). The author and
+	// those who already opened it keep the real text.
 	if target.Distance != nil && *target.Distance > float64(target.MysteryRadius) {
+		maskMysteries(messages[i:i+1], userID, func(id string) bool {
+			unlocked, err := s.repo.IsUnlocked(ctx, id, userID)
+			return err == nil && unlocked
+		})
 		return target, false, nil
 	}
 
