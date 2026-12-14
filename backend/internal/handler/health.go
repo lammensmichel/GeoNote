@@ -34,7 +34,7 @@ func healthCheck(ping func(context.Context) error, schema SchemaChecker) http.Ha
 
 		status := "inconnu"
 		if schema != nil {
-			status = schema.Status(r.Context())
+			status = schema.Status(ctx) // meme limite de 2 s que le ping
 		}
 		WriteJSON(w, http.StatusOK, map[string]string{
 			"status": "ok",

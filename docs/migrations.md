@@ -102,16 +102,16 @@ ticket #72). Les fichiers SQL sont inclus dans le binaire
 - L'API démarre **toujours**, même après un refus ou une erreur. Le journal
   Vercel montre une ligne `[migrations] …` : version appliquée, ou version
   refusée et pourquoi, ou étape en erreur avec seulement le code SQLSTATE.
+  Jamais l'URL de la base ni le texte d'une erreur SQL.
 - **Vérifier sans les journaux** (ticket #80) : ouvrir
   `https://geo-note-pi.vercel.app/api/v1/health`. Le champ `schema` vaut
   `a_jour` (toutes les migrations incluses dans l'API sont enregistrées dans
   `schema_migrations`, sans compter `002_seed_data`), `en_attente` (au moins
   une manque, ou la table `schema_migrations` n'existe pas : dans ce cas,
   `--baseline` à la main, réservé à Michel) ou `inconnu` (lecture
-  impossible ; la santé reste `ok`). Une seule lecture de
-  `schema_migrations`, aucun nom de table ou de migration, aucune erreur
-  dans la réponse.
-  Jamais l'URL de la base ni le texte d'une erreur SQL.
+  impossible ; la santé reste `ok`). Une lecture de `schema_migrations`
+  (un résultat `a_jour` est gardé 30 s par instance), aucun nom de table ou
+  de migration, aucune erreur dans la réponse.
 - Base à jour : une seule lecture de `schema_migrations`, aucun verrou.
 - Actif seulement en production : `VERCEL_ENV=production` sur Vercel
   (**jamais sur une preview** de branche, qui peut partager la base de

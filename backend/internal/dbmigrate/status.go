@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -21,6 +22,11 @@ const (
 // StatusTimeout : duree maximale de la lecture de schema_migrations.
 var StatusTimeout = 2 * time.Second
 
+// UpToDateTTL : un resultat « a_jour » est garde ce temps par instance
+// (/health est public ; le pool est petit). Les autres ne sont pas gardes :
+// la migration qui manque peut arriver a tout moment.
+var UpToDateTTL = 30 * time.Second
+
 // rowsQuerier : ce dont Checker a besoin (un *pgxpool.Pool convient).
 type rowsQuerier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
@@ -30,6 +36,10 @@ type rowsQuerier interface {
 type Checker struct {
 	q        rowsQuerier
 	versions []string // embarquees, sans les donnees de test (comme Run)
+
+	mu       sync.Mutex
+	upToDate time.Time // dernier « a_jour » lu en base
+	now      func() time.Time
 }
 
 // NewChecker lit une fois les fichiers de fsys. Erreur si un fichier est
@@ -43,7 +53,7 @@ func NewChecker(q rowsQuerier, fsys fs.FS) (*Checker, error) {
 	for i, f := range files {
 		v[i] = f.version
 	}
-	return &Checker{q: q, versions: v}, nil
+	return &Checker{q: q, versions: v, now: time.Now}, nil
 }
 
 // Status fait une seule lecture de schema_migrations. Une version presente
@@ -53,6 +63,13 @@ func (c *Checker) Status(ctx context.Context) string {
 	if c == nil {
 		return SchemaUnknown
 	}
+	c.mu.Lock()
+	cached := !c.upToDate.IsZero() && c.now().Sub(c.upToDate) < UpToDateTTL
+	c.mu.Unlock()
+	if cached {
+		return SchemaUpToDate
+	}
+
 	ctx, cancel := context.WithTimeout(ctx, StatusTimeout)
 	defer cancel()
 
@@ -64,7 +81,13 @@ func (c *Checker) Status(ctx context.Context) string {
 	if err != nil {
 		return statusFromErr(err)
 	}
-	return compare(c.versions, applied)
+	s := compare(c.versions, applied)
+	if s == SchemaUpToDate {
+		c.mu.Lock()
+		c.upToDate = c.now()
+		c.mu.Unlock()
+	}
+	return s
 }
 
 // compare : a_jour si chaque version embarquee est dans applied.

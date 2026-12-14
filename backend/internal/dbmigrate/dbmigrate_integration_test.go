@@ -504,6 +504,19 @@ func TestCheckerStatus(t *testing.T) {
 	if got := c.Status(ctx); got != SchemaUpToDate {
 		t.Fatalf("base plus recente : %q", got)
 	}
+
+	// « a_jour » est garde UpToDateTTL, puis relu.
+	if _, err := pool.Exec(ctx, `DELETE FROM schema_migrations WHERE version LIKE '015_%'`); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Status(ctx); got != SchemaUpToDate {
+		t.Fatalf("dans le delai du cache : %q", got)
+	}
+	later := time.Now().Add(UpToDateTTL + time.Second)
+	c.now = func() time.Time { return later }
+	if got := c.Status(ctx); got != SchemaPending {
+		t.Fatalf("apres le cache : %q, attendu %q", got, SchemaPending)
+	}
 }
 
 // versionsUpTo : numeros (NNN) des migrations embarquees jusqu'a upto.

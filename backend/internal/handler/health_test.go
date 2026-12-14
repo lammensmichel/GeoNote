@@ -31,7 +31,7 @@ func TestHealthCheck(t *testing.T) {
 		}
 	}
 
-	if _, body := call(ok, nil); body["data"].(map[string]any)["schema"] != "inconnu" {
+	if _, body := call(ok, nil); func() any { d, _ := body["data"].(map[string]any); return d["schema"] }() != "inconnu" {
 		t.Fatalf("sans checker : %v", body)
 	}
 

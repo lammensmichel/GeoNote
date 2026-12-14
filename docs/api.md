@@ -129,7 +129,7 @@ consentement). La suppression d'un compte efface la ligne de meme e-mail.
 ### Health
 
 #### GET /health
-Reponse 200 : `{ "status": "ok", "db": "connected", "schema": "a_jour" }`
+Reponse 200 : `{ "success": true, "data": { "status": "ok", "db": "connected", "schema": "a_jour" } }`
 
 `schema` (ticket #80) : `a_jour` si toutes les migrations incluses dans l'API
 sont enregistrees dans `schema_migrations` (sans `002_seed_data`),
