@@ -132,7 +132,7 @@ func TestMigration016Integration(t *testing.T) {
 		if err != nil || len(errs) > 0 {
 			t.Fatalf("%s : %v %v", p, err, errs)
 		}
-		if _, err := importFile(ctx, conn, id, rows); err != nil {
+		if _, _, err := importFile(ctx, conn, id, rows); err != nil {
 			t.Fatal(err)
 		}
 	}
