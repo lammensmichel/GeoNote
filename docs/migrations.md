@@ -155,6 +155,18 @@ production*, ou l'API au démarrage). Ce qu'elle fait :
 - Comme l'import, elle ne touche pas les compteurs de zone : les appareils
   ouverts voient les messages au prochain rechargement.
 
+**Attention : 016 est notée « appliquée » même si elle n'a rien inséré**
+(nom `GeoNote` ou adresse déjà pris). `schema` = `a_jour` dans
+`GET /health` ne suffit donc pas. Contrôle, dans la console SQL de Neon :
+
+```sql
+SELECT count(*) FROM messages m JOIN users u ON u.id = m.user_id WHERE u.role = 'official';
+```
+
+0 = rien n'a été importé : suivre docs/contenu-depart.md (étapes 2 à 5).
+Sinon, comparer ce nombre aux messages des 4 CSV (moins les
+capsules dont la date était passée).
+
 **Régénérer 016 si les CSV changent avant la fusion** (jamais après) :
 
 ```bash
