@@ -41,6 +41,8 @@ Ticket #10. Le contenu de départ (fichiers CSV de `docs/marketing/contenu-depar
 
    Sans PC : une fois le secret `PROD_DATABASE_URL` ajouté sur GitHub, le workflow manuel *Seed starter content (production)* fait les étapes 4 et 5 (case *apply* pour écrire). Voir docs/migrations.md.
 
+   Sans le secret : la migration `016_contenu_depart` (ticket #79) crée le compte et importe les mêmes messages, par le chemin des migrations. Voir docs/migrations.md, « Contenu de départ par migration ».
+
 ## Bon à savoir
 
 - **Relancer ne crée pas de doublon** : un message du même auteur, avec le même texte, au même point (≈ 1 m) est sauté. Pour corriger une ligne déjà importée, il faut supprimer l'ancien message (dans l'appli, avec le compte officiel) avant de relancer.
