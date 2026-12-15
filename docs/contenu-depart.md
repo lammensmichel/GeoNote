@@ -11,6 +11,8 @@ Ticket #10. Le contenu de départ (fichiers CSV de `docs/marketing/contenu-depar
 
 ## Étapes (une seule fois, par Michel)
 
+**Si la migration `016_contenu_depart` a déjà créé le compte** (ticket #79 ; contrôle dans docs/migrations.md, « Contenu de départ par migration ») : sautez les étapes 2 et 3. Le compte `GeoNote` existe déjà avec le rôle `official`, et le nom `GeoNote` est donc pris. Les étapes 4 et 5 (ou le workflow *Seed starter content*) n'ajoutent alors que ce qui manque.
+
 1. Appliquer les migrations : `make migrate` (applique `014_official_account`).
 2. Créer le compte dans l'appli, avec le nom d'utilisateur `GeoNote` et une adresse e-mail de GeoNote (pas une adresse personnelle).
 3. Lui donner le rôle officiel, dans la console SQL de Neon. On cible **l'adresse e-mail**, pas le nom (n'importe qui peut réserver un nom d'utilisateur) :
@@ -46,6 +48,7 @@ Ticket #10. Le contenu de départ (fichiers CSV de `docs/marketing/contenu-depar
 ## Bon à savoir
 
 - **Relancer ne crée pas de doublon** : un message du même auteur, avec le même texte, au même point (≈ 1 m) est sauté. Pour corriger une ligne déjà importée, il faut supprimer l'ancien message (dans l'appli, avec le compte officiel) avant de relancer.
+- **Compte créé par la migration 016** : personne ne peut s'y connecter (pas de mot de passe, adresse en `.invalid`). Corriger ou supprimer une de ses notes se fait donc **en SQL à la main, dans la console Neon : réservé à Michel**. Ensuite, relancer l'import ajoute la version corrigée.
 - Chaque fichier est importé en une transaction : tout ou rien.
 - Les messages importés sont publics et **n'expirent pas** (décision du 27/11 dans #18). Les capsules apparaissent à leur date (`scheduled_at`) ; une capsule dont la date est déjà passée est ignorée avec un avertissement.
 - Les mystères ont un rayon de 50 m. Leur `accroche` est enregistrée (`messages.teaser`) ; son affichage dans l'API et l'appli viendra dans une PR suivante.
