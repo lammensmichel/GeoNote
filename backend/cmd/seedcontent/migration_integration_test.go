@@ -17,22 +17,39 @@ import (
 
 const contentDir = "../../../docs/marketing/contenu-depart"
 
-// TestEmitSQL: the generator reads the real files, refuses a-relever/ and
-// writes a migration that the additive check accepts (emit runs it).
+// TestEmitSQL: the generator writes a migration that the additive check
+// accepts, refuses a-relever/ and refuses a text that the production
+// migrations would refuse. A small fixture, not the real files: after
+// the merge they may hold texts that only -apply can import.
 func TestEmitSQL(t *testing.T) {
-	paths, err := filepath.Glob(filepath.Join(contentDir, "*.csv"))
-	if err != nil || len(paths) == 0 {
-		t.Fatalf("aucun CSV dans %s (%v)", contentDir, err)
+	dir := t.TempDir()
+	write := func(name, line string) string {
+		t.Helper()
+		p := filepath.Join(dir, name)
+		body := strings.Join(seedcontent.Header, ",") + "\n" + line + "\n"
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
 	}
-	out := filepath.Join(t.TempDir(), "016.sql")
-	if err := emit("GeoNote", out, paths); err != nil {
+	ok := write("ok.csv", `"L'eau d'ici",50.45935,4.86265,standard,fr,,,namur`)
+	out := filepath.Join(dir, "016.sql")
+	if err := emit("GeoNote", out, []string{ok}); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(out)
-	if err != nil || !strings.Contains(string(b), "INSERT INTO messages") {
-		t.Fatalf("migration vide (%v)", err)
+	if err != nil || !strings.Contains(string(b), "'L''eau d''ici'::text") {
+		t.Fatalf("migration inattendue (%v) :\n%s", err, b)
 	}
-	if err := emit("GeoNote", filepath.Join(t.TempDir(), "x.sql"), []string{contentDir + "/a-relever/x.csv"}); err == nil {
+	for name, line := range map[string]string{
+		"mot.csv":   `"Mise a jour : UPDATE du plan",50.45935,4.86265,standard,fr,,,`,
+		"index.csv": `"concurrently",50.45935,4.86265,standard,en,,,`,
+	} {
+		if err := emit("GeoNote", filepath.Join(dir, "x.sql"), []string{write(name, line)}); err == nil {
+			t.Errorf("%s : accepte", name)
+		}
+	}
+	if err := emit("GeoNote", filepath.Join(dir, "y.sql"), []string{contentDir + "/a-relever/x.csv"}); err == nil {
 		t.Error("un fichier de a-relever/ est accepte")
 	}
 }

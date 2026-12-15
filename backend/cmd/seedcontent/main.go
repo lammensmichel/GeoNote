@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -173,12 +174,20 @@ func emit(author, out string, paths []string) error {
 	if reasons := dbmigrate.CheckAdditive(sql); len(reasons) > 0 {
 		return fmt.Errorf("la migration ne serait pas additive (%s) : un texte contient sans doute un mot SQL refuse ; importer ce fichier avec -apply", strings.Join(reasons, ", "))
 	}
+	// And the refusal of scripts/migrate.sh and dbmigrate (they handle the
+	// transaction themselves).
+	if txStatement.Match(sql) {
+		return errors.New("la migration contient BEGIN, COMMIT, ROLLBACK, START TRANSACTION en debut de ligne ou CONCURRENTLY : importer ce fichier avec -apply")
+	}
 	if err := os.WriteFile(out, sql, 0o644); err != nil {
 		return err
 	}
 	fmt.Printf("Migration ecrite : %s\n", out)
 	return nil
 }
+
+// txStatement: same pattern as internal/dbmigrate (and scripts/migrate.sh).
+var txStatement = regexp.MustCompile(`(?im)^[\t\v\f\r ]*(BEGIN|COMMIT|ROLLBACK|START[\t\v\f\r ]+TRANSACTION)[\t\v\f\r ]*;|CONCURRENTLY`)
 
 func underToCheck(path string) bool {
 	for _, part := range strings.Split(filepath.ToSlash(filepath.Clean(path)), "/") {

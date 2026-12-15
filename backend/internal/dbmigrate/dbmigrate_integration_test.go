@@ -438,7 +438,7 @@ func TestRunDoesNotWaitForLock(t *testing.T) {
 	_ = tx.Rollback(ctx)
 
 	res, err = Run(ctx, pool, migrations.Files, (&logs{}).printf)
-	if err != nil || len(res.Applied) != 1 || !strings.HasPrefix(res.Applied[0], "015_") {
+	if err != nil || strings.Join(res.Applied, ",") != strings.Join(versionsFrom(t, "015"), ",") {
 		t.Fatalf("apres le verrou : %+v, %v", res, err)
 	}
 }
