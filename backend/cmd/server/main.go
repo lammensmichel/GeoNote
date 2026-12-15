@@ -56,6 +56,12 @@ func main() {
 		runStartupMigrations(pool)
 	}
 
+	// ---- Etat du schema, montre par GET /health (#80) ----
+	schemaChecker, err := dbmigrate.NewChecker(pool, migrations.Files)
+	if err != nil {
+		log.Printf("[migrations] etat du schema indisponible : %v", err)
+	}
+
 	// ---- Redis Cache ----
 	redisOpts, err := cfg.RedisOptions()
 	if err != nil {
@@ -128,7 +134,7 @@ func main() {
 	// ---- Routes ----
 	r.Route("/api/v1", func(r chi.Router) {
 		// Health
-		r.Get("/health", handler.HealthCheck(pool))
+		r.Get("/health", handler.HealthCheck(pool, schemaChecker))
 
 		// Auth (public)
 		r.Post("/auth/register", authH.Register)

@@ -474,3 +474,59 @@ func TestRunSessionAndBOM(t *testing.T) {
 		t.Fatalf("session modifiee : work_mem=%s temp=%v", workMem, tmp)
 	}
 }
+
+// Etat du schema pour GET /health (#80) : base sans schema_migrations, en
+// retard, puis a jour.
+func TestCheckerStatus(t *testing.T) {
+	dbURL := tempDB(t)
+	pool := openPool(t, dbURL)
+	ctx := context.Background()
+	c, err := NewChecker(pool, migrations.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := c.Status(ctx); got != SchemaPending {
+		t.Fatalf("base vide : %q, attendu %q", got, SchemaPending)
+	}
+	applyManually(t, pool, "014")
+	if got := c.Status(ctx); got != SchemaPending {
+		t.Fatalf("jusqu'a 014 : %q, attendu %q", got, SchemaPending)
+	}
+	applyManually(t, pool, "999", versionsUpTo(t, "014")...)
+	if got := c.Status(ctx); got != SchemaUpToDate {
+		t.Fatalf("a jour : %q, attendu %q", got, SchemaUpToDate)
+	}
+	// Une version inconnue de l'API (base plus recente) ne change rien.
+	if _, err := pool.Exec(ctx, `INSERT INTO schema_migrations (version) VALUES ('999_plus_tard')`); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Status(ctx); got != SchemaUpToDate {
+		t.Fatalf("base plus recente : %q", got)
+	}
+
+	// « a_jour » est garde UpToDateTTL, puis relu.
+	if _, err := pool.Exec(ctx, `DELETE FROM schema_migrations WHERE version LIKE '015_%'`); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Status(ctx); got != SchemaUpToDate {
+		t.Fatalf("dans le delai du cache : %q", got)
+	}
+	later := time.Now().Add(UpToDateTTL + time.Second)
+	c.now = func() time.Time { return later }
+	if got := c.Status(ctx); got != SchemaPending {
+		t.Fatalf("apres le cache : %q, attendu %q", got, SchemaPending)
+	}
+}
+
+// versionsUpTo : numeros (NNN) des migrations embarquees jusqu'a upto.
+func versionsUpTo(t *testing.T, upto string) []string {
+	t.Helper()
+	var out []string
+	for _, v := range allVersions(t) {
+		if v[:3] <= upto {
+			out = append(out, v[:3])
+		}
+	}
+	return out
+}
