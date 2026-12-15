@@ -4,6 +4,7 @@
 //
 //	go run ./cmd/seedcontent -author GeoNote fichier.csv...          # checks only
 //	go run ./cmd/seedcontent -author GeoNote -apply fichier.csv...   # asks, then writes
+//	go run ./cmd/seedcontent -author GeoNote -emit-sql migrations/016_contenu_depart.up.sql fichier.csv...
 //
 // Database: SEED_DATABASE_URL only (never DATABASE_URL, so a shell set up
 // for something else cannot be written to by mistake). Without -apply
@@ -11,6 +12,9 @@
 // writing; -yes skips the question (CI). A file with one bad line is not
 // imported at all. Running it twice adds nothing: a message already there
 // (same author, text and point) is skipped.
+//
+// -emit-sql writes the same content as an additive data migration instead
+// (ticket #79, docs/migrations.md): no database is used.
 package main
 
 import (
@@ -19,10 +23,13 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mimi6060/GeoNote/backend/internal/dbmigrate"
 	"github.com/mimi6060/GeoNote/backend/internal/seedcontent"
 )
 
@@ -30,14 +37,26 @@ func main() {
 	author := flag.String("author", "", "nom d'utilisateur du compte officiel (role 'official')")
 	apply := flag.Bool("apply", false, "ecrire dans la base (sans : verification seulement)")
 	yes := flag.Bool("yes", false, "avec -apply : ne pas demander de confirmation (CI)")
+	emitSQL := flag.String("emit-sql", "", "ecrire une migration SQL de donnees dans ce fichier (pas de base)")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage : seedcontent -author GeoNote [-apply [-yes]] fichier.csv...")
+		fmt.Fprintln(os.Stderr, "Usage : seedcontent -author GeoNote [-apply [-yes] | -emit-sql fichier.sql] fichier.csv...")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
 	if *author == "" || flag.NArg() == 0 {
 		flag.Usage()
 		os.Exit(2)
+	}
+	if *emitSQL != "" && *apply {
+		fmt.Fprintln(os.Stderr, "Erreur : -apply et -emit-sql ne vont pas ensemble")
+		os.Exit(2)
+	}
+	if *emitSQL != "" {
+		if err := emit(*author, *emitSQL, flag.Args()); err != nil {
+			fmt.Fprintln(os.Stderr, "Erreur :", err)
+			os.Exit(1)
+		}
+		return
 	}
 	if err := run(*author, *apply, *yes, flag.Args()); err != nil {
 		fmt.Fprintln(os.Stderr, "Erreur :", err)
@@ -114,6 +133,60 @@ func run(author string, apply, yes bool, paths []string) error {
 		fmt.Printf("%s : %d ajoute(s), %d deja present(s)\n", f.path, added, skipped)
 	}
 	return nil
+}
+
+// emit writes the migration of ticket #79. Same checks as the import: one
+// bad line in any file and nothing is written. Files under a-relever/
+// (positions not checked yet) are refused.
+func emit(author, out string, paths []string) error {
+	var files []seedcontent.File
+	bad := false
+	for _, p := range paths {
+		if underToCheck(p) {
+			return fmt.Errorf("%s : les fichiers de a-relever/ ne sont jamais importes", p)
+		}
+		rows, warns, errs, err := parseFile(p, time.Now())
+		if err != nil {
+			return err
+		}
+		for _, w := range warns {
+			fmt.Printf("%s : %s (avertissement)\n", p, w)
+		}
+		for _, e := range errs {
+			fmt.Printf("%s : %s\n", p, e)
+		}
+		if len(errs) > 0 {
+			bad = true
+		}
+		fmt.Printf("%s : %d message(s) valides, %d erreur(s)\n", p, len(rows), len(errs))
+		files = append(files, seedcontent.File{Name: filepath.Base(p), Rows: rows})
+	}
+	if bad {
+		return errors.New("corrigez les erreurs ci-dessus : aucune migration n'a ete ecrite")
+	}
+	sql, err := seedcontent.MigrationSQL(author, files)
+	if err != nil {
+		return err
+	}
+	// The same check as the production migrations: a refused file would
+	// never be applied there.
+	if reasons := dbmigrate.CheckAdditive(sql); len(reasons) > 0 {
+		return fmt.Errorf("la migration ne serait pas additive (%s) : un texte contient sans doute un mot SQL refuse ; importer ce fichier avec -apply", strings.Join(reasons, ", "))
+	}
+	if err := os.WriteFile(out, sql, 0o644); err != nil {
+		return err
+	}
+	fmt.Printf("Migration ecrite : %s\n", out)
+	return nil
+}
+
+func underToCheck(path string) bool {
+	for _, part := range strings.Split(filepath.ToSlash(filepath.Clean(path)), "/") {
+		if part == "a-relever" {
+			return true
+		}
+	}
+	return false
 }
 
 func parseFile(path string, now time.Time) ([]seedcontent.Row, []seedcontent.LineError, []seedcontent.LineError, error) {
