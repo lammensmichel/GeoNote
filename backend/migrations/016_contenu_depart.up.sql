@@ -173,7 +173,7 @@ INSERT INTO messages (user_id, content, location, visibility, hashtags,
                       message_type, expires_at, mystery_radius, scheduled_at, teaser)
 SELECT o.id, v.content, v.pt, 'public', v.tags, v.typ, NULL, 50, v.sched, v.teaser
 FROM (SELECT id FROM users WHERE role = 'official' ORDER BY created_at, id LIMIT 1) AS o,
-     (VALUES ('Victor Horta a construit ici sa propre maison et son atelier entre 1898 et 1901. Rampes en fer, verrière au-dessus de l''escalier, sgraffite géant… Classée UNESCO en 2000, restaurée en profondeur jusqu''en 2013, elle a reçu le prix Europa Nostra en 2014.'::text, ST_SetSRID(ST_MakePoint(4.35472, 50.82417), 4326), ARRAY['saintgilles', 'horta', 'artnouveau']::text[], 'standard'::text, NULL::timestamptz, NULL::text))
+     (VALUES ('Victor Horta a construit ici sa propre maison entre 1898 et 1901. Rampes en fer, verrière au-dessus de l''escalier, sgraffite géant… Classée UNESCO en 2000, restaurée en profondeur jusqu''en 2013, elle a reçu le prix Europa Nostra en 2014.'::text, ST_SetSRID(ST_MakePoint(4.35472, 50.82417), 4326), ARRAY['saintgilles', 'horta', 'artnouveau']::text[], 'standard'::text, NULL::timestamptz, NULL::text))
        AS v (content, pt, tags, typ, sched, teaser)
 WHERE (v.sched IS NULL OR v.sched > NOW())
   AND NOT EXISTS (SELECT 1 FROM messages m
@@ -183,7 +183,7 @@ INSERT INTO messages (user_id, content, location, visibility, hashtags,
                       message_type, expires_at, mystery_radius, scheduled_at, teaser)
 SELECT o.id, v.content, v.pt, 'public', v.tags, v.typ, NULL, 50, v.sched, v.teaser
 FROM (SELECT id FROM users WHERE role = 'official' ORDER BY created_at, id LIMIT 1) AS o,
-     (VALUES ('Bon anniversaire Victor ! Victor Horta est né à Gand le 6 janvier 1861. Il a fait de cette maison de la rue Américaine son atelier et son chez-soi, et repose aujourd''hui au cimetière d''Ixelles. Aujourd''hui, fais le tour du bloc et cherche les ferronneries qui ondulent comme des plantes.'::text, ST_SetSRID(ST_MakePoint(4.35472, 50.82421), 4326), ARRAY['horta', 'saintgilles', 'artnouveau']::text[], 'capsule'::text, '2027-01-06T00:00:00+01:00'::timestamptz, NULL::text))
+     (VALUES ('Bon anniversaire Victor ! Victor Horta est né à Gand le 6 janvier 1861. Il a fait de cette maison de la rue Américaine son chez-soi, et repose aujourd''hui au cimetière d''Ixelles. Aujourd''hui, fais le tour du bloc et cherche les ferronneries qui ondulent comme des plantes.'::text, ST_SetSRID(ST_MakePoint(4.35472, 50.82421), 4326), ARRAY['horta', 'saintgilles', 'artnouveau']::text[], 'capsule'::text, '2027-01-06T00:00:00+01:00'::timestamptz, NULL::text))
        AS v (content, pt, tags, typ, sched, teaser)
 WHERE (v.sched IS NULL OR v.sched > NOW())
   AND NOT EXISTS (SELECT 1 FROM messages m
@@ -193,7 +193,7 @@ INSERT INTO messages (user_id, content, location, visibility, hashtags,
                       message_type, expires_at, mystery_radius, scheduled_at, teaser)
 SELECT o.id, v.content, v.pt, 'public', v.tags, v.typ, NULL, 50, v.sched, v.teaser
 FROM (SELECT id FROM users WHERE role = 'official' ORDER BY created_at, id LIMIT 1) AS o,
-     (VALUES ('Het enige art-nouveauhuis van architect Jules Brunfaut (gebouwd in 1903-1904), gebouwd voor zijn jeugdvriend Édouard Hannon, ingenieur én fotograaf. Binnen: fresco''s van Paul-Albert Baudouin en een glasraam van Raphaël Évaldre. Sinds 2023 is het een museum, gerund door het team van het Hortamuseum.'::text, ST_SetSRID(ST_MakePoint(4.35222, 50.82083), 4326), ARRAY['sintgillis', 'artnouveau', 'hannon']::text[], 'standard'::text, NULL::timestamptz, NULL::text))
+     (VALUES ('Het enige art-nouveauhuis van architect Jules Brunfaut (1903-1904), gebouwd voor zijn jeugdvriend Édouard Hannon, ingenieur én fotograaf. Binnen: fresco''s van Paul-Albert Baudouin en een glasraam van Raphaël Évaldre. Sinds 2023 is het een museum, gerund door het team van het Hortamuseum.'::text, ST_SetSRID(ST_MakePoint(4.35222, 50.82083), 4326), ARRAY['sintgillis', 'artnouveau', 'hannon']::text[], 'standard'::text, NULL::timestamptz, NULL::text))
        AS v (content, pt, tags, typ, sched, teaser)
 WHERE (v.sched IS NULL OR v.sched > NOW())
   AND NOT EXISTS (SELECT 1 FROM messages m
