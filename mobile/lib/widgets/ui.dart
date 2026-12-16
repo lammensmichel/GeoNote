@@ -403,9 +403,60 @@ String messageMeta(Message m) {
 
 /// Texte affichable d'une note (mystere verrouille, capsule pas encore ouverte).
 String messagePreview(Message m) {
-  if (m.isLocked) return 'Note mystère : approchez-vous pour la lire';
+  if (m.isLocked) {
+    return m.teaser.isNotEmpty ? m.teaser : 'Note mystère : approchez-vous pour la lire';
+  }
   if (m.isCapsulePending) return 'Capsule temporelle, ouverture dans ${m.capsuleCountdown}';
   return m.content;
+}
+
+/// Badge « GeoNote » a cote du nom du compte officiel (contenu de depart).
+class OfficialBadge extends StatelessWidget {
+  const OfficialBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Compte officiel GeoNote',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: GeoNoteTheme.accentSoft,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.verified_rounded, size: 13, color: GeoNoteTheme.accentText),
+            SizedBox(width: 3),
+            Text('GeoNote',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GeoNoteTheme.accentText)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Nom de l'auteur d'une note, suivi du badge « GeoNote » pour le compte officiel.
+class AuthorName extends StatelessWidget {
+  final Message message;
+  final TextStyle style;
+  const AuthorName({super.key, required this.message, required this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Flexible(child: Text(message.username, overflow: TextOverflow.ellipsis, style: style)),
+        if (message.authorOfficial) ...[
+          const SizedBox(width: 6),
+          const OfficialBadge(),
+        ],
+      ],
+    );
+  }
 }
 
 /// Logo GeoNote : carre arrondi orange avec un repere et deux lignes.

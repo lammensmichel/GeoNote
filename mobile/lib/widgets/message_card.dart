@@ -45,9 +45,8 @@ class MessageCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      m.username,
-                      overflow: TextOverflow.ellipsis,
+                    AuthorName(
+                      message: m,
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: GeoNoteTheme.text),
                     ),
                     Text(

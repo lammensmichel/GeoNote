@@ -115,6 +115,24 @@ func TestGetByID(t *testing.T) {
 			t.Fatalf("mystere vu par %q: %q %v", viewer, m.Content, m.Hashtags)
 		}
 	}
+	// Starter content (#10): the hint of a closed mystery and the GeoNote
+	// badge come with a note opened from a link too.
+	if _, err := pool.Exec(ctx, `UPDATE messages SET teaser = 'Sous le pont' WHERE id = $1`, mystery); err != nil {
+		t.Fatal(err)
+	}
+	if m, err := svc.GetByID(ctx, mystery, bob); err != nil || m.Teaser != "Sous le pont" || m.AuthorOfficial {
+		t.Fatalf("accroche: %+v, %v", m, err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE users SET role = 'official' WHERE id = $1`, alice); err != nil {
+		t.Fatal(err)
+	}
+	if m, err := svc.GetByID(ctx, public, bob); err != nil || !m.AuthorOfficial {
+		t.Fatalf("badge GeoNote absent: %+v, %v", m, err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE users SET role = 'user' WHERE id = $1`, alice); err != nil {
+		t.Fatal(err)
+	}
+
 	checkMystery("", "???", 0)
 	checkMystery(bob, "???", 0)
 	checkMystery(alice, "secret #tag", 1)

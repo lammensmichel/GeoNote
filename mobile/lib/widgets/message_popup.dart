@@ -221,7 +221,8 @@ class _MessagePopupState extends State<MessagePopup> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(m.username,
+                              AuthorName(
+                                  message: m,
                                   style: const TextStyle(
                                       fontSize: 16, fontWeight: FontWeight.w600, color: GeoNoteTheme.text)),
                               Text(
@@ -260,6 +261,7 @@ class _MessagePopupState extends State<MessagePopup> {
                     if (locked)
                       _LockedBox(
                         radius: m.mysteryRadius,
+                        teaser: m.teaser,
                         unlocking: _unlocking,
                         onUnlock: _unlockMystery,
                       )
@@ -396,10 +398,11 @@ class _MessagePopupState extends State<MessagePopup> {
 
 class _LockedBox extends StatelessWidget {
   final int radius;
+  final String teaser;
   final bool unlocking;
   final VoidCallback onUnlock;
 
-  const _LockedBox({required this.radius, required this.unlocking, required this.onUnlock});
+  const _LockedBox({required this.radius, this.teaser = '', required this.unlocking, required this.onUnlock});
 
   @override
   Widget build(BuildContext context) {
@@ -412,6 +415,15 @@ class _LockedBox extends StatelessWidget {
           const SizedBox(height: 10),
           const Text('Note mystère',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: GeoNoteTheme.text)),
+          if (teaser.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              teaser,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 16, height: 22 / 16, fontStyle: FontStyle.italic, color: GeoNoteTheme.text),
+            ),
+          ],
           const SizedBox(height: 4),
           Text(
             'Approchez-vous à moins de $radius m pour la lire.',
