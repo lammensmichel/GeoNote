@@ -79,7 +79,8 @@ func (r *MessageRepo) GetVisible(ctx context.Context, messageID, viewerID string
 		        m.message_type, m.expires_at, m.mystery_radius, m.scheduled_at, m.unlocks_count,
 		        ($2::uuid IS NOT NULL AND EXISTS (
 		          SELECT 1 FROM message_unlocks mu
-		          WHERE mu.message_id = m.id AND mu.user_id = $2::uuid))
+		          WHERE mu.message_id = m.id AND mu.user_id = $2::uuid)),
+		        `+teaserColumn+`, `+officialColumn+`
 		 FROM messages m
 		 JOIN users u ON u.id = m.user_id
 		 WHERE m.id = $1::uuid
@@ -94,7 +95,7 @@ func (r *MessageRepo) GetVisible(ctx context.Context, messageID, viewerID string
 		&msg.Latitude, &msg.Longitude, &msg.Visibility, &msg.Hashtags,
 		&msg.LikesCount, &msg.CommentsCount, &msg.CreatedAt,
 		&msg.MessageType, &msg.ExpiresAt, &msg.MysteryRadius, &msg.ScheduledAt, &msg.UnlocksCount,
-		&unlocked,
+		&unlocked, &msg.Teaser, &msg.AuthorOfficial,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, ErrNotFound
