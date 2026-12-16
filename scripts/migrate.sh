@@ -306,7 +306,7 @@ case "$MODE" in
       if [[ "$code" != 0 ]]; then
         if [[ "$HIDE_URL" == 1 ]]; then
           echo "Erreur : $v a echoue, rien n'est garde de cette migration. Detail masque (journal public) : voir le code SQLSTATE ci-dessus, ou relancer a la main (docs/migrations.md)." >&2
-        else
+        elif [[ -n "$out" ]]; then
           printf '%s\n' "$out"
         fi
         exit "$code"

@@ -107,7 +107,9 @@ func (c *Checker) cached() (string, bool) {
 
 // query : une lecture de schema_migrations.
 func (c *Checker) query(ctx context.Context) string {
-	ctx, cancel := context.WithTimeout(ctx, StatusTimeout)
+	// Lecture partagee par les requetes en attente et gardee en cache :
+	// elle ne s'arrete pas si le client qui l'a lancee se deconnecte.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), StatusTimeout)
 	defer cancel()
 
 	rows, err := c.q.Query(ctx, `SELECT version FROM schema_migrations`)
