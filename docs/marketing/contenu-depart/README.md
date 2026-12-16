@@ -109,7 +109,7 @@ Quand un mystère tombe sur le point d'une note standard, il est décalé d'envi
 
 Écartés : mémorial de guerre d'Ixelles (Edith Cavell sur la liste des noms : une seule source de coordonnées, peut-être arrondie ; à remettre après contrôle sur une carte), monument De Coster (coordonnées arrondies, emplacement contradictoire), prison de Saint-Gilles (point au centre d'un très grand site), œuvres du campus VUB et statue de Verhaegen (aucune coordonnée par œuvre).
 
-Le style de l'hôtel de ville de Saint-Gilles n'est pas cité dans le mystère : la note standard dit « néo-Renaissance flamande », Waymarking dit « française ». À trancher avant l'import.
+Le style de l'hôtel de ville de Saint-Gilles n'est pas cité dans le mystère : la note standard dit « néo-Renaissance flamande », Waymarking dit « française ». **Réglé le 14/12** : néo-Renaissance française (voir « Retouches du 14/12 » ci-dessous).
 
 ## Retouches du 14/12 (relecture du directeur après #78)
 
@@ -119,3 +119,8 @@ Le style de l'hôtel de ville de Saint-Gilles n'est pas cité dans le mystère :
 - **Hôtel de ville de Saint-Gilles** : granit rose des Vosges et classement en 1988 confirmés par une 2e source, le dossier pédagogique d'urban.brussels ([Erfgoedklassen](https://www.erfgoedklassen.brussels/wp-content/uploads/2026/05/Het-stadhuis-van-Sint-Gillis-leraar.pdf)). Le même dossier tranche le style : **néo-Renaissance française** (Dumont voulait éviter le néo-flamand, déjà très présent à Bruxelles), comme Waymarking. La note standard est corrigée ; Wikipédia (EN) dit « néo-flamande ».
 - **Main au diplôme** : Gigi Warny, 1995, confirmé par [Wikipédia (Gigi Warny)](https://fr.wikipedia.org/wiki/Gigi_Warny) et [Statues Quo](https://statuesquo.blogspot.com/2019/06/la-main-au-diplome.html). Texte inchangé.
 - **Léon et Valérie** : Gigi Warny, installés en 1984, autour d'un livre ouvert, confirmé par [le MEF](https://lemef.be/fontaine/leon-et-valerie/) et [Wikipédia (Gigi Warny)](https://fr.wikipedia.org/wiki/Gigi_Warny). Texte inchangé.
+
+## Retouches du 16/12 (directeur)
+
+- **Maison Horta** : la note standard et la capsule ne disent plus « atelier », qui donnait la réponse du mystère NL voisin (« zijn atelier », à environ 67 m).
+- **Hôtel Hannon** (note NL) : « (1903-1904) » au lieu de « (gebouwd in 1903-1904), gebouwd voor », qui répétait « gebouwd ».
