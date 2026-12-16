@@ -93,8 +93,11 @@ ticket #72). Les fichiers SQL sont inclus dans le binaire
   (`pg_try_advisory_xact_lock`) : si plusieurs instances démarrent en même
   temps, une seule applique ; les autres n'attendent pas et démarrent
   aussitôt. `scripts/migrate.sh` prend le même verrou : le workflow et l'API
-  ne travaillent jamais en même temps (si l'API a été plus rapide, le
-  workflow échoue sur un doublon sans rien changer : le relancer). Le
+  ne travaillent jamais en même temps. Sous ce verrou, le script relit
+  `schema_migrations` : si l'API a été plus rapide, il affiche
+  `deja faite NNN_…` et passe à la suivante, sans erreur. `--baseline`
+  marque toutes ses versions en une seule transaction, sous le même verrou
+  (tout ou rien). Le
   verrou suit la transaction, donc il marche aussi avec l'URL du pooler
   Neon. La connexion utilisée est ensuite fermée (une migration qui change
   sa session ne touche pas les autres requêtes). En cas d'erreur, rien n'est
@@ -110,14 +113,21 @@ ticket #72). Les fichiers SQL sont inclus dans le binaire
   une manque, ou la table `schema_migrations` n'existe pas : dans ce cas,
   `--baseline` à la main, réservé à Michel) ou `inconnu` (lecture
   impossible ; la santé reste `ok`). Une lecture de `schema_migrations`
-  (un résultat `a_jour` est gardé 30 s par instance), aucun nom de table ou
-  de migration, aucune erreur dans la réponse.
+  à la fois par instance (un résultat `a_jour` est gardé 30 s, `en_attente`
+  et `inconnu` 5 s : une rafale sur `/health` ne prend pas tout le pool),
+  aucun nom de table ou de migration, aucune erreur dans la réponse.
 - Base à jour : une seule lecture de `schema_migrations`, aucun verrou.
 - Actif seulement en production : `VERCEL_ENV=production` sur Vercel
   (**jamais sur une preview** de branche, qui peut partager la base de
   production mais porte du code pas encore relu), ou `APP_ENV=production`
   hors Vercel. Pour le couper : `AUTO_MIGRATE=0` dans Vercel. En local il est
   coupé (Docker crée la base) ; `AUTO_MIGRATE=1` l'active.
+- **Attention :** `AUTO_MIGRATE=1` force l'activation partout où la variable
+  est posée. Dans Vercel, une variable posée sur *All Environments* vaut
+  aussi pour les previews de branche : une preview appliquerait alors ses
+  migrations pas encore relues sur la base de production. Ne pas poser
+  `AUTO_MIGRATE=1` sur Vercel (inutile : la production l'a par défaut) ; si
+  besoin, `AUTO_MIGRATE=0` seulement, sur *Production*.
 - Le rôle de `DATABASE_URL` doit pouvoir créer des tables (c'est le cas du
   rôle propriétaire Neon utilisé aujourd'hui).
 - Ce secours ne remplace pas la règle ci-dessous : une migration doit

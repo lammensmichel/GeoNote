@@ -488,14 +488,29 @@ func TestCheckerStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Horloge de test : « en_attente » est garde OtherTTL, on avance
+	// d'autant entre deux etapes.
+	clock := time.Now()
+	c.now = func() time.Time { return clock }
+	next := func() { clock = clock.Add(OtherTTL) }
+
 	if got := c.Status(ctx); got != SchemaPending {
 		t.Fatalf("base vide : %q, attendu %q", got, SchemaPending)
 	}
 	applyManually(t, pool, "014")
+	// Dans le delai, l'etat garde est rendu sans relire la base.
+	if got := c.Status(ctx); got != SchemaPending {
+		t.Fatalf("dans le delai : %q, attendu %q", got, SchemaPending)
+	}
+	next()
 	if got := c.Status(ctx); got != SchemaPending {
 		t.Fatalf("jusqu'a 014 : %q, attendu %q", got, SchemaPending)
 	}
 	applyManually(t, pool, "999", versionsUpTo(t, "014")...)
+	if got := c.Status(ctx); got != SchemaPending {
+		t.Fatalf("en_attente garde OtherTTL : %q", got)
+	}
+	next()
 	if got := c.Status(ctx); got != SchemaUpToDate {
 		t.Fatalf("a jour : %q, attendu %q", got, SchemaUpToDate)
 	}
@@ -503,19 +518,20 @@ func TestCheckerStatus(t *testing.T) {
 	if _, err := pool.Exec(ctx, `INSERT INTO schema_migrations (version) VALUES ('999_plus_tard')`); err != nil {
 		t.Fatal(err)
 	}
+	clock = clock.Add(UpToDateTTL)
 	if got := c.Status(ctx); got != SchemaUpToDate {
 		t.Fatalf("base plus recente : %q", got)
 	}
 
-	// « a_jour » est garde UpToDateTTL, puis relu.
+	// « a_jour » est garde UpToDateTTL (plus longtemps que OtherTTL), puis relu.
 	if _, err := pool.Exec(ctx, `DELETE FROM schema_migrations WHERE version LIKE '015_%'`); err != nil {
 		t.Fatal(err)
 	}
+	next()
 	if got := c.Status(ctx); got != SchemaUpToDate {
 		t.Fatalf("dans le delai du cache : %q", got)
 	}
-	later := time.Now().Add(UpToDateTTL + time.Second)
-	c.now = func() time.Time { return later }
+	clock = clock.Add(UpToDateTTL)
 	if got := c.Status(ctx); got != SchemaPending {
 		t.Fatalf("apres le cache : %q, attendu %q", got, SchemaPending)
 	}
