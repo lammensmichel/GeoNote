@@ -62,7 +62,7 @@ func TestRedisOptionsFastTimeouts(t *testing.T) {
 
 // clearEnv neutralise les variables lues par Load pour un test isole.
 func clearEnv(t *testing.T) {
-	for _, k := range []string{"VERCEL", "APP_ENV", "DATABASE_URL", "JWT_SECRET", "DB_MAX_CONNS", "CORS_ALLOWED_ORIGINS", "REDIS_URL", "KV_URL"} {
+	for _, k := range []string{"VERCEL", "APP_ENV", "DATABASE_URL", "JWT_SECRET", "DB_MAX_CONNS", "CORS_ALLOWED_ORIGINS", "REDIS_URL", "KV_URL", "AUTO_MIGRATE", "VERCEL_ENV"} {
 		t.Setenv(k, "")
 	}
 }
@@ -277,6 +277,32 @@ func TestSiteEnabled(t *testing.T) {
 	for _, c := range cases {
 		if got := siteEnabled(c.v, c.deployed); got != c.want {
 			t.Errorf("siteEnabled(%q, %v) = %v, want %v", c.v, c.deployed, got, c.want)
+		}
+	}
+}
+
+func TestAutoMigrate(t *testing.T) {
+	cases := []struct {
+		env  map[string]string
+		want bool
+	}{
+		{map[string]string{}, false},
+		{map[string]string{"VERCEL": "1", "VERCEL_ENV": "production"}, true},
+		{map[string]string{"VERCEL": "1", "VERCEL_ENV": "preview"}, false},
+		{map[string]string{"VERCEL": "1", "VERCEL_ENV": "development"}, false},
+		{map[string]string{"VERCEL": "1"}, false},
+		{map[string]string{"APP_ENV": "production"}, true},
+		{map[string]string{"VERCEL": "1", "VERCEL_ENV": "production", "AUTO_MIGRATE": "off"}, false},
+		{map[string]string{"VERCEL": "1", "VERCEL_ENV": "preview", "AUTO_MIGRATE": "1"}, true},
+		{map[string]string{"AUTO_MIGRATE": "1"}, true},
+	}
+	for _, c := range cases {
+		clearEnv(t)
+		for k, v := range c.env {
+			t.Setenv(k, v)
+		}
+		if got := Load().AutoMigrate; got != c.want {
+			t.Errorf("%v : AutoMigrate = %v, attendu %v", c.env, got, c.want)
 		}
 	}
 }
