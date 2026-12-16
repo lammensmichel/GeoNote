@@ -18,7 +18,9 @@ touche `backend/migrations/`. Il ne tourne jamais sur une pull request.
   (table, colonne…), un `CASCADE` hors clé étrangère, un `TYPE` dans un
   `ALTER TABLE`, un `COMMIT`/`BEGIN` hors corps de fonction,
   une fonction PostGIS comme `DropGeometryColumn`, `SET SCHEMA`,
-  `SET UNLOGGED`, un antislash (méta-commande psql) ou des guillemets `$tag$`,
+  `SET UNLOGGED`, un antislash (méta-commande psql), des guillemets `$tag$`
+  ou deux chaînes `'…'` séparées par un retour à la ligne (PostgreSQL les
+  colle : `'DEL'` + `'ETE'` = `'DELETE'`),
   **rien n'est appliqué**, le workflow passe en rouge (code 10) et la
   migration reste à Michel (à la main, plus bas). Le texte des chaînes `'…'`
   est vérifié lui aussi. Par prudence, ces mots sont refusés même dans le corps
@@ -70,6 +72,57 @@ touche `backend/migrations/`. Il ne tourne jamais sur une pull request.
 Si la base n'a encore aucune migration enregistrée, le script s'arrête et
 demande un `--baseline` : à faire une fois à la main (voir plus bas).
 
+### Secours : l'API applique ce qui manque au démarrage
+
+Tant que le secret ci-dessus manque (ou si le workflow ne tourne pas),
+l'API de production applique elle-même, à chaque démarrage d'une instance
+Vercel, les migrations **additives** qui manquent (`backend/internal/dbmigrate`,
+ticket #72). Les fichiers SQL sont inclus dans le binaire
+(`backend/migrations/embed.go`).
+
+- Mêmes règles que le workflow : même table `schema_migrations`, même
+  contrôle « additive » (copie en Go de `scripts/check-additive.sh`, testée
+  sur les mêmes cas et comparée au script en CI). **Une seule migration
+  refusée et rien n'est appliqué** ; elle reste à Michel, à la main.
+- Jamais les données de test (`002_seed_data`).
+- Base avec des tables mais aucune migration enregistrée : rien n'est fait
+  (il faut d'abord le `--baseline` à la main, plus bas). Une base **vide**
+  n'est pas créée non plus : 001 et 003 ne sont pas additives (`UPDATE` dans
+  un déclencheur), on la crée à la main.
+- Chaque migration a sa transaction, avec un verrou Postgres
+  (`pg_try_advisory_xact_lock`) : si plusieurs instances démarrent en même
+  temps, une seule applique ; les autres n'attendent pas et démarrent
+  aussitôt. `scripts/migrate.sh` prend le même verrou : le workflow et l'API
+  ne travaillent jamais en même temps (si l'API a été plus rapide, le
+  workflow échoue sur un doublon sans rien changer : le relancer). Le
+  verrou suit la transaction, donc il marche aussi avec l'URL du pooler
+  Neon. La connexion utilisée est ensuite fermée (une migration qui change
+  sa session ne touche pas les autres requêtes). En cas d'erreur, rien n'est
+  gardé de cette migration ; nouvel essai au démarrage suivant.
+- L'API démarre **toujours**, même après un refus ou une erreur. Le journal
+  Vercel montre une ligne `[migrations] …` : version appliquée, ou version
+  refusée et pourquoi, ou étape en erreur avec seulement le code SQLSTATE.
+  Jamais l'URL de la base ni le texte d'une erreur SQL.
+- **Vérifier sans les journaux** (ticket #80) : ouvrir
+  `https://geo-note-pi.vercel.app/api/v1/health`. Le champ `schema` vaut
+  `a_jour` (toutes les migrations incluses dans l'API sont enregistrées dans
+  `schema_migrations`, sans compter `002_seed_data`), `en_attente` (au moins
+  une manque, ou la table `schema_migrations` n'existe pas : dans ce cas,
+  `--baseline` à la main, réservé à Michel) ou `inconnu` (lecture
+  impossible ; la santé reste `ok`). Une lecture de `schema_migrations`
+  (un résultat `a_jour` est gardé 30 s par instance), aucun nom de table ou
+  de migration, aucune erreur dans la réponse.
+- Base à jour : une seule lecture de `schema_migrations`, aucun verrou.
+- Actif seulement en production : `VERCEL_ENV=production` sur Vercel
+  (**jamais sur une preview** de branche, qui peut partager la base de
+  production mais porte du code pas encore relu), ou `APP_ENV=production`
+  hors Vercel. Pour le couper : `AUTO_MIGRATE=0` dans Vercel. En local il est
+  coupé (Docker crée la base) ; `AUTO_MIGRATE=1` l'active.
+- Le rôle de `DATABASE_URL` doit pouvoir créer des tables (c'est le cas du
+  rôle propriétaire Neon utilisé aujourd'hui).
+- Ce secours ne remplace pas la règle ci-dessous : une migration doit
+  toujours laisser fonctionner le code déjà en ligne.
+
 ### Contenu de départ en production
 
 Le workflow manuel **Seed starter content (production)**
@@ -80,6 +133,58 @@ secret ; jamais en même temps que les migrations) lance
 Sans cocher *apply*, il vérifie seulement les fichiers ; avec *apply*, il
 importe (le relancer n'ajoute pas de doublon). Avant, le compte officiel doit
 avoir le rôle `official` (docs/contenu-depart.md).
+
+### Contenu de départ par migration (016, ticket #79)
+
+Voie de secours quand le secret manque : `016_contenu_depart.up.sql` contient
+les messages des 4 CSV de ville, en `INSERT` seulement. Elle passe donc par le
+même chemin que les autres migrations additives (workflow *Migrate
+production*, ou l'API au démarrage). Ce qu'elle fait :
+
+- Elle crée le compte officiel `GeoNote` **seulement si aucun compte n'a le
+  rôle `official`** : sans mot de passe (connexion refusée), adresse
+  `officiel@geonote.invalid` (domaine réservé, aucun courrier possible).
+  Si le nom ou l'adresse est déjà pris par un autre compte, rien n'est créé
+  et aucun message n'est inséré : il faut alors suivre docs/contenu-depart.md.
+- Les messages vont au plus ancien compte `official`. Mêmes valeurs que
+  l'import : publics, sans expiration, mystères à 50 m avec leur accroche.
+- Même règle de doublon que `seedcontent` (même auteur, même texte, même
+  point à 1 m près) : la relancer, ou lancer ensuite le workflow *Seed
+  starter content*, n'ajoute rien. Une capsule dont la date est passée au
+  moment de la migration est sautée.
+- Comme l'import, elle ne touche pas les compteurs de zone : les appareils
+  ouverts voient les messages au prochain rechargement.
+
+**Attention : 016 est notée « appliquée » même si elle n'a rien inséré**
+(nom `GeoNote` ou adresse déjà pris). `schema` = `a_jour` dans
+`GET /health` ne suffit donc pas. Contrôle, dans la console SQL de Neon :
+
+```sql
+SELECT count(*) FROM messages m JOIN users u ON u.id = m.user_id WHERE u.role = 'official';
+```
+
+0 = rien n'a été importé : suivre docs/contenu-depart.md (étapes 2 à 5).
+Sinon, comparer ce nombre aux messages des 4 CSV (moins les
+capsules dont la date était passée).
+
+**Régénérer 016 si les CSV changent avant la fusion** (jamais après) :
+
+```bash
+cd backend
+go run ./cmd/seedcontent -author GeoNote -emit-sql migrations/016_contenu_depart.up.sql \
+  ../docs/marketing/contenu-depart/*.csv
+```
+
+Les mêmes contrôles que l'import s'appliquent (une ligne fausse = rien
+n'est écrit) ; les fichiers de `a-relever/` sont refusés. Le fichier écrit
+doit passer `scripts/check-additive.sh` (l'outil le vérifie déjà) : un texte
+qui contient `\`, `$` ou un mot SQL refusé (`DELETE`, `UPDATE`, `DROP`…)
+ne peut pas passer par une migration et s'importe avec *Seed starter
+content*.
+
+**Après la fusion**, 016 ne change plus (une migration appliquée n'est
+jamais relue) : toute correction du contenu passe par `seedcontent`
+(docs/contenu-depart.md), jamais par une 016 modifiée.
 
 ## Production à la main (Neon)
 
