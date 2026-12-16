@@ -254,8 +254,10 @@ func TestRunFillsGap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Applied) != 2 || !strings.HasPrefix(res.Applied[0], "011_") || !strings.HasPrefix(res.Applied[1], "015_") {
-		t.Fatalf("appliquees = %v, attendu 011 puis 015", res.Applied)
+	// 011, puis 015 et les suivantes (016 : contenu de depart, #79).
+	want := append([]string{"011_user_blocks"}, versionsFrom(t, "015")...)
+	if strings.Join(res.Applied, ",") != strings.Join(want, ",") {
+		t.Fatalf("appliquees = %v, attendu %v", res.Applied, want)
 	}
 	for _, table := range []string{"user_blocks", "sponsored_campaigns", "advertisers"} {
 		var ok bool
@@ -436,7 +438,7 @@ func TestRunDoesNotWaitForLock(t *testing.T) {
 	_ = tx.Rollback(ctx)
 
 	res, err = Run(ctx, pool, migrations.Files, (&logs{}).printf)
-	if err != nil || len(res.Applied) != 1 || !strings.HasPrefix(res.Applied[0], "015_") {
+	if err != nil || strings.Join(res.Applied, ",") != strings.Join(versionsFrom(t, "015"), ",") {
 		t.Fatalf("apres le verrou : %+v, %v", res, err)
 	}
 }
