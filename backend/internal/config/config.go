@@ -67,7 +67,9 @@ type Config struct {
 	// manquent (internal/dbmigrate). Actif par defaut seulement en
 	// production : sur Vercel, VERCEL_ENV=production (jamais une preview
 	// de branche, qui peut partager la base mais porte du code non relu).
-	// AUTO_MIGRATE=0 le coupe, AUTO_MIGRATE=1 l'active ailleurs.
+	// AUTO_MIGRATE=0 le coupe, AUTO_MIGRATE=1 l'active ailleurs (aussi sur
+	// une preview Vercel si la variable vaut pour « All Environments » :
+	// ne jamais la poser a 1 sur Vercel, docs/migrations.md).
 	AutoMigrate bool
 }
 

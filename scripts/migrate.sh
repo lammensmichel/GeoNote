@@ -143,15 +143,23 @@ fi
 # d'erreur, rien n'est garde. lock_timeout : plutot echouer que bloquer l'API
 # derriere un verrou qui attend. Le verrou consultatif est celui de l'API
 # (backend/internal/dbmigrate, migrations au demarrage) : les deux ne
-# travaillent jamais en meme temps. Si l'API vient d'appliquer la meme
-# migration, ce script echoue (doublon) sans rien changer : le relancer.
+# travaillent jamais en meme temps. Sous ce verrou, schema_migrations est
+# relue : si l'API vient d'appliquer la meme migration, elle est sautee
+# (ligne SKIP_MARKER sur la sortie) au lieu de faire echouer le script.
+SKIP_MARKER="__migrate_sh_deja_appliquee__"
 apply_file() {
-  run_psql --single-transaction \
-    -c "SET LOCAL client_min_messages = warning;" \
-    -c "DO 'BEGIN PERFORM pg_advisory_xact_lock(7202612110072); END';" \
-    -c "SET LOCAL lock_timeout = '10s';" \
-    -f "$1" \
-    -c "INSERT INTO schema_migrations (version) VALUES ('$2');"
+  run_psql -1 -v mig_file="$1" -v mig_version="$2" -v skip_marker="$SKIP_MARKER" -f - <<'SQL'
+SET LOCAL client_min_messages = warning;
+SELECT pg_advisory_xact_lock(7202612110072) AS mig_lock \gset
+SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = :'mig_version') AS mig_done \gset
+\if :mig_done
+\echo :skip_marker
+\else
+SET LOCAL lock_timeout = '10s';
+\i :mig_file
+INSERT INTO schema_migrations (version) VALUES (:'mig_version');
+\endif
+SQL
 }
 
 query() {
@@ -233,6 +241,7 @@ case "$MODE" in
       exit 1
     fi
     seed_present="$(query "SELECT EXISTS (SELECT 1 FROM users WHERE email = 'alice@test.com');")"
+    to_mark=()
     for f in "${FILES[@]}"; do
       v="$(basename "$f" .up.sql)"
       if [[ "${v:0:3}" > "$BASELINE_UPTO" ]] || is_applied "$v"; then
@@ -242,9 +251,23 @@ case "$MODE" in
       if is_seed "$v" && [[ "$seed_present" != "t" ]]; then
         continue
       fi
-      query "INSERT INTO schema_migrations (version) VALUES ('$v') ON CONFLICT DO NOTHING;" >/dev/null
-      echo "  marque     $v"
+      to_mark+=("('$v')")
     done
+    # Une seule transaction, sous le verrou de l'API (dbmigrate) : tout ou
+    # rien, et jamais pendant qu'elle applique une migration. Les noms sont
+    # surs (verifies plus haut : ^[0-9]{3}_[a-z0-9_]+$).
+    if [[ ${#to_mark[@]} -gt 0 ]]; then
+      values="$(IFS=,; echo "${to_mark[*]}")"
+      marked="$(run_psql -A -t -1 \
+        -c "SELECT pg_advisory_xact_lock(7202612110072);" \
+        -c "INSERT INTO schema_migrations (version) VALUES $values ON CONFLICT DO NOTHING RETURNING version;")"
+      while IFS= read -r v; do
+        # La premiere ligne (vide) est le resultat du verrou.
+        if [[ "$v" =~ ^[0-9]{3}_ ]]; then
+          echo "  marque     $v"
+        fi
+      done <<<"$marked"
+    fi
     echo "Migrations jusqu'a $BASELINE_UPTO marquees comme appliquees. Lancez maintenant le script sans option pour la suite."
     ;;
 
@@ -278,15 +301,23 @@ case "$MODE" in
         continue
       fi
       echo "  application $v"
-      if [[ "$HIDE_URL" == 1 ]]; then
-        code=0
-        apply_file "$f" "$v" >/dev/null || code=$?
-        if [[ "$code" != 0 ]]; then
+      code=0
+      out="$(apply_file "$f" "$v")" || code=$?
+      if [[ "$code" != 0 ]]; then
+        if [[ "$HIDE_URL" == 1 ]]; then
           echo "Erreur : $v a echoue, rien n'est garde de cette migration. Detail masque (journal public) : voir le code SQLSTATE ci-dessus, ou relancer a la main (docs/migrations.md)." >&2
-          exit "$code"
+        else
+          printf '%s\n' "$out"
         fi
-      else
-        apply_file "$f" "$v"
+        exit "$code"
+      fi
+      if grep -qxF "$SKIP_MARKER" <<<"$out"; then
+        echo "  deja faite $v (appliquee entre-temps par l'API, ignoree)"
+        continue
+      fi
+      # Journal public : rien de ce que la migration affiche (lignes lues).
+      if [[ "$HIDE_URL" != 1 ]] && [[ -n "$out" ]]; then
+        printf '%s\n' "$out"
       fi
       count=$((count + 1))
     done
