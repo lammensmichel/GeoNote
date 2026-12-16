@@ -141,10 +141,14 @@ fi
 
 # Applique un fichier et l'enregistre dans une seule transaction : en cas
 # d'erreur, rien n'est garde. lock_timeout : plutot echouer que bloquer l'API
-# derriere un verrou qui attend.
+# derriere un verrou qui attend. Le verrou consultatif est celui de l'API
+# (backend/internal/dbmigrate, migrations au demarrage) : les deux ne
+# travaillent jamais en meme temps. Si l'API vient d'appliquer la meme
+# migration, ce script echoue (doublon) sans rien changer : le relancer.
 apply_file() {
   run_psql --single-transaction \
     -c "SET LOCAL client_min_messages = warning;" \
+    -c "DO 'BEGIN PERFORM pg_advisory_xact_lock(7202612110072); END';" \
     -c "SET LOCAL lock_timeout = '10s';" \
     -f "$1" \
     -c "INSERT INTO schema_migrations (version) VALUES ('$2');"
