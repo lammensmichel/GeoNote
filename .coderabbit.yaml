@@ -1,0 +1,38 @@
+# CodeRabbit : 2e relecteur IA des pull requests de GeoNote.
+# Il complète la relecture du directeur, il ne la remplace pas.
+# Le dépôt a moins de 10 étoiles : les agents lancent la relecture en commentant « @coderabbitai review ».
+language: fr-FR
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!**/*.lock"
+    - "!mobile/pubspec.lock"
+    - "!backend/go.sum"
+    - "!docs/marketing/**/*.csv"
+  path_instructions:
+    - path: "backend/**/*.go"
+      instructions: >-
+        API Go (chi, pgx) déployée sur Vercel : plusieurs instances tournent en parallèle, donc aucun état partagé en mémoire
+        (limiteur, anti-spam, cache passent par Redis). Vérifie l'injection SQL, les fuites de données (seuls les messages
+        publics sont visibles des autres), le texte d'un mystère jamais renvoyé hors du rayon, les erreurs non gérées,
+        les requêtes lentes sur PostGIS et la charge sur Redis (offre gratuite Upstash : 500 000 commandes/mois).
+    - path: "backend/migrations/**/*.sql"
+      instructions: >-
+        Les migrations sont appliquées automatiquement en production. Elles doivent être additives et idempotentes
+        (IF NOT EXISTS, pas de DROP, DELETE, TRUNCATE ni UPDATE de masse). Une migration existante ne doit jamais être modifiée.
+    - path: "mobile/**/*.dart"
+      instructions: >-
+        Appli Flutter (web + Android + iOS). Tous les textes visibles passent par les traductions FR/NL/EN.
+        Vérifie la gestion des erreurs réseau, les fuites de mémoire (controllers non libérés) et l'accessibilité.
+    - path: "**/*.md"
+      instructions: "Le dépôt est public : aucun secret, aucune donnée personnelle, aucun nom de prospect ni chiffre commercial."
+chat:
+  auto_reply: true
