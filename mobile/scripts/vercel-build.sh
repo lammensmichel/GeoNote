@@ -7,6 +7,8 @@ set -euo pipefail
 FLUTTER_VERSION="3.50.1"
 FLUTTER_DIR="${FLUTTER_DIR:-$HOME/flutter-$FLUTTER_VERSION}"
 API_URL="${API_URL:-https://geo-note-pi.vercel.app/api/v1}"
+# Adresse de l'appli dans les liens « Partager » (/n/<id>, #66).
+APP_URL="${APP_URL:-https://geonote-web-nine.vercel.app}"
 # Domaine de connexion Firebase (meme site que l'appli, voir vercel.json).
 FIREBASE_AUTH_DOMAIN="${FIREBASE_AUTH_DOMAIN:-geonote-b77a6.firebaseapp.com}"
 
@@ -19,4 +21,4 @@ flutter --disable-analytics >/dev/null 2>&1 || true
 flutter config --no-analytics >/dev/null 2>&1 || true
 flutter --version
 flutter pub get
-flutter build web --release --dart-define=API_URL="$API_URL" --dart-define=FIREBASE_AUTH_DOMAIN="$FIREBASE_AUTH_DOMAIN"
+flutter build web --release --dart-define=API_URL="$API_URL" --dart-define=FIREBASE_AUTH_DOMAIN="$FIREBASE_AUTH_DOMAIN" --dart-define=APP_URL="$APP_URL"

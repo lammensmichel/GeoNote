@@ -14,11 +14,13 @@ import '../providers/events_provider.dart';
 import '../providers/messages_provider.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
+import '../services/share_link.dart';
 import '../services/zone_watcher.dart';
 import '../widgets/auth_buttons.dart';
 import '../widgets/create_sheet.dart';
 import '../widgets/message_popup.dart';
 import '../widgets/nearby_banner.dart';
+import '../widgets/note_gone_dialog.dart';
 import '../widgets/search_bar_widget.dart';
 import '../widgets/ui.dart';
 
@@ -64,6 +66,10 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   /// Filtre par sujet (choisi dans la recherche).
   String? _hashtag;
 
+  /// L'appli web a ete ouverte par un lien de note (`/n/<id>`) : la carte
+  /// reste sur cette note au lieu de suivre ma position.
+  bool _followShared = false;
+
   static const double _minReloadDistanceMeters = 100;
   static const Duration _minReloadInterval = Duration(seconds: 5);
 
@@ -71,6 +77,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final shared = takePendingSharedNote();
+    if (shared != null) {
+      _followShared = true;
+      _openSharedNote(shared);
+    }
     _initLocation();
     if (widget.active) _zoneWatcher.start();
   }
@@ -108,7 +119,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _initLocation() async {
+  /// [recenter] : bouton « Ma position », qui recentre toujours, meme
+  /// quand la carte a ete ouverte sur une note partagee.
+  Future<void> _initLocation({bool recenter = false}) async {
     LatLng? location;
     try {
       location = await LocationService.getCurrentLocation().timeout(const Duration(seconds: 10));
@@ -116,13 +129,19 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       location = null;
     }
     if (!mounted) return;
-    if (location != null) {
+    // Ouverte par un lien : ma position (souvent connue apres la note)
+    // ne deplace pas la carte.
+    final stayOnShared = _followShared && !recenter;
+    if (recenter) _followShared = false;
+    if (location != null && stayOnShared) {
+      setState(() => _myLocation = location);
+    } else if (location != null) {
       setState(() {
         _center = location!;
         _myLocation = location;
       });
       _mapController.move(location, 15);
-    } else if (_myLocation == null) {
+    } else if (_myLocation == null && !stayOnShared) {
       showToast(context, 'Position indisponible : la carte est centrée sur Bruxelles.');
     }
     final first = _firstLoad;
@@ -130,8 +149,45 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final center = _center;
     await _forceLoadMessages();
     // Seulement si la personne n'a pas bouge la carte entre-temps.
-    if (!mounted || !first || _center != center) return;
+    if (!mounted || !first || _center != center || stayOnShared) return;
     if (context.read<MessagesProvider>().map.nobodyHere) _showAllNotes();
+  }
+
+  /// Lien partage (#66) : centre la carte sur la note et affiche sa fiche,
+  /// sans compte. Note introuvable : « Cette note a disparu », et la carte
+  /// revient a ma position.
+  Future<void> _openSharedNote(String id) async {
+    Message? note;
+    try {
+      note = await _api.getMessage(id);
+    } catch (_) {
+      if (!mounted) return;
+      _backToMyLocation();
+      showToast(context, "La note n'a pas pu être chargée. Vérifiez votre connexion.");
+      return;
+    }
+    if (!mounted) return;
+    if (note == null) {
+      _backToMyLocation();
+      await showNoteGoneDialog(context);
+      return;
+    }
+    final position = LatLng(note.latitude, note.longitude);
+    setState(() => _center = position);
+    _select(note);
+    _mapController.move(position, 16);
+    _forceLoadMessages();
+  }
+
+  /// Lien partage sans note a montrer : la carte revient a ma position si
+  /// elle est deja connue (sinon _initLocation s'en charge).
+  void _backToMyLocation() {
+    _followShared = false;
+    final me = _myLocation;
+    if (me == null) return;
+    setState(() => _center = me);
+    _mapController.move(me, 15);
+    _forceLoadMessages();
   }
 
   /// Dezoome pour montrer toutes les notes d'une recherche elargie.
@@ -452,7 +508,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                             iconColor: GeoNoteTheme.accent,
                             size: 48,
                             shadow: true,
-                            onPressed: _initLocation,
+                            onPressed: () => _initLocation(recenter: true),
                           ),
                           const SizedBox(height: 10),
                           RoundIconButton(

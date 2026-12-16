@@ -198,6 +198,20 @@ class ApiService {
     return list.map((e) => Message.fromJson(e as Map<String, dynamic>)).toList();
   }
 
+  /// Une note ouverte depuis un lien partage (`/n/<id>`). null quand elle
+  /// n'existe plus ou n'est pas visible : l'API repond 404 dans tous ces
+  /// cas, sans dire pourquoi.
+  Future<Message?> getMessage(String id) async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/messages/${Uri.encodeComponent(id)}'),
+      headers: _headers,
+    );
+    if (response.statusCode == 404) return null;
+    _checkError(response);
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    return Message.fromJson(body['data']['message'] as Map<String, dynamic>);
+  }
+
   // ---- Mystery unlock ----
 
   Future<Map<String, dynamic>> unlockMystery(String messageId, double lat, double lng) async {

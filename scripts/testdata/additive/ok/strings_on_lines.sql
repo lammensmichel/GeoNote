@@ -1,0 +1,4 @@
+CREATE TABLE t (a TEXT, b TEXT);
+INSERT INTO t VALUES ('a',
+'b');
+COMMENT ON TABLE t IS 'x';

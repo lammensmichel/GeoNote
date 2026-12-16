@@ -3,9 +3,9 @@ name: Migrations CI
 on:
   push:
     branches: [main]
-    paths: ['backend/migrations/**', 'backend/internal/repository/**', 'backend/internal/service/**', 'backend/cmd/seedcontent/**', 'backend/internal/seedcontent/**', 'backend/internal/model/**', 'backend/go.mod', 'backend/go.sum', 'scripts/migrate.sh', 'scripts/check-additive.sh', 'scripts/check-additive_test.sh', 'scripts/migrate-hide-url_test.sh', 'scripts/testdata/**', '.github/workflows/migrations-ci.yml', '.github/workflows/migrate-prod.yml', 'Makefile']
+    paths: ['backend/migrations/**', 'backend/internal/repository/**', 'backend/internal/service/**', 'backend/cmd/seedcontent/**', 'backend/internal/seedcontent/**', 'backend/internal/model/**', 'backend/internal/dbmigrate/**', 'backend/go.mod', 'backend/go.sum', 'scripts/migrate.sh', 'scripts/check-additive.sh', 'scripts/check-additive_test.sh', 'scripts/migrate-hide-url_test.sh', 'scripts/testdata/**', '.github/workflows/migrations-ci.yml', '.github/workflows/migrate-prod.yml', 'Makefile']
   pull_request:
-    paths: ['backend/migrations/**', 'backend/internal/repository/**', 'backend/internal/service/**', 'backend/cmd/seedcontent/**', 'backend/internal/seedcontent/**', 'backend/internal/model/**', 'backend/go.mod', 'backend/go.sum', 'scripts/migrate.sh', 'scripts/check-additive.sh', 'scripts/check-additive_test.sh', 'scripts/migrate-hide-url_test.sh', 'scripts/testdata/**', '.github/workflows/migrations-ci.yml', '.github/workflows/migrate-prod.yml', 'Makefile']
+    paths: ['backend/migrations/**', 'backend/internal/repository/**', 'backend/internal/service/**', 'backend/cmd/seedcontent/**', 'backend/internal/seedcontent/**', 'backend/internal/model/**', 'backend/internal/dbmigrate/**', 'backend/go.mod', 'backend/go.sum', 'scripts/migrate.sh', 'scripts/check-additive.sh', 'scripts/check-additive_test.sh', 'scripts/migrate-hide-url_test.sh', 'scripts/testdata/**', '.github/workflows/migrations-ci.yml', '.github/workflows/migrate-prod.yml', 'Makefile']
 
 jobs:
   migrate:
@@ -88,7 +88,8 @@ jobs:
             -c "SELECT count(*) FROM detect_events(48.8566, 2.3522, 5000);"
 
       # Tests Go qui ont besoin de PostGIS (sautes ailleurs) : acces aux
-      # messages, agregats publics, import du contenu de depart.
+      # messages, agregats publics, import du contenu de depart, migrations
+      # au demarrage de l'API (bases temporaires creees et supprimees).
       - uses: actions/setup-go@v5
         with:
           go-version: '1.22'
@@ -98,4 +99,4 @@ jobs:
         working-directory: backend
         env:
           GEONOTE_POSTGIS_TEST_URL: ${{ env.DATABASE_URL }}
-        run: go test -count=1 ./internal/repository/ ./internal/service/ ./cmd/seedcontent/
+        run: go test -count=1 -race ./internal/repository/ ./internal/service/ ./cmd/seedcontent/ ./internal/dbmigrate/

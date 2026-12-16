@@ -10,6 +10,7 @@ import 'providers/events_provider.dart';
 import 'providers/messages_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/welcome_screen.dart';
+import 'services/share_link.dart';
 import 'widgets/ui.dart';
 
 Future<void> main() async {
@@ -24,6 +25,8 @@ Future<void> main() async {
       // La connexion Google reessaiera au clic ; le reste de l'appli marche.
     }
   }
+  // Lien partage `/n/<id>` (#66) : la carte ouvrira cette note.
+  if (kIsWeb) setPendingSharedNote(sharedNoteIdFrom(Uri.base));
   runApp(const GeoNoteApp());
 }
 
@@ -69,7 +72,10 @@ class _AuthGateState extends State<_AuthGate> {
   }
 
   Future<void> _init() async {
-    await context.read<AuthProvider>().init();
+    final auth = context.read<AuthProvider>();
+    await auth.init();
+    // Une note partagee s'ouvre sans compte : on entre en invite.
+    if (hasPendingSharedNote && !auth.isLoggedIn && !auth.isGuest) auth.continueAsGuest();
     if (mounted) setState(() => _ready = true);
   }
 
