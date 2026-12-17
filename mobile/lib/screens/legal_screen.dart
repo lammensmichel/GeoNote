@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../config/theme.dart';
+import '../l10n/app_localizations.dart';
 import '../widgets/ui.dart';
 
 /// Les deux textes legaux (brouillons dans `assets/legal/`, voir
@@ -74,9 +75,10 @@ Future<void> openLegal(BuildContext context, {LegalDoc doc = LegalDoc.terms}) {
 
 /// Bouton « Lire les conditions… » place sous les cases de consentement.
 class LegalLinkButton extends StatelessWidget {
-  final String label;
+  /// Texte du bouton ; par defaut « Lire les conditions… » dans la langue de l'appli.
+  final String? label;
 
-  const LegalLinkButton({super.key, this.label = 'Lire les conditions et la politique de confidentialité'});
+  const LegalLinkButton({super.key, this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -89,7 +91,7 @@ class LegalLinkButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8),
         ),
         child: Text(
-          label,
+          label ?? AppLocalizations.of(context).legalReadLink,
           style: const TextStyle(fontSize: 14, decoration: TextDecoration.underline),
         ),
       ),
@@ -98,25 +100,34 @@ class LegalLinkButton extends StatelessWidget {
 }
 
 /// Ecran « Conditions et confidentialité » : deux onglets, trois langues.
-/// L'appli n'est qu'en francais pour l'instant : le francais est affiche
-/// par defaut, le neerlandais et l'anglais sont a un tap.
+/// Le texte s'ouvre dans la langue de l'appli (ou [initialLanguage]) ;
+/// les deux autres langues sont a un tap.
 class LegalScreen extends StatefulWidget {
   final LegalDoc initialDoc;
-  final String initialLanguage;
+  final String? initialLanguage;
 
-  const LegalScreen({super.key, this.initialDoc = LegalDoc.terms, this.initialLanguage = 'fr'});
+  const LegalScreen({super.key, this.initialDoc = LegalDoc.terms, this.initialLanguage});
 
   @override
   State<LegalScreen> createState() => _LegalScreenState();
 }
 
 class _LegalScreenState extends State<LegalScreen> {
-  late String _lang =
-      legalLanguages.contains(widget.initialLanguage) ? widget.initialLanguage : legalLanguages.first;
+  String? _lang;
   final Map<String, Future<List<LegalBlock>>> _cache = {};
 
-  Future<List<LegalBlock>> _load(LegalDoc doc) {
-    final path = legalAssetPath(doc, _lang);
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Choisie une seule fois : ensuite, c'est la puce touchee qui compte.
+    if (_lang == null) {
+      final wanted = widget.initialLanguage ?? Localizations.localeOf(context).languageCode;
+      _lang = legalLanguages.contains(wanted) ? wanted : 'en';
+    }
+  }
+
+  Future<List<LegalBlock>> _load(LegalDoc doc, String lang) {
+    final path = legalAssetPath(doc, lang);
     return _cache.putIfAbsent(
       path,
       () => DefaultAssetBundle.of(context).loadString(path).then(parseLegalMarkdown),
@@ -125,6 +136,8 @@ class _LegalScreenState extends State<LegalScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final lang = _lang!;
     return DefaultTabController(
       length: LegalDoc.values.length,
       initialIndex: widget.initialDoc.index,
@@ -133,14 +146,14 @@ class _LegalScreenState extends State<LegalScreen> {
         appBar: AppBar(
           backgroundColor: Colors.white,
           leading: const BackButton(),
-          title: const Text('Conditions et confidentialité'),
-          bottom: const TabBar(
+          title: Text(t.legalTitle),
+          bottom: TabBar(
             labelColor: GeoNoteTheme.text,
             unselectedLabelColor: GeoNoteTheme.textSecondary,
             indicatorColor: GeoNoteTheme.accent,
             tabs: [
-              Tab(text: 'Confidentialité'),
-              Tab(text: 'Conditions'),
+              Tab(text: t.legalTabPrivacy),
+              Tab(text: t.legalTabTerms),
             ],
           ),
         ),
@@ -153,11 +166,11 @@ class _LegalScreenState extends State<LegalScreen> {
                 child: Wrap(
                   spacing: 8,
                   children: [
-                    for (final lang in legalLanguages)
+                    for (final code in legalLanguages)
                       ChoiceChip(
-                        label: Text(lang.toUpperCase()),
-                        selected: _lang == lang,
-                        onSelected: (_) => setState(() => _lang = lang),
+                        label: Text(code.toUpperCase()),
+                        selected: _lang == code,
+                        onSelected: (_) => setState(() => _lang = code),
                       ),
                   ],
                 ),
@@ -167,14 +180,14 @@ class _LegalScreenState extends State<LegalScreen> {
                   children: [
                     for (final doc in LegalDoc.values)
                       FutureBuilder<List<LegalBlock>>(
-                        key: ValueKey('${doc.name}-$_lang'),
-                        future: _load(doc),
+                        key: ValueKey('${doc.name}-$lang'),
+                        future: _load(doc, lang),
                         builder: (context, snapshot) {
                           if (snapshot.hasError) {
-                            return const Center(
+                            return Center(
                               child: Padding(
-                                padding: EdgeInsets.all(24),
-                                child: Text('Texte indisponible pour le moment.'),
+                                padding: const EdgeInsets.all(24),
+                                child: Text(t.legalUnavailable),
                               ),
                             );
                           }

@@ -18,6 +18,13 @@ type MessageRepo struct {
 	pool *pgxpool.Pool
 }
 
+// SQL expressions for the two columns added by migration 014, with m =
+// messages and u = users. The teaser is only sent for mystery messages.
+const (
+	teaserColumn   = `COALESCE(CASE WHEN m.message_type = 'mystery' THEN m.teaser END, '')`
+	officialColumn = `(u.role = 'official')`
+)
+
 func NewMessageRepo(pool *pgxpool.Pool) *MessageRepo {
 	return &MessageRepo{pool: pool}
 }
@@ -70,7 +77,8 @@ func (r *MessageRepo) Create(ctx context.Context, userID string, req model.Creat
 		 SELECT ins.id, ins.user_id, u.username, ins.content,
 		        ST_Y(ins.location) AS latitude, ST_X(ins.location) AS longitude,
 		        ins.visibility, ins.hashtags, ins.likes_count, ins.comments_count, ins.created_at,
-		        ins.message_type, ins.expires_at, ins.mystery_radius, ins.scheduled_at, ins.unlocks_count
+		        ins.message_type, ins.expires_at, ins.mystery_radius, ins.scheduled_at, ins.unlocks_count,
+		        `+officialColumn+`
 		 FROM ins JOIN users u ON ins.user_id = u.id`,
 		userID, strings.TrimSpace(req.Content), req.Latitude, req.Longitude, vis, hashtags,
 		msgType, expiresAt, mysteryRadius, scheduledAt,
@@ -78,6 +86,7 @@ func (r *MessageRepo) Create(ctx context.Context, userID string, req model.Creat
 		&msg.ID, &msg.UserID, &msg.Username, &msg.Content, &msg.Latitude, &msg.Longitude,
 		&msg.Visibility, &msg.Hashtags, &msg.LikesCount, &msg.CommentsCount, &msg.CreatedAt,
 		&msg.MessageType, &msg.ExpiresAt, &msg.MysteryRadius, &msg.ScheduledAt, &msg.UnlocksCount,
+		&msg.AuthorOfficial,
 	)
 	if err != nil {
 		return nil, err
@@ -86,17 +95,23 @@ func (r *MessageRepo) Create(ctx context.Context, userID string, req model.Creat
 }
 
 func (r *MessageRepo) GetNearby(ctx context.Context, q model.NearbyQuery) ([]model.Message, error) {
-	var userIDParam interface{}
-	if q.UserID != "" {
-		userIDParam = q.UserID
-	}
-
+	// Notes of people the viewer blocked (or who blocked the viewer) are
+	// dropped here, after the SQL function: the map may then show a few less
+	// than q.Limit notes, which is fine and keeps get_nearby_messages unchanged.
 	rows, err := r.pool.Query(ctx,
-		`SELECT id, user_id, username, content, latitude, longitude,
-		        visibility, hashtags, likes_count, comments_count, created_at, distance_meters,
-		        message_type, expires_at, mystery_radius, scheduled_at, unlocks_count
-		 FROM get_nearby_messages($1, $2, $3, $4, $5)`,
-		q.Latitude, q.Longitude, q.Radius, q.Limit, userIDParam,
+		// The SQL function keeps its columns (no migration needed); the
+		// teaser and the author role come from two primary-key joins on at
+		// most `limit` rows.
+		`SELECT n.id, n.user_id, n.username, n.content, n.latitude, n.longitude,
+		        n.visibility, n.hashtags, n.likes_count, n.comments_count, n.created_at, n.distance_meters,
+		        n.message_type, n.expires_at, n.mystery_radius, n.scheduled_at, n.unlocks_count,
+		        `+teaserColumn+`, `+officialColumn+`
+		 FROM get_nearby_messages($1, $2, $3, $4, $5) n
+		 JOIN messages m ON m.id = n.id
+		 JOIN users u ON u.id = n.user_id
+		 WHERE NOT `+blockedBetween("$5::uuid", "n.user_id")+`
+		 ORDER BY n.distance_meters`,
+		q.Latitude, q.Longitude, q.Radius, q.Limit, nullableUUID(q.UserID),
 	)
 	if err != nil {
 		return nil, err
@@ -112,6 +127,7 @@ func (r *MessageRepo) GetNearby(ctx context.Context, q model.NearbyQuery) ([]mod
 			&m.Latitude, &m.Longitude, &m.Visibility, &m.Hashtags,
 			&m.LikesCount, &m.CommentsCount, &m.CreatedAt, &dist,
 			&m.MessageType, &m.ExpiresAt, &m.MysteryRadius, &m.ScheduledAt, &m.UnlocksCount,
+			&m.Teaser, &m.AuthorOfficial,
 		); err != nil {
 			return nil, err
 		}
@@ -159,17 +175,29 @@ func (r *MessageRepo) Delete(ctx context.Context, id, userID string) (*MessagePl
 	return &d, nil
 }
 
-func (r *MessageRepo) GetByUser(ctx context.Context, userID string) ([]model.Message, error) {
+// GetByUser lists the messages of userID as seen by viewerID ("" = not
+// signed in). With publicOnly (anyone but the author), only what the map
+// would show to everyone is returned: public, not hidden by moderation, not
+// expired, capsule already revealed. Nothing is returned when the viewer and
+// the author blocked each other.
+func (r *MessageRepo) GetByUser(ctx context.Context, userID, viewerID string, publicOnly bool) ([]model.Message, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT m.id, m.user_id, u.username, m.content,
 		        ST_Y(m.location) AS latitude, ST_X(m.location) AS longitude,
 		        m.visibility, m.hashtags, m.likes_count, m.comments_count, m.created_at,
-		        m.message_type, m.expires_at, m.mystery_radius, m.scheduled_at, m.unlocks_count
+		        m.message_type, m.expires_at, m.mystery_radius, m.scheduled_at, m.unlocks_count,
+		        `+teaserColumn+`, `+officialColumn+`
 		 FROM messages m
 		 JOIN users u ON m.user_id = u.id
 		 WHERE m.user_id = $1
+		   AND (NOT $2::boolean OR (
+		        m.visibility = 'public'
+		    AND NOT m.is_hidden
+		    AND (m.expires_at IS NULL OR m.expires_at > NOW())
+		    AND (m.scheduled_at IS NULL OR m.scheduled_at <= NOW())))
+		   AND NOT `+blockedBetween("$3::uuid", "m.user_id")+`
 		 ORDER BY m.created_at DESC`,
-		userID,
+		userID, publicOnly, nullableUUID(viewerID),
 	)
 	if err != nil {
 		return nil, err
@@ -184,6 +212,7 @@ func (r *MessageRepo) GetByUser(ctx context.Context, userID string) ([]model.Mes
 			&m.Latitude, &m.Longitude, &m.Visibility, &m.Hashtags,
 			&m.LikesCount, &m.CommentsCount, &m.CreatedAt,
 			&m.MessageType, &m.ExpiresAt, &m.MysteryRadius, &m.ScheduledAt, &m.UnlocksCount,
+			&m.Teaser, &m.AuthorOfficial,
 		); err != nil {
 			return nil, err
 		}
@@ -293,6 +322,8 @@ func (r *MessageRepo) SearchByHashtag(ctx context.Context, hashtag string, limit
 	err := r.pool.QueryRow(ctx,
 		`SELECT COUNT(*) FROM messages
 		 WHERE $1 = ANY(hashtags)
+		   AND visibility = 'public' AND NOT is_hidden
+		   AND message_type <> 'mystery'
 		   AND (expires_at IS NULL OR expires_at > NOW())
 		   AND (scheduled_at IS NULL OR scheduled_at <= NOW())`,
 		tag,
@@ -306,10 +337,13 @@ func (r *MessageRepo) SearchByHashtag(ctx context.Context, hashtag string, limit
 		`SELECT m.id, m.user_id, u.username, m.content,
 		        ST_Y(m.location) AS latitude, ST_X(m.location) AS longitude,
 		        m.visibility, m.hashtags, m.likes_count, m.comments_count, m.created_at,
-		        m.message_type, m.expires_at, m.mystery_radius, m.scheduled_at, m.unlocks_count
+		        m.message_type, m.expires_at, m.mystery_radius, m.scheduled_at, m.unlocks_count,
+		        `+teaserColumn+`, `+officialColumn+`
 		 FROM messages m
 		 JOIN users u ON m.user_id = u.id
 		 WHERE $1 = ANY(m.hashtags)
+		   AND m.visibility = 'public' AND NOT m.is_hidden
+		   AND m.message_type <> 'mystery'
 		   AND (m.expires_at IS NULL OR m.expires_at > NOW())
 		   AND (m.scheduled_at IS NULL OR m.scheduled_at <= NOW())
 		 ORDER BY m.created_at DESC
@@ -329,6 +363,7 @@ func (r *MessageRepo) SearchByHashtag(ctx context.Context, hashtag string, limit
 			&m.Latitude, &m.Longitude, &m.Visibility, &m.Hashtags,
 			&m.LikesCount, &m.CommentsCount, &m.CreatedAt,
 			&m.MessageType, &m.ExpiresAt, &m.MysteryRadius, &m.ScheduledAt, &m.UnlocksCount,
+			&m.Teaser, &m.AuthorOfficial,
 		); err != nil {
 			return nil, 0, err
 		}
@@ -342,7 +377,9 @@ func (r *MessageRepo) GetPopularHashtags(ctx context.Context, limit int) ([]mode
 	rows, err := r.pool.Query(ctx,
 		`SELECT tag, COUNT(*) AS cnt
 		 FROM messages, unnest(hashtags) AS tag
-		 WHERE (expires_at IS NULL OR expires_at > NOW())
+		 WHERE visibility = 'public' AND NOT is_hidden
+		   AND message_type <> 'mystery'
+		   AND (expires_at IS NULL OR expires_at > NOW())
 		   AND (scheduled_at IS NULL OR scheduled_at <= NOW())
 		 GROUP BY tag
 		 ORDER BY cnt DESC

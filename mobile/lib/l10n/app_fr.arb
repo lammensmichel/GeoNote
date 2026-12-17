@@ -1,0 +1,55 @@
+{
+  "@@locale": "fr",
+
+  "welcomeTagline": "Laissez un mot là où vous êtes. Découvrez ceux des autres autour de vous.",
+  "welcomeGuest": "Regarder d'abord, sans compte",
+  "welcomeConsent": "En continuant, vous acceptez les conditions et la politique de confidentialité.",
+
+  "authContinueApple": "Continuer avec Apple",
+  "authContinueGoogle": "Continuer avec Google",
+  "authContinueFacebook": "Continuer avec Facebook",
+  "authContinueEmail": "Continuer avec un e-mail",
+  "authErrorNoServer": "Pas de connexion au serveur. Réessayez.",
+  "authErrorGoogleDisabled": "La connexion Google n'est pas encore disponible.",
+  "authErrorInvalidToken": "Google n'a pas pu confirmer votre identité. Réessayez.",
+  "authErrorEmailInUse": "Un compte GeoNote existe déjà avec cet e-mail. Connectez-vous avec votre e-mail et votre mot de passe.",
+  "authErrorEmailRequired": "Votre compte Google ne fournit pas d'adresse e-mail.",
+  "authErrorConsentRequired": "Acceptez les conditions et confirmez avoir 16 ans ou plus pour créer votre compte.",
+
+  "consentTitle": "Créer votre compte",
+  "consentAge": "J'ai 16 ans ou plus",
+  "consentTerms": "J'accepte les conditions d'utilisation et la politique de confidentialité",
+  "consentCreate": "Créer mon compte",
+
+  "commonCancel": "Annuler",
+  "commonSoon": "Bientôt disponible",
+
+  "navMain": "Navigation principale",
+  "navMap": "Carte",
+  "navNearby": "Autour",
+  "navActivity": "Activité",
+  "navMe": "Moi",
+  "navCompose": "Écrire une note",
+
+  "settingsTitle": "Réglages",
+  "settingsBadges": "Ma série et mes badges",
+  "settingsLogout": "Se déconnecter",
+  "settingsBlocked": "Personnes bloquées",
+  "settingsDeleteAccount": "Supprimer mon compte",
+  "settingsLanguage": "Langue",
+  "settingsLegal": "Conditions et confidentialité",
+
+  "legalTitle": "Conditions et confidentialité",
+  "@legalTitle": {
+    "description": "Titre de l'écran des textes légaux (le texte lui-même vient de assets/legal/)."
+  },
+  "legalTabPrivacy": "Confidentialité",
+  "legalTabTerms": "Conditions",
+  "legalUnavailable": "Texte indisponible pour le moment.",
+  "legalReadLink": "Lire les conditions et la politique de confidentialité",
+
+  "languagePhone": "Langue du téléphone",
+  "@languagePhone": {
+    "description": "Choix « suivre la langue du téléphone » dans le volet Langue."
+  }
+}

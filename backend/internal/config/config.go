@@ -59,6 +59,18 @@ type Config struct {
 	// FirebaseProjectID : projet Firebase dont on accepte les jetons
 	// (POST /auth/firebase). Vide = connexion externe desactivee (503).
 	FirebaseProjectID string
+	// SiteEnabled : sert la page d'accueil publique sur / (SITE_ENABLED).
+	// Actif par defaut en local ; en production seulement avec SITE_ENABLED=1,
+	// une fois les textes legaux publies.
+	SiteEnabled bool
+	// AutoMigrate : au demarrage, applique les migrations additives qui
+	// manquent (internal/dbmigrate). Actif par defaut seulement en
+	// production : sur Vercel, VERCEL_ENV=production (jamais une preview
+	// de branche, qui peut partager la base mais porte du code non relu).
+	// AUTO_MIGRATE=0 le coupe, AUTO_MIGRATE=1 l'active ailleurs (aussi sur
+	// une preview Vercel si la variable vaut pour « All Environments » :
+	// ne jamais la poser a 1 sur Vercel, docs/migrations.md).
+	AutoMigrate bool
 }
 
 func Load() *Config {
@@ -109,6 +121,8 @@ func Load() *Config {
 		CacheTTL:          cacheTTL,
 		TrustedIPHeader:   getEnv("TRUSTED_IP_HEADER", ""),
 		FirebaseProjectID: strings.TrimSpace(getEnv("FIREBASE_PROJECT_ID", "")),
+		SiteEnabled:       siteEnabled(getEnv("SITE_ENABLED", ""), deployed),
+		AutoMigrate:       boolSetting(getEnv("AUTO_MIGRATE", ""), isProductionDeploy(deployed)),
 	}
 }
 
@@ -226,4 +240,31 @@ func getEnv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// siteEnabled lit SITE_ENABLED (1/true/yes ou 0/false/no) ; vide = actif en
+// local, inactif une fois deploye.
+func siteEnabled(v string, deployed bool) bool {
+	return boolSetting(v, !deployed)
+}
+
+// isProductionDeploy : sur Vercel, seulement le deploiement de production
+// (pas les previews ni le developpement) ; ailleurs, le mode deploye.
+func isProductionDeploy(deployed bool) bool {
+	if getEnv("VERCEL", "") != "" {
+		return getEnv("VERCEL_ENV", "") == "production"
+	}
+	return deployed
+}
+
+// boolSetting lit un interrupteur (1/0, true/false, yes/no, on/off) ;
+// vide ou inconnu = def.
+func boolSetting(v string, def bool) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	}
+	return def
 }

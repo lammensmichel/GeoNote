@@ -62,6 +62,23 @@ void main() {
     expect(find.text('Terms of use'), findsOneWidget);
   });
 
+  testWidgets("ecran : s'ouvre dans la langue de l'appli", (tester) async {
+    usePhoneSize(tester);
+    await tester.pumpWidget(wrap(const LegalScreen(), locale: const Locale('nl')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Voorwaarden en privacy'), findsOneWidget);
+    expect(find.text('Gebruiksvoorwaarden'), findsOneWidget);
+  });
+
+  testWidgets('ecran : langue de l\'appli sans texte → anglais', (tester) async {
+    usePhoneSize(tester);
+    await tester.pumpWidget(wrap(const LegalScreen(), locale: const Locale('de')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Terms of use'), findsOneWidget);
+  });
+
   testWidgets('Bienvenue : la phrase « En continuant… » ouvre les textes', (tester) async {
     usePhoneSize(tester);
     await tester.pumpWidget(wrap(const WelcomeScreen()));

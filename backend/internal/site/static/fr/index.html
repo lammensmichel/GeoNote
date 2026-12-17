@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>GeoNote — Laisse ta trace là où tu es</title>
+    <meta name="description" content="Messages laissés sur la carte, là où tu es : éphémères 24 h, mystères à déverrouiller sur place, capsules temporelles. Bientôt en Belgique.">
+    <!-- Adresse de l'API : relative quand le site est servi par l'API elle-meme. -->
+    <meta name="geonote-api" content="/api/v1">
+    <meta name="theme-color" content="#f2542d">
+    <link rel="alternate" hreflang="fr" href="/fr/">
+    <link rel="alternate" hreflang="nl" href="/nl/">
+    <link rel="alternate" hreflang="en" href="/en/">
+    <link rel="alternate" hreflang="x-default" href="/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="GeoNote">
+    <meta property="og:title" content="Laisse ta trace là où tu es.">
+    <meta property="og:description" content="Messages laissés sur la carte, là où tu es : éphémères 24 h, mystères à déverrouiller sur place, capsules temporelles. Bientôt en Belgique.">
+    <meta property="og:locale" content="fr_BE">
+    <meta property="og:locale:alternate" content="nl_BE">
+    <meta property="og:locale:alternate" content="en_GB">
+    <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+    <link rel="stylesheet" href="/assets/site.css">
+    <script src="/assets/site.js" defer></script>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <a class="brand" href="/fr/"><img src="/assets/logo.svg" alt="" width="36" height="36">GeoNote</a>
+        <nav class="lang" aria-label="Langue">
+        <a href="/fr/" hreflang="fr" lang="fr" aria-current="page">FR</a>
+        <a href="/nl/" hreflang="nl" lang="nl">NL</a>
+        <a href="/en/" hreflang="en" lang="en">EN</a>
+        </nav>
+      </header>
+
+      <main>
+        <section class="hero">
+          <h1>Laisse ta trace là où tu es.</h1>
+          <p class="lead">GeoNote, c&#x27;est une carte de messages laissés par les gens, à l&#x27;endroit exact où ils les ont écrits. Tu passes, tu lis, tu réponds.</p>
+          <a class="button" href="#liste-attente">Rejoindre la liste d&#x27;attente</a>
+          <p class="note">Gratuit. On te prévient par e-mail le jour du lancement, et c&#x27;est tout.</p>
+          <div class="stores">
+            <span class="store">Bientôt sur l&#x27;App Store</span>
+            <span class="store">Bientôt sur Google Play</span>
+          </div>
+        </section>
+
+        <section>
+          <h2>Trois façons de laisser une trace</h2>
+          <div class="features">
+        <article class="card">
+          <h3>24 h, pas une de plus</h3>
+          <p>Un message vit une journée. Ce qui se passe ici, maintenant, se lit ici, maintenant.</p>
+        </article>
+        <article class="card">
+          <h3>Les mystères</h3>
+          <p>Certains messages restent verrouillés. Pour les lire, il faut aller sur place, à moins de 50 m.</p>
+        </article>
+        <article class="card">
+          <h3>Les capsules temporelles</h3>
+          <p>Écris aujourd&#x27;hui, choisis le jour où ton message apparaîtra. Pour ton kot, ta promo, toi dans un an.</p>
+        </article>
+          </div>
+        </section>
+
+        <section>
+          <h2>On commence par ici</h2>
+          <p>Bruxelles (Ixelles, Saint-Gilles, ULB et VUB), Louvain-la-Neuve, Liège, Namur, Gand et Leuven. Et partout ailleurs en Belgique, la carte est ouverte.</p>
+        </section>
+
+        <section id="liste-attente">
+          <h2>Préviens-moi au lancement</h2>
+          <form id="waitlist-form" class="waitlist" method="post" action="/api/v1/waitlist" novalidate
+        data-msg-done="C&#x27;est noté ! On t&#x27;écrit le jour où la carte s&#x27;ouvre à {city}."
+        data-msg-done-other="C&#x27;est noté ! On t&#x27;écrit le jour où la carte s&#x27;ouvre."
+        data-msg-email="Cet e-mail ne semble pas valide."
+        data-msg-city="Choisis ta ville."
+        data-msg-age="GeoNote est réservé aux 16 ans et plus."
+        data-msg-consent="Coche la case pour qu&#x27;on puisse t&#x27;écrire."
+        data-msg-rate="Trop d&#x27;essais d&#x27;un coup. Réessaie dans une minute."
+        data-msg-error="Oups, ça n&#x27;a pas marché. Réessaie dans un instant.">
+            <label class="field">Ton e-mail
+              <input type="email" name="email" autocomplete="email" maxlength="254" required>
+            </label>
+            <label class="field">Ta ville
+              <select name="city" required>
+              <option value="">Choisis…</option>
+              <option value="bruxelles">Bruxelles</option>
+              <option value="louvain-la-neuve">Louvain-la-Neuve</option>
+              <option value="liege">Liège</option>
+              <option value="namur">Namur</option>
+              <option value="gand">Gand</option>
+              <option value="leuven">Leuven</option>
+              <option value="autre">Autre ville en Belgique</option>
+              </select>
+            </label>
+            <div class="trap" aria-hidden="true">
+              <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+            </div>
+            <label class="check"><input type="checkbox" name="age" required> <span>J&#x27;ai 16 ans ou plus.</span></label>
+            <label class="check"><input type="checkbox" name="consent" required> <span>J&#x27;accepte que GeoNote m&#x27;envoie un e-mail au lancement et, au plus, un e-mail par mois jusque-là. Je peux me désinscrire en un clic.</span></label>
+            <button class="button" type="submit">Je m&#x27;inscris</button>
+            <p id="waitlist-status" class="status" role="status" aria-live="polite"></p>
+            <p class="privacy">GeoNote utilise ton e-mail uniquement pour te prévenir du lancement (ou te répondre). Pas de revente, pas de pub de tiers. Tu peux demander sa suppression à tout moment. Détails dans la <a href="/fr/privacy">politique de confidentialité</a>.</p>
+          </form>
+        </section>
+      </main>
+
+      <footer>
+        <ul>
+          <li><a href="/fr/privacy">Politique de confidentialité</a></li>
+          <li><a href="/fr/terms">Conditions d&#x27;utilisation</a></li>
+        </ul>
+        <p>Contact : <a href="mailto:geonote.belgique@gmail.com">geonote.belgique@gmail.com</a></p>
+        <p>GeoNote — fait en Belgique.</p>
+      </footer>
+    </div>
+  </body>
+</html>

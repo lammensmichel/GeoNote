@@ -42,3 +42,9 @@ node_modules/
 
 # Vercel (identifiants du projet lies en local)
 .vercel/
+
+# Sorties de test locales (CI des migrations)
+out.txt
+
+# Traductions generees par flutter gen-l10n (sources : mobile/lib/l10n/*.arb)
+mobile/lib/l10n/app_localizations*.dart

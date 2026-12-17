@@ -89,3 +89,28 @@ func TestAntiSpamUsesUserID(t *testing.T) {
 		t.Fatalf("cles %v, attendu [user-42]", l.keys)
 	}
 }
+
+func TestPerIP(t *testing.T) {
+	l := &recorder{ok: true}
+	h := PerIP(l)(okHandler)
+	req := httptest.NewRequest(http.MethodPost, "/", nil)
+	req.RemoteAddr = "203.0.113.9:4000"
+	if rec := serve(h, req); rec.Code != http.StatusOK {
+		t.Fatalf("autorise: code %d", rec.Code)
+	}
+	if len(l.keys) != 1 || l.keys[0] != "203.0.113.9" {
+		t.Fatalf("cles %v", l.keys)
+	}
+
+	l.ok = false
+	rec := serve(h, httptest.NewRequest(http.MethodPost, "/", nil))
+	if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), "SPAM_LIMIT") {
+		t.Fatalf("refuse: code %d %s", rec.Code, rec.Body)
+	}
+
+	// Limiteur en panne : la requete passe.
+	l.err = errors.New("redis down")
+	if rec := serve(h, httptest.NewRequest(http.MethodPost, "/", nil)); rec.Code != http.StatusOK {
+		t.Fatalf("erreur limiteur: code %d", rec.Code)
+	}
+}

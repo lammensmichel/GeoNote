@@ -1,0 +1,1 @@
+ALTER TABLE users ALTER bio SET DATA TYPE text;

@@ -31,6 +31,9 @@ func (h *MessageHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 		limit = 50
 	}
 
+	// Missing or invalid = false: the search stays within radius.
+	widen, _ := strconv.ParseBool(r.URL.Query().Get("widen"))
+
 	q := model.NearbyQuery{
 		Latitude:  parseFloat(r, "lat", 48.8566),
 		Longitude: parseFloat(r, "lng", 2.3522),
@@ -39,9 +42,10 @@ func (h *MessageHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 		Sort:      r.URL.Query().Get("sort"),
 		Hashtag:   r.URL.Query().Get("hashtag"),
 		UserID:    middleware.GetUserID(r.Context()),
+		Widen:     widen,
 	}
 
-	messages, err := h.svc.GetNearby(r.Context(), q)
+	messages, usedRadius, err := h.svc.GetNearby(r.Context(), q)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "FETCH_ERROR", "Erreur serveur")
 		return
@@ -55,7 +59,7 @@ func (h *MessageHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 		"messages": messages,
 		"count":    len(messages),
 		"center":   map[string]float64{"lat": q.Latitude, "lng": q.Longitude},
-		"radius":   q.Radius,
+		"radius":   usedRadius,
 	})
 }
 
@@ -101,8 +105,9 @@ func (h *MessageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 func (h *MessageHandler) GetByUser(w http.ResponseWriter, r *http.Request) {
 	userID := chi.URLParam(r, "id")
+	viewerID := middleware.GetUserID(r.Context())
 
-	messages, err := h.svc.GetByUser(r.Context(), userID)
+	messages, err := h.svc.GetByUser(r.Context(), userID, viewerID)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "FETCH_ERROR", "Erreur serveur")
 		return
@@ -116,6 +121,21 @@ func (h *MessageHandler) GetByUser(w http.ResponseWriter, r *http.Request) {
 		"messages": messages,
 		"count":    len(messages),
 	})
+}
+
+// GetByID handles GET /messages/{id} (OptionalAuth), used by shared links
+// (#66). 404 for any note the caller may not see, whatever the reason.
+func (h *MessageHandler) GetByID(w http.ResponseWriter, r *http.Request) {
+	msg, err := h.svc.GetByID(r.Context(), chi.URLParam(r, "id"), middleware.GetUserID(r.Context()))
+	if errors.Is(err, repository.ErrNotFound) {
+		WriteError(w, http.StatusNotFound, "NOT_FOUND", "Message introuvable")
+		return
+	}
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "FETCH_ERROR", "Erreur serveur")
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]interface{}{"message": msg})
 }
 
 // UnlockMystery handles POST /messages/{id}/unlock

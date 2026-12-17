@@ -1,0 +1,49 @@
+{
+  "@@locale": "nl",
+
+  "welcomeTagline": "Laat een notitie achter waar je bent. Ontdek die van anderen om je heen.",
+  "welcomeGuest": "Eerst rondkijken, zonder account",
+  "welcomeConsent": "Door verder te gaan, aanvaard je de voorwaarden en het privacybeleid.",
+
+  "authContinueApple": "Doorgaan met Apple",
+  "authContinueGoogle": "Doorgaan met Google",
+  "authContinueFacebook": "Doorgaan met Facebook",
+  "authContinueEmail": "Doorgaan met e-mail",
+  "authErrorNoServer": "Geen verbinding met de server. Probeer opnieuw.",
+  "authErrorGoogleDisabled": "Aanmelden met Google is nog niet beschikbaar.",
+  "authErrorInvalidToken": "Google kon je identiteit niet bevestigen. Probeer opnieuw.",
+  "authErrorEmailInUse": "Er bestaat al een GeoNote-account met dit e-mailadres. Meld je aan met je e-mailadres en wachtwoord.",
+  "authErrorEmailRequired": "Je Google-account geeft geen e-mailadres door.",
+  "authErrorConsentRequired": "Aanvaard de voorwaarden en bevestig dat je 16 jaar of ouder bent om je account aan te maken.",
+
+  "consentTitle": "Je account aanmaken",
+  "consentAge": "Ik ben 16 jaar of ouder",
+  "consentTerms": "Ik aanvaard de gebruiksvoorwaarden en het privacybeleid",
+  "consentCreate": "Account aanmaken",
+
+  "commonCancel": "Annuleren",
+  "commonSoon": "Binnenkort beschikbaar",
+
+  "navMain": "Hoofdnavigatie",
+  "navMap": "Kaart",
+  "navNearby": "Dichtbij",
+  "navActivity": "Activiteit",
+  "navMe": "Ik",
+  "navCompose": "Notitie schrijven",
+
+  "settingsTitle": "Instellingen",
+  "settingsBadges": "Mijn reeks en badges",
+  "settingsLogout": "Afmelden",
+  "settingsBlocked": "Geblokkeerde personen",
+  "settingsDeleteAccount": "Mijn account verwijderen",
+  "settingsLanguage": "Taal",
+  "settingsLegal": "Voorwaarden en privacy",
+
+  "legalTitle": "Voorwaarden en privacy",
+  "legalTabPrivacy": "Privacy",
+  "legalTabTerms": "Voorwaarden",
+  "legalUnavailable": "Tekst momenteel niet beschikbaar.",
+  "legalReadLink": "Lees de voorwaarden en het privacybeleid",
+
+  "languagePhone": "Taal van de telefoon"
+}

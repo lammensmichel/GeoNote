@@ -40,7 +40,7 @@ internal/
 3. **Service** : verifie le cache Redis
    - **Cache HIT** → retourne directement les messages serialises
    - **Cache MISS** → appelle le repository
-4. **Repository** : execute `get_nearby_messages()` via PostGIS `ST_DWithin`
+4. **Repository** : execute `get_nearby_messages()` via PostGIS `ST_DWithin` (avec `widen=true`, de nouveau a 5 km puis 20 km tant qu'il y a moins de 5 messages)
 5. **Service** : stocke le resultat dans Redis (TTL 10s), trie si necessaire
 6. **Handler** : serialise la reponse JSON standard
 

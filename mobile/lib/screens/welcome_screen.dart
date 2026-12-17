@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
+import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/auth_buttons.dart';
 import '../widgets/ui.dart';
@@ -67,6 +68,7 @@ class _WelcomeContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -93,10 +95,10 @@ class _WelcomeContent extends StatelessWidget {
               const SizedBox(height: 20),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 290),
-                child: const Text(
-                  'Laissez un mot là où vous êtes. Découvrez ceux des autres autour de vous.',
+                child: Text(
+                  t.welcomeTagline,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 17,
                     height: 24 / 17,
                     color: GeoNoteTheme.textSecondary,
@@ -115,9 +117,9 @@ class _WelcomeContent extends StatelessWidget {
               foregroundColor: GeoNoteTheme.textSecondary,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             ),
-            child: const Text(
-              "Regarder d'abord, sans compte",
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+            child: Text(
+              t.welcomeGuest,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
             ),
           ),
         ),
@@ -128,10 +130,10 @@ class _WelcomeContent extends StatelessWidget {
             foregroundColor: GeoNoteTheme.textTertiary,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           ),
-          child: const Text(
-            'En continuant, vous acceptez les conditions et la politique de confidentialité.',
+          child: Text(
+            t.welcomeConsent,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, height: 17 / 12, decoration: TextDecoration.underline),
+            style: const TextStyle(fontSize: 12, height: 17 / 12, decoration: TextDecoration.underline),
           ),
         ),
       ],

@@ -1,0 +1,1 @@
+COMMENT ON TABLE a IS 'old: DROP TABLE';

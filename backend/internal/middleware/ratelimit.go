@@ -65,3 +65,18 @@ func AntiSpam(limiter ratelimit.Limiter) func(http.Handler) http.Handler {
 		})
 	}
 }
+
+// PerIP applique un limiteur propre a une route publique (ex. liste
+// d'attente), en plus de la limite globale par IP.
+func PerIP(limiter ratelimit.Limiter) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ok, err := limiter.Allow(r.Context(), clientIP(r))
+			if err == nil && !ok {
+				writeTooMany(w, "SPAM_LIMIT", "Trop d'essais, reessayez plus tard")
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}

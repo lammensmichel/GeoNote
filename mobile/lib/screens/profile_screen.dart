@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
+import '../l10n/app_localizations.dart';
 import '../models/message.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
+import '../widgets/block_actions.dart';
+import '../widgets/language_sheet.dart';
 import '../services/external_sign_in.dart';
 import '../widgets/auth_buttons.dart';
 import '../widgets/message_popup.dart';
@@ -58,61 +61,84 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final auth = context.read<AuthProvider>();
     showGnSheet<void>(
       context,
-      builder: (sheetContext) => SheetContainer(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SheetHandle(),
-            const SizedBox(height: 16),
-            const Text('Réglages',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: GeoNoteTheme.text)),
-            if (auth.user?.email != null) ...[
-              const SizedBox(height: 4),
-              Text(auth.user!.email!, style: const TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary)),
+      builder: (sheetContext) {
+        final t = AppLocalizations.of(sheetContext);
+        return SheetContainer(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SheetHandle(),
+              const SizedBox(height: 16),
+              Text(t.settingsTitle,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: GeoNoteTheme.text)),
+              if (auth.user?.email != null) ...[
+                const SizedBox(height: 4),
+                Text(auth.user!.email!, style: const TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary)),
+              ],
+              const SizedBox(height: 16),
+              _Group(children: [
+                _GroupRow(
+                  icon: Icons.emoji_events_outlined,
+                  label: t.settingsBadges,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _openBadges();
+                  },
+                ),
+                _GroupRow(
+                  icon: Icons.language_rounded,
+                  label: t.settingsLanguage,
+                  value: currentLanguageName(sheetContext),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    showLanguageSheet(context);
+                  },
+                ),
+                _GroupRow(
+                  icon: Icons.description_outlined,
+                  label: t.settingsLegal,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    openLegal(context);
+                  },
+                ),
+                _GroupRow(
+                  icon: Icons.logout_rounded,
+                  label: t.settingsLogout,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    auth.logout();
+                  },
+                ),
+              ]),
+              const SizedBox(height: 16),
+              _Group(children: [
+                _GroupRow(
+                  icon: Icons.block_rounded,
+                  label: t.settingsBlocked,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    showBlockedUsersSheet(context);
+                  },
+                ),
+              ]),
+              const SizedBox(height: 16),
+              _Group(children: [
+                _GroupRow(
+                  icon: Icons.delete_outline_rounded,
+                  label: t.settingsDeleteAccount,
+                  destructive: true,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _confirmDeleteAccount();
+                  },
+                ),
+              ]),
             ],
-            const SizedBox(height: 16),
-            _Group(children: [
-              _GroupRow(
-                icon: Icons.emoji_events_outlined,
-                label: 'Ma série et mes badges',
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _openBadges();
-                },
-              ),
-              _GroupRow(
-                icon: Icons.description_outlined,
-                label: 'Conditions et confidentialité',
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  openLegal(context);
-                },
-              ),
-              _GroupRow(
-                icon: Icons.logout_rounded,
-                label: 'Se déconnecter',
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  auth.logout();
-                },
-              ),
-            ]),
-            const SizedBox(height: 16),
-            _Group(children: [
-              _GroupRow(
-                icon: Icons.delete_outline_rounded,
-                label: 'Supprimer mon compte',
-                destructive: true,
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _confirmDeleteAccount();
-                },
-              ),
-            ]),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -374,7 +400,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 alignment: Alignment.centerRight,
                 child: RoundIconButton(
                   icon: Icons.settings_outlined,
-                  tooltip: 'Réglages',
+                  tooltip: AppLocalizations.of(context).settingsTitle,
                   onPressed: _openSettings,
                 ),
               ),
@@ -576,7 +602,16 @@ class _GroupRow extends StatelessWidget {
   final VoidCallback onTap;
   final bool destructive;
 
-  const _GroupRow({required this.icon, required this.label, required this.onTap, this.destructive = false});
+  /// Valeur actuelle, a droite (ex. la langue).
+  final String? value;
+
+  const _GroupRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.destructive = false,
+    this.value,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -592,6 +627,8 @@ class _GroupRow extends StatelessWidget {
               Icon(icon, size: 22, color: color),
               const SizedBox(width: 12),
               Expanded(child: Text(label, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: color))),
+              if (value != null)
+                Text(value!, style: const TextStyle(fontSize: 16, color: GeoNoteTheme.textSecondary)),
               if (!destructive) const Icon(Icons.chevron_right_rounded, size: 22, color: GeoNoteTheme.chevron),
             ],
           ),

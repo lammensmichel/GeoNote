@@ -1,0 +1,3 @@
+-- x
+BEGIN TRANSACTION;
+CREATE TABLE z (id int);

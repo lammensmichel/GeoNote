@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
+import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
+import '../providers/messages_provider.dart';
 import '../widgets/auth_buttons.dart';
 import '../widgets/create_sheet.dart';
 import 'activity_screen.dart';
@@ -21,6 +23,13 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   /// 0 Carte, 1 Autour, 2 Activité, 3 Moi.
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Retour dans l'appli apres une deconnexion : rien du compte precedent.
+    context.read<MessagesProvider>().clear();
+  }
 
   void _select(int index) {
     if (index == 3 && !context.read<AuthProvider>().isLoggedIn) {
@@ -41,7 +50,7 @@ class _HomeScreenState extends State<HomeScreen> {
         index: index,
         children: [
           MapScreen(active: index == 0),
-          const FeedScreen(),
+          FeedScreen(active: index == 1),
           ActivityScreen(active: index == 2),
           const ProfileScreen(),
         ],
@@ -64,9 +73,10 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     return Semantics(
       container: true,
-      label: 'Navigation principale',
+      label: t.navMain,
       child: Container(
         decoration: const BoxDecoration(
           color: Color(0xF0FFFFFF),
@@ -89,14 +99,14 @@ class _BottomBar extends StatelessWidget {
                     _NavItem(
                       icon: Icons.map_outlined,
                       activeIcon: Icons.map,
-                      label: 'Carte',
+                      label: t.navMap,
                       selected: index == 0,
                       onTap: () => onSelect(0),
                     ),
                     _NavItem(
                       icon: Icons.format_list_bulleted,
                       activeIcon: Icons.format_list_bulleted,
-                      label: 'Autour',
+                      label: t.navNearby,
                       selected: index == 1,
                       onTap: () => onSelect(1),
                     ),
@@ -104,14 +114,14 @@ class _BottomBar extends StatelessWidget {
                     _NavItem(
                       icon: Icons.notifications_none_rounded,
                       activeIcon: Icons.notifications_rounded,
-                      label: 'Activité',
+                      label: t.navActivity,
                       selected: index == 2,
                       onTap: () => onSelect(2),
                     ),
                     _NavItem(
                       icon: Icons.person_outline_rounded,
                       activeIcon: Icons.person_rounded,
-                      label: 'Moi',
+                      label: t.navMe,
                       selected: index == 3,
                       onTap: () => onSelect(3),
                     ),
@@ -182,13 +192,14 @@ class _ComposeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final label = AppLocalizations.of(context).navCompose;
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Tooltip(
-        message: 'Écrire une note',
+        message: label,
         child: Semantics(
           button: true,
-          label: 'Écrire une note',
+          label: label,
           excludeSemantics: true,
           child: DecoratedBox(
             decoration: const BoxDecoration(
