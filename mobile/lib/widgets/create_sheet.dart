@@ -20,7 +20,7 @@ const int kMaxNoteBytes = 500;
 Future<void> openComposer(BuildContext context, {LatLng? position, VoidCallback? onCreated}) async {
   final auth = context.read<AuthProvider>();
   if (!auth.isLoggedIn) {
-    await showSignInSheet(context, reason: 'publier une note');
+    await showSignInSheet(context, reason: SignInReason.publish);
     return;
   }
   final messages = context.read<MessagesProvider>();

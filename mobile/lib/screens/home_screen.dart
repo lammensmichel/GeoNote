@@ -33,7 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _select(int index) {
     if (index == 3 && !context.read<AuthProvider>().isLoggedIn) {
-      showSignInSheet(context, reason: 'voir votre profil et vos notes');
+      showSignInSheet(context, reason: SignInReason.profile);
       return;
     }
     setState(() => _index = index);

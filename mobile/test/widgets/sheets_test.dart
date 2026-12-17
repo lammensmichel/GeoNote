@@ -12,7 +12,7 @@ void main() {
     await tester.pumpWidget(wrap(Scaffold(
       body: Builder(
         builder: (context) => TextButton(
-          onPressed: () => showSignInSheet(context, reason: 'publier une note'),
+          onPressed: () => showSignInSheet(context, reason: SignInReason.publish),
           child: const Text('ouvrir'),
         ),
       ),
