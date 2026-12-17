@@ -9,13 +9,41 @@ class ExternalSignInCancelled implements Exception {
   const ExternalSignInCancelled();
 }
 
-/// Echec de la connexion externe, avec un message pour l'utilisateur.
+/// Raison d'un echec de connexion externe. Le texte affiche vient des
+/// fichiers de traduction (`externalSignInMessage` dans `l10n/error_messages.dart`).
+enum ExternalSignInError {
+  /// Firebase n'est pas configure pour cette plateforme.
+  unavailableOnDevice,
+
+  /// Firebase n'a pas pu demarrer.
+  unavailableNow,
+
+  /// Google n'a pas renvoye de jeton.
+  incomplete,
+
+  /// Le navigateur a bloque la fenetre Google.
+  popupBlocked,
+
+  /// Pas de reseau.
+  network,
+
+  /// Domaine ou fournisseur pas autorise dans Firebase.
+  unavailableHere,
+
+  /// Compte Google desactive.
+  accountDisabled,
+
+  /// Toute autre erreur.
+  failed,
+}
+
+/// Echec de la connexion externe.
 class ExternalSignInException implements Exception {
-  final String message;
-  const ExternalSignInException(this.message);
+  final ExternalSignInError error;
+  const ExternalSignInException(this.error);
 
   @override
-  String toString() => message;
+  String toString() => 'ExternalSignInException(${error.name})';
 }
 
 /// Connexion par un fournisseur externe : renvoie un jeton d'identite
@@ -40,13 +68,9 @@ class FirebaseExternalSignIn implements ExternalSignIn {
     try {
       auth = await _auth();
     } on UnsupportedError {
-      throw const ExternalSignInException(
-        "La connexion Google n'est pas encore disponible sur cet appareil.",
-      );
+      throw const ExternalSignInException(ExternalSignInError.unavailableOnDevice);
     } catch (_) {
-      throw const ExternalSignInException(
-        'Connexion Google impossible pour le moment. Réessayez plus tard.',
-      );
+      throw const ExternalSignInException(ExternalSignInError.unavailableNow);
     }
 
     final provider = GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account'});
@@ -63,7 +87,7 @@ class FirebaseExternalSignIn implements ExternalSignIn {
       }
       final token = await credential.user?.getIdToken();
       if (token == null || token.isEmpty) {
-        throw const ExternalSignInException('Connexion Google incomplète. Réessayez.');
+        throw const ExternalSignInException(ExternalSignInError.incomplete);
       }
       return token;
     } on FirebaseAuthException catch (e) {
@@ -88,20 +112,16 @@ class FirebaseExternalSignIn implements ExternalSignIn {
       case 'canceled':
         return const ExternalSignInCancelled();
       case 'popup-blocked':
-        return const ExternalSignInException(
-          'Votre navigateur a bloqué la fenêtre Google. Autorisez les fenêtres pour ce site, puis réessayez.',
-        );
+        return const ExternalSignInException(ExternalSignInError.popupBlocked);
       case 'network-request-failed':
-        return const ExternalSignInException('Pas de connexion internet. Réessayez.');
+        return const ExternalSignInException(ExternalSignInError.network);
       case 'unauthorized-domain':
       case 'operation-not-allowed':
-        return const ExternalSignInException(
-          "La connexion Google n'est pas encore disponible ici.",
-        );
+        return const ExternalSignInException(ExternalSignInError.unavailableHere);
       case 'user-disabled':
-        return const ExternalSignInException('Ce compte Google a été désactivé.');
+        return const ExternalSignInException(ExternalSignInError.accountDisabled);
       default:
-        return const ExternalSignInException('Connexion Google impossible. Réessayez.');
+        return const ExternalSignInException(ExternalSignInError.failed);
     }
   }
 }

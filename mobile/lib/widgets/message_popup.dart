@@ -68,7 +68,7 @@ class _MessagePopupState extends State<MessagePopup> {
     super.dispose();
   }
 
-  bool _requireLogin(String reason) {
+  bool _requireLogin(SignInReason reason) {
     if (context.read<AuthProvider>().isLoggedIn) return true;
     showSignInSheet(context, reason: reason);
     return false;
@@ -90,7 +90,7 @@ class _MessagePopupState extends State<MessagePopup> {
   }
 
   Future<void> _toggleReaction(String emoji) async {
-    if (!_requireLogin('réagir aux notes')) return;
+    if (!_requireLogin(SignInReason.react)) return;
     HapticFeedback.lightImpact();
     final old = List<ReactionSummary>.of(_reactions);
     setState(() {
@@ -119,7 +119,7 @@ class _MessagePopupState extends State<MessagePopup> {
   }
 
   Future<void> _unlockMystery() async {
-    if (!_requireLogin('lire les notes mystère')) return;
+    if (!_requireLogin(SignInReason.mystery)) return;
     setState(() {
       _unlocking = true;
       _notice = null;
@@ -179,7 +179,7 @@ class _MessagePopupState extends State<MessagePopup> {
   }
 
   Future<void> _blockAuthor() async {
-    if (!_requireLogin('bloquer quelqu’un')) return;
+    if (!_requireLogin(SignInReason.block)) return;
     final done = await blockUserWithConfirm(context, m.userId, m.username);
     if (done && mounted) {
       widget.onRefresh?.call();
@@ -264,7 +264,7 @@ class _MessagePopupState extends State<MessagePopup> {
                           icon: const Icon(Icons.more_horiz, color: GeoNoteTheme.textSecondary),
                           onSelected: (v) {
                             if (v == 'share') Share.share(shareTextFor(m));
-                            if (v == 'report' && _requireLogin('signaler une note')) showReportDialog(context, m.id);
+                            if (v == 'report' && _requireLogin(SignInReason.report)) showReportDialog(context, m.id);
                             if (v == 'block') _blockAuthor();
                             if (v == 'delete') _deleteNote();
                           },
@@ -412,7 +412,7 @@ class _MessagePopupState extends State<MessagePopup> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: TextButton(
-                  onPressed: () => showSignInSheet(context, reason: 'commenter'),
+                  onPressed: () => showSignInSheet(context, reason: SignInReason.comment),
                   child: const Text('Connectez-vous pour commenter'),
                 ),
               ),
