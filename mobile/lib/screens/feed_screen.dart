@@ -11,6 +11,7 @@ import '../widgets/create_sheet.dart';
 import '../widgets/message_card.dart';
 import '../widgets/nearby_banner.dart';
 import '../widgets/message_popup.dart';
+import '../widgets/block_actions.dart';
 import '../widgets/report_dialog.dart';
 import '../widgets/search_bar_widget.dart';
 import '../widgets/ui.dart';
@@ -96,6 +97,14 @@ class _FeedScreenState extends State<FeedScreen> {
     showReportDialog(context, m.id);
   }
 
+  Future<void> _block(Message m) async {
+    if (!context.read<AuthProvider>().isLoggedIn) {
+      showSignInSheet(context, reason: 'bloquer quelqu’un');
+      return;
+    }
+    if (await blockUserWithConfirm(context, m.userId, m.username)) _load();
+  }
+
   Future<void> _delete(Message m) async {
     if (await deleteNoteWithConfirm(context, m.id)) _load();
   }
@@ -175,6 +184,7 @@ class _FeedScreenState extends State<FeedScreen> {
               onLike: () => _like(m),
               onHashtagTap: _setHashtag,
               onReport: own ? null : () => _report(m),
+              onBlock: own ? null : () => _block(m),
               showDelete: own,
               onDelete: () => _delete(m),
             );

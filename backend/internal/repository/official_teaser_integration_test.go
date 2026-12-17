@@ -94,12 +94,12 @@ func TestMessagesExposeTeaserAndOfficialAuthor(t *testing.T) {
 		t.Errorf("carte: %d messages, attendu 3 (les jointures ne doivent pas en perdre)", len(nearby))
 	}
 
-	byOfficial, err := repo.GetByUser(ctx, official, true)
+	byOfficial, err := repo.GetByUser(ctx, official, "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	check("profil officiel", byOfficial)
-	byPerson, err := repo.GetByUser(ctx, person, true)
+	byPerson, err := repo.GetByUser(ctx, person, "", true)
 	if err != nil {
 		t.Fatal(err)
 	}

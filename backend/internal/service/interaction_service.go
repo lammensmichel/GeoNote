@@ -10,13 +10,39 @@ import (
 	"github.com/mimi6060/GeoNote/backend/internal/zonewatch"
 )
 
+// ErrBlocked: the caller and the author of the note blocked each other, so
+// the caller cannot like, react to or comment on it.
+var ErrBlocked = errors.New("interaction impossible: utilisateur bloque")
+
 type InteractionService struct {
-	repo  *repository.InteractionRepo
-	zones zonewatch.Store
+	repo   *repository.InteractionRepo
+	zones  zonewatch.Store
+	blocks *repository.BlockRepo
 }
 
 func NewInteractionService(repo *repository.InteractionRepo, zones zonewatch.Store) *InteractionService {
 	return &InteractionService{repo: repo, zones: zones}
+}
+
+// WithBlocks makes likes, reactions and comments refuse notes of people the
+// caller blocked or who blocked the caller (ticket #5).
+func (s *InteractionService) WithBlocks(blocks *repository.BlockRepo) *InteractionService {
+	s.blocks = blocks
+	return s
+}
+
+func (s *InteractionService) checkNotBlocked(ctx context.Context, messageID, userID string) error {
+	if s.blocks == nil || userID == "" { // not signed in: no block applies
+		return nil
+	}
+	blocked, err := s.blocks.BlockedWithAuthor(ctx, messageID, userID)
+	if err != nil {
+		return err
+	}
+	if blocked {
+		return ErrBlocked
+	}
+	return nil
 }
 
 // ErrNotVisible: the caller may not see this message (private, hidden,
@@ -36,15 +62,24 @@ func (s *InteractionService) checkVisible(ctx context.Context, messageID, userID
 	return nil
 }
 
-func (s *InteractionService) ToggleLike(ctx context.Context, messageID, userID string) (*model.LikeResponse, error) {
+// checkAccess: the caller may see the message and no block stands between
+// the caller and its author.
+func (s *InteractionService) checkAccess(ctx context.Context, messageID, userID string) error {
 	if err := s.checkVisible(ctx, messageID, userID); err != nil {
+		return err
+	}
+	return s.checkNotBlocked(ctx, messageID, userID)
+}
+
+func (s *InteractionService) ToggleLike(ctx context.Context, messageID, userID string) (*model.LikeResponse, error) {
+	if err := s.checkAccess(ctx, messageID, userID); err != nil {
 		return nil, err
 	}
 	return s.repo.ToggleLike(ctx, messageID, userID)
 }
 
 func (s *InteractionService) AddComment(ctx context.Context, messageID, userID, content string) (*model.Interaction, error) {
-	if err := s.checkVisible(ctx, messageID, userID); err != nil {
+	if err := s.checkAccess(ctx, messageID, userID); err != nil {
 		return nil, err
 	}
 	return s.repo.AddComment(ctx, messageID, userID, strings.TrimSpace(content))
@@ -55,12 +90,14 @@ func (s *InteractionService) DeleteComment(ctx context.Context, commentID, userI
 }
 
 // GetComments lists a message's comments if viewerID ("" = not signed in)
-// may see the message, else ErrNotVisible.
+// may see the message, else ErrNotVisible (ErrBlocked if viewerID and the
+// author blocked each other: 404 too, as on the map). Comments of people
+// viewerID blocked or who blocked viewerID are left out.
 func (s *InteractionService) GetComments(ctx context.Context, messageID, viewerID string) ([]model.Interaction, error) {
-	if err := s.checkVisible(ctx, messageID, viewerID); err != nil {
+	if err := s.checkAccess(ctx, messageID, viewerID); err != nil {
 		return nil, err
 	}
-	return s.repo.GetComments(ctx, messageID)
+	return s.repo.GetComments(ctx, messageID, viewerID)
 }
 
 func (s *InteractionService) ReportMessage(ctx context.Context, messageID, userID, reason, description string) error {
@@ -88,7 +125,7 @@ func (s *InteractionService) ReportMessage(ctx context.Context, messageID, userI
 }
 
 func (s *InteractionService) ToggleReaction(ctx context.Context, messageID, userID, emoji string) (*model.ReactionResponse, error) {
-	if err := s.checkVisible(ctx, messageID, userID); err != nil {
+	if err := s.checkAccess(ctx, messageID, userID); err != nil {
 		return nil, err
 	}
 	reacted, err := s.repo.ToggleReaction(ctx, messageID, userID, strings.TrimSpace(emoji))
