@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geonote/screens/legal_screen.dart';
 import 'package:geonote/screens/welcome_screen.dart';
@@ -44,7 +46,7 @@ void main() {
 
   testWidgets('ecran : onglets et changement de langue', (tester) async {
     usePhoneSize(tester);
-    await tester.pumpWidget(wrap(const LegalScreen(initialDoc: LegalDoc.privacy)));
+    await tester.pumpWidget(wrap(_withFileAssets(const LegalScreen(initialDoc: LegalDoc.privacy))));
     await tester.pumpAndSettle();
 
     expect(find.text('Politique de confidentialité'), findsOneWidget);
@@ -64,7 +66,7 @@ void main() {
 
   testWidgets("ecran : s'ouvre dans la langue de l'appli", (tester) async {
     usePhoneSize(tester);
-    await tester.pumpWidget(wrap(const LegalScreen(), locale: const Locale('nl')));
+    await tester.pumpWidget(wrap(_withFileAssets(const LegalScreen()), locale: const Locale('nl')));
     await tester.pumpAndSettle();
 
     expect(find.text('Voorwaarden en privacy'), findsOneWidget);
@@ -73,7 +75,7 @@ void main() {
 
   testWidgets('ecran : langue de l\'appli sans texte → anglais', (tester) async {
     usePhoneSize(tester);
-    await tester.pumpWidget(wrap(const LegalScreen(), locale: const Locale('de')));
+    await tester.pumpWidget(wrap(_withFileAssets(const LegalScreen()), locale: const Locale('de')));
     await tester.pumpAndSettle();
 
     expect(find.text('Terms of use'), findsOneWidget);
@@ -106,4 +108,18 @@ void main() {
 Future<void> _pumpRoute(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
+}
+
+/// Les textes lus directement sur le disque. Le bundle de test passe par un
+/// canal de plateforme dont la premiere lecture d'un fichier ne se termine pas
+/// toujours sous le temps simule de pumpAndSettle (l'indicateur de chargement
+/// tourne alors sans fin).
+Widget _withFileAssets(Widget child) => DefaultAssetBundle(bundle: _FileAssetBundle(), child: child);
+
+class _FileAssetBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) async => ByteData.sublistView(File(key).readAsBytesSync());
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async => File(key).readAsStringSync();
 }
