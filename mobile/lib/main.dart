@@ -29,11 +29,17 @@ Future<void> main() async {
   }
   // Lien partage `/n/<id>` (#66) : la carte ouvrira cette note.
   if (kIsWeb) setPendingSharedNote(sharedNoteIdFrom(Uri.base));
-  runApp(const GeoNoteApp());
+  // Langue choisie lue avant le premier ecran : pas de changement de langue
+  // visible au demarrage (#3).
+  final language = LocaleProvider();
+  await language.init();
+  runApp(GeoNoteApp(language: language));
 }
 
 class GeoNoteApp extends StatelessWidget {
-  const GeoNoteApp({super.key});
+  final LocaleProvider? language;
+
+  const GeoNoteApp({super.key, this.language});
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +48,7 @@ class GeoNoteApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => MessagesProvider()),
         ChangeNotifierProvider(create: (_) => EventsProvider()),
-        ChangeNotifierProvider(create: (_) => LocaleProvider()..init()),
+        ChangeNotifierProvider(create: (_) => language ?? (LocaleProvider()..init())),
       ],
       child: Consumer<LocaleProvider>(
         builder: (context, language, _) => MaterialApp(
