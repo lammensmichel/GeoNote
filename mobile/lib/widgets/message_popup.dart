@@ -8,8 +8,9 @@ import '../models/message.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
+import '../services/share_link.dart';
 import 'auth_buttons.dart';
-import 'message_card.dart' show shareTextFor;
+import 'block_actions.dart';
 import 'report_dialog.dart';
 import 'ui.dart';
 
@@ -123,6 +124,7 @@ class _MessagePopupState extends State<MessagePopup> {
       _unlocking = true;
       _notice = null;
     });
+    final tooFar = 'Trop loin : rapprochez-vous à moins de ${m.mysteryRadius} m.';
     try {
       final location = await LocationService.getCurrentLocation().timeout(const Duration(seconds: 10));
       if (location == null) {
@@ -136,10 +138,13 @@ class _MessagePopupState extends State<MessagePopup> {
         setState(() => _unlockedContent = msg['content'] as String?);
         widget.onRefresh?.call();
       } else {
-        setState(() => _notice = 'Trop loin : rapprochez-vous à moins de ${m.mysteryRadius} m.');
+        setState(() => _notice = tooFar);
       }
     } on ApiException catch (e) {
-      if (mounted) setState(() => _notice = e.message);
+      // L'API cherche la note a moins de 1 km de la personne : au-dela (note
+      // trouvee par une recherche elargie), elle repond 404.
+      final farAway = e.statusCode == 404 && (m.distanceMeters ?? 0) > 1000;
+      if (mounted) setState(() => _notice = farAway ? tooFar : e.message);
     } catch (_) {
       if (mounted) setState(() => _notice = "Impossible d'ouvrir la note pour l'instant. Réessayez.");
     } finally {
@@ -170,6 +175,27 @@ class _MessagePopupState extends State<MessagePopup> {
       widget.onRefresh?.call();
     } catch (_) {
       if (mounted) setState(() => _notice = "Le commentaire n'a pas pu être supprimé.");
+    }
+  }
+
+  Future<void> _blockAuthor() async {
+    if (!_requireLogin('bloquer quelqu’un')) return;
+    final done = await blockUserWithConfirm(context, m.userId, m.username);
+    if (done && mounted) {
+      widget.onRefresh?.call();
+      Navigator.pop(context);
+    }
+  }
+
+  Future<void> _blockCommenter(Map<String, dynamic> comment) async {
+    final done = await blockUserWithConfirm(
+      context,
+      comment['user_id'] as String,
+      comment['username'] as String? ?? 'Cette personne',
+    );
+    if (done && mounted) {
+      await _loadComments();
+      widget.onRefresh?.call();
     }
   }
 
@@ -217,7 +243,8 @@ class _MessagePopupState extends State<MessagePopup> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(m.username,
+                              AuthorName(
+                                  message: m,
                                   style: const TextStyle(
                                       fontSize: 16, fontWeight: FontWeight.w600, color: GeoNoteTheme.text)),
                               Text(
@@ -238,11 +265,13 @@ class _MessagePopupState extends State<MessagePopup> {
                           onSelected: (v) {
                             if (v == 'share') Share.share(shareTextFor(m));
                             if (v == 'report' && _requireLogin('signaler une note')) showReportDialog(context, m.id);
+                            if (v == 'block') _blockAuthor();
                             if (v == 'delete') _deleteNote();
                           },
                           itemBuilder: (_) => [
-                            const PopupMenuItem(value: 'share', child: Text('Partager')),
+                            if (canShare(m)) const PopupMenuItem(value: 'share', child: Text('Partager')),
                             if (!isOwn) const PopupMenuItem(value: 'report', child: Text('Signaler')),
+                            if (!isOwn) PopupMenuItem(value: 'block', child: Text('Bloquer ${m.username}')),
                             if (isOwn)
                               const PopupMenuItem(
                                 value: 'delete',
@@ -256,6 +285,7 @@ class _MessagePopupState extends State<MessagePopup> {
                     if (locked)
                       _LockedBox(
                         radius: m.mysteryRadius,
+                        teaser: m.teaser,
                         unlocking: _unlocking,
                         onUnlock: _unlockMystery,
                       )
@@ -321,6 +351,9 @@ class _MessagePopupState extends State<MessagePopup> {
                             comment: c,
                             canDelete: auth.user != null && c['user_id'] == auth.user!.id,
                             onDelete: () => _deleteComment(c['id'] as String),
+                            onBlock: auth.user != null && c['user_id'] != auth.user!.id
+                                ? () => _blockCommenter(c)
+                                : null,
                           )),
                   ],
                 ),
@@ -392,10 +425,11 @@ class _MessagePopupState extends State<MessagePopup> {
 
 class _LockedBox extends StatelessWidget {
   final int radius;
+  final String teaser;
   final bool unlocking;
   final VoidCallback onUnlock;
 
-  const _LockedBox({required this.radius, required this.unlocking, required this.onUnlock});
+  const _LockedBox({required this.radius, this.teaser = '', required this.unlocking, required this.onUnlock});
 
   @override
   Widget build(BuildContext context) {
@@ -408,6 +442,15 @@ class _LockedBox extends StatelessWidget {
           const SizedBox(height: 10),
           const Text('Note mystère',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: GeoNoteTheme.text)),
+          if (teaser.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              teaser,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 16, height: 22 / 16, fontStyle: FontStyle.italic, color: GeoNoteTheme.text),
+            ),
+          ],
           const SizedBox(height: 4),
           Text(
             'Approchez-vous à moins de $radius m pour la lire.',
@@ -496,7 +539,10 @@ class _CommentTile extends StatelessWidget {
   final bool canDelete;
   final VoidCallback onDelete;
 
-  const _CommentTile({required this.comment, required this.canDelete, required this.onDelete});
+  /// Bloquer l'auteur du commentaire (connecte, commentaire d'un autre).
+  final VoidCallback? onBlock;
+
+  const _CommentTile({required this.comment, required this.canDelete, required this.onDelete, this.onBlock});
 
   @override
   Widget build(BuildContext context) {
@@ -539,6 +585,17 @@ class _CommentTile extends StatelessWidget {
               tooltip: 'Supprimer le commentaire',
               onPressed: onDelete,
               icon: const Icon(Icons.delete_outline, size: 20, color: GeoNoteTheme.textSecondary),
+            )
+          else if (onBlock != null)
+            PopupMenuButton<String>(
+              tooltip: 'Options du commentaire',
+              icon: const Icon(Icons.more_horiz, size: 20, color: GeoNoteTheme.textSecondary),
+              onSelected: (v) {
+                if (v == 'block') onBlock!();
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'block', child: Text('Bloquer $username')),
+              ],
             ),
         ],
       ),

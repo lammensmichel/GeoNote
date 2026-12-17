@@ -1,0 +1,49 @@
+{
+  "@@locale": "en",
+
+  "welcomeTagline": "Leave a note right where you are. Discover the ones others left around you.",
+  "welcomeGuest": "Look around first, no account",
+  "welcomeConsent": "By continuing, you accept the terms and the privacy policy.",
+
+  "authContinueApple": "Continue with Apple",
+  "authContinueGoogle": "Continue with Google",
+  "authContinueFacebook": "Continue with Facebook",
+  "authContinueEmail": "Continue with email",
+  "authErrorNoServer": "Can't reach the server. Try again.",
+  "authErrorGoogleDisabled": "Google sign-in isn't available yet.",
+  "authErrorInvalidToken": "Google couldn't confirm your identity. Try again.",
+  "authErrorEmailInUse": "A GeoNote account already exists with this email. Sign in with your email and password.",
+  "authErrorEmailRequired": "Your Google account doesn't provide an email address.",
+  "authErrorConsentRequired": "Accept the terms and confirm you are 16 or older to create your account.",
+
+  "consentTitle": "Create your account",
+  "consentAge": "I'm 16 or older",
+  "consentTerms": "I accept the terms of use and the privacy policy",
+  "consentCreate": "Create my account",
+
+  "commonCancel": "Cancel",
+  "commonSoon": "Coming soon",
+
+  "navMain": "Main navigation",
+  "navMap": "Map",
+  "navNearby": "Nearby",
+  "navActivity": "Activity",
+  "navMe": "Me",
+  "navCompose": "Write a note",
+
+  "settingsTitle": "Settings",
+  "settingsBadges": "My streak and badges",
+  "settingsLogout": "Sign out",
+  "settingsBlocked": "Blocked people",
+  "settingsDeleteAccount": "Delete my account",
+  "settingsLanguage": "Language",
+  "settingsLegal": "Terms and privacy",
+
+  "legalTitle": "Terms and privacy",
+  "legalTabPrivacy": "Privacy",
+  "legalTabTerms": "Terms",
+  "legalUnavailable": "Text unavailable right now.",
+  "legalReadLink": "Read the terms and the privacy policy",
+
+  "languagePhone": "Phone language"
+}

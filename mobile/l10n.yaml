@@ -1,0 +1,9 @@
+# Traductions de l'appli (ticket #3). Les textes sont dans lib/l10n/app_*.arb ;
+# le francais est la reference. Le code Dart (lib/l10n/app_localizations*.dart)
+# est genere par `flutter gen-l10n` (lance par la CI et le build Vercel ; en
+# local, flutter run et build le font aussi) et n'est pas versionne.
+arb-dir: lib/l10n
+template-arb-file: app_fr.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false

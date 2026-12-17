@@ -25,6 +25,12 @@ signale en tête de sa description, et le journal (#1) le rappelle.
 **`make migrate` est lancé juste après la fusion**, avant que les nouvelles
 fonctions de l'API soient utilisées.
 
+Depuis #72, l'API de production applique aussi elle-même, au démarrage, les
+migrations **additives** qui manquent (jamais sur une preview). Le journal
+Vercel le montre (tableau du §2) ; `make migrate-status` doit ensuite tout
+montrer « applique ». Une migration refusée reste à faire à la main ici
+(détails : `docs/migrations.md`).
+
 Il faut `psql` (Mac : `brew install libpq && brew link --force libpq`).
 Le script marche avec le bash d'origine du Mac.
 
@@ -51,7 +57,9 @@ curl https://geo-note-pi.vercel.app/api/v1/health
 curl "https://geo-note-pi.vercel.app/api/v1/zone/version?lat=50.8467&lng=4.3525"
 ```
 
-- `health` doit répondre avec `db: connected`.
+- `health` doit répondre avec `db: connected` et `schema: a_jour` (toutes les
+  migrations sont faites ; `en_attente` ou `inconnu` : voir
+  `docs/migrations.md`).
 - `zone/version` doit renvoyer `{"success":true,"data":{"version":<nombre>}}`.
 
 Dans Vercel → `geo-note` → *Logs*, au démarrage :
@@ -67,6 +75,10 @@ Dans Vercel → `geo-note` → *Logs*, au démarrage :
 | `configuration invalide:` puis `DATABASE_URL absente (URL Neon attendue)` | Neon plus relié au projet |
 | `connexion DB impossible: DATABASE_URL invalide` | `DATABASE_URL` mal copiée |
 | `ping DB echoue` | URL Neon fausse, ou base en veille trop longtemps (relancer) |
+| `[migrations] appliquee : 011_…` | migration manquante appliquée au démarrage (#72) |
+| `[migrations] refusee : NNN_… : DELETE` puis `rien de plus n'est applique` | migration non additive : rien n'est fait, à appliquer à la main (`docs/migrations.md`) |
+| `[migrations] rien de plus n'est applique : … --baseline …` | la base n'a aucune migration enregistrée : baseline à la main |
+| `[migrations] rien de plus n'est applique : NNN_… a echoue … (SQLSTATE …)` | erreur SQL : rien n'est gardé de cette migration, nouvel essai au démarrage suivant ; voir le code (`55P03` = table occupée) |
 
 **Redis** : l'API lit `REDIS_URL` ou, à défaut, `KV_URL` (nom donné par
 certaines versions de l'intégration Upstash). Sans les deux, l'API tourne sans
@@ -98,6 +110,8 @@ Projet `geo-note` (API) :
 | `REDIS_URL` ou `KV_URL` | posée par Upstash |
 | `CORS_ALLOWED_ORIGINS` | adresse(s) exacte(s) de l'appli web (`https://…`), séparées par des virgules |
 | `DB_MAX_CONNS` | facultatif (5 par défaut en production) |
+| `AUTO_MIGRATE` | facultatif : `0` coupe les migrations au démarrage (actives par défaut en production seulement, jamais sur une preview). **Ne jamais poser `1`** : sur *All Environments*, il les activerait aussi sur les previews, avec du code pas encore relu, sur la base de production |
+| `SITE_ENABLED` | `1` pour servir la page d'accueil publique sur `/` (absent = désactivée en production). **À ne mettre qu'une fois la politique de confidentialité et les CGU publiées en ligne** (#4, #48) : la page collecte des e-mails et renvoie vers `/{fr,nl,en}/privacy` et `/{fr,nl,en}/terms`, routes encore à ajouter dans `backend/internal/site`. |
 
 Projet `geonote-web` (appli) : `API_URL` = adresse de l'API suivie de
 `/api/v1`. L'appli la lit à la compilation (`--dart-define=API_URL=…`, voir
@@ -118,10 +132,12 @@ Quand le domaine est acheté (dépense : décision du propriétaire) :
 1. Vercel → `geonote-web` → *Settings* → *Domains* : ajouter le domaine de
    l'appli (par ex. `app.<domaine>`) et suivre les instructions DNS.
 2. Vercel → `geo-note` → *Domains* : ajouter le domaine de l'API (par ex.
-   `api.<domaine>`).
+   `api.<domaine>`). La page d'accueil étant servie par l'API, le domaine
+   nu (`<domaine>` et `www.<domaine>`) s'ajoute au même projet.
 3. `geo-note` : ajouter l'adresse de l'appli à `CORS_ALLOWED_ORIGINS`
    (garder l'ancienne le temps de la transition), puis *Redeploy*.
-4. `geonote-web` : mettre `API_URL=https://api.<domaine>/api/v1` et
+4. `geonote-web` : mettre `API_URL=https://api.<domaine>/api/v1`,
+   `APP_URL=https://app.<domaine>` (adresse des liens « Partager ») et
    `FIREBASE_AUTH_DOMAIN=app.<domaine>` (la connexion Google passe par le
    domaine de l'appli, voir les redirections de `mobile/vercel.json`), puis *Redeploy*.
 5. « Continuer avec Google », sinon la connexion est refusée :

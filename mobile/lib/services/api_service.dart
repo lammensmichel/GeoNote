@@ -119,13 +119,16 @@ class ApiService {
 
   // ---- Messages ----
 
-  Future<List<Message>> getNearbyMessages({
+  /// Notes autour d'un point. Avec [widen], le serveur cherche plus loin (5 km,
+  /// puis 20 km) s'il trouve moins de 5 notes ; `radius` est le rayon utilise.
+  Future<({List<Message> messages, int radius})> getNearbyMessages({
     required double latitude,
     required double longitude,
     int radius = 1000,
     int limit = 50,
     String sort = 'distance',
     String? hashtag,
+    bool widen = false,
   }) async {
     final params = {
       'lat': latitude.toString(),
@@ -134,14 +137,19 @@ class ApiService {
       'limit': limit.toString(),
       'sort': sort,
       if (hashtag != null && hashtag.isNotEmpty) 'hashtag': hashtag,
+      if (widen) 'widen': 'true',
     };
     final uri = Uri.parse('${ApiConfig.baseUrl}/messages/nearby')
         .replace(queryParameters: params);
     final response = await http.get(uri, headers: _headers);
     _checkError(response);
     final body = jsonDecode(response.body) as Map<String, dynamic>;
-    final list = body['data']['messages'] as List<dynamic>;
-    return list.map((e) => Message.fromJson(e as Map<String, dynamic>)).toList();
+    final data = body['data'] as Map<String, dynamic>;
+    final list = data['messages'] as List<dynamic>;
+    return (
+      messages: list.map((e) => Message.fromJson(e as Map<String, dynamic>)).toList(),
+      radius: (data['radius'] as num?)?.toInt() ?? radius,
+    );
   }
 
   Future<Message> createMessage({
@@ -188,6 +196,20 @@ class ApiService {
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     final list = body['data']['messages'] as List<dynamic>;
     return list.map((e) => Message.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  /// Une note ouverte depuis un lien partage (`/n/<id>`). null quand elle
+  /// n'existe plus ou n'est pas visible : l'API repond 404 dans tous ces
+  /// cas, sans dire pourquoi.
+  Future<Message?> getMessage(String id) async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/messages/${Uri.encodeComponent(id)}'),
+      headers: _headers,
+    );
+    if (response.statusCode == 404) return null;
+    _checkError(response);
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    return Message.fromJson(body['data']['message'] as Map<String, dynamic>);
   }
 
   // ---- Mystery unlock ----
@@ -380,6 +402,38 @@ class ApiService {
       }),
     );
     _checkError(response);
+  }
+
+  // ---- Blocage (ticket #5) ----
+
+  /// Bloque un utilisateur : ses notes et commentaires disparaissent pour moi,
+  /// et les miens pour lui.
+  Future<void> blockUser(String userId) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/users/$userId/block'),
+      headers: _headers,
+    );
+    _checkError(response);
+  }
+
+  Future<void> unblockUser(String userId) async {
+    final response = await http.delete(
+      Uri.parse('${ApiConfig.baseUrl}/users/$userId/block'),
+      headers: _headers,
+    );
+    _checkError(response);
+  }
+
+  /// Personnes que j'ai bloquées : `id`, `username`, `blocked_at`.
+  Future<List<Map<String, dynamic>>> getBlockedUsers() async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/me/blocks'),
+      headers: _headers,
+    );
+    _checkError(response);
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    final list = body['data']['users'] as List<dynamic>;
+    return list.cast<Map<String, dynamic>>();
   }
 
   void _checkError(http.Response response) {

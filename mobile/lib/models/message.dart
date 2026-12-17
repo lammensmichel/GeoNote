@@ -37,6 +37,12 @@ class Message {
   final int unlocksCount;
   final List<ReactionSummary> reactions;
 
+  /// Accroche d'un message mystere, visible avant l'ouverture ('' si aucune).
+  final String teaser;
+
+  /// Auteur = compte officiel GeoNote (badge « GeoNote »).
+  final bool authorOfficial;
+
   const Message({
     required this.id,
     required this.userId,
@@ -56,6 +62,8 @@ class Message {
     this.scheduledAt,
     this.unlocksCount = 0,
     this.reactions = const [],
+    this.teaser = '',
+    this.authorOfficial = false,
   });
 
   factory Message.fromJson(Map<String, dynamic> json) => Message(
@@ -87,6 +95,8 @@ class Message {
                 ?.map((e) => ReactionSummary.fromJson(e as Map<String, dynamic>))
                 .toList() ??
             [],
+        teaser: json['teaser'] as String? ?? '',
+        authorOfficial: json['author_official'] as bool? ?? false,
       );
 
   bool get isMystery => messageType == 'mystery';

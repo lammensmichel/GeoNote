@@ -43,6 +43,7 @@ func (s *SearchService) searchHashtags(ctx context.Context, q model.SearchQuery)
 	for i := range messages {
 		if messages[i].MessageType == "mystery" {
 			messages[i].Content = "???"
+			messages[i].Hashtags = []string{}
 		}
 	}
 
