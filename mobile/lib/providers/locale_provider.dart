@@ -34,8 +34,13 @@ class LocaleProvider extends ChangeNotifier {
   Locale? get locale => _locale;
 
   Future<void> init() async {
-    final prefs = await SharedPreferences.getInstance();
-    final code = prefs.getString(prefsKey);
+    String? code;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      code = prefs.getString(prefsKey);
+    } catch (_) {
+      // Stockage indisponible (ex. navigateur qui le bloque) : langue du telephone.
+    }
     final saved = appLanguageCodes.contains(code) ? Locale(code!) : null;
     if (saved != _locale) {
       _locale = saved;
@@ -50,11 +55,15 @@ class LocaleProvider extends ChangeNotifier {
     if (next == _locale) return;
     _locale = next;
     notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
-    if (code == null) {
-      await prefs.remove(prefsKey);
-    } else {
-      await prefs.setString(prefsKey, code);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (code == null) {
+        await prefs.remove(prefsKey);
+      } else {
+        await prefs.setString(prefsKey, code);
+      }
+    } catch (_) {
+      // Pas de stockage : le choix vaut jusqu'a la fermeture de l'appli.
     }
   }
 }
