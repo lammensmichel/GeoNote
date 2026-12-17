@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../config/theme.dart';
+import '../l10n/app_localizations.dart';
 import '../models/message.dart';
 
 // Petites briques d'interface communes a tous les ecrans (maquette refonte).
@@ -350,7 +351,7 @@ void showToast(BuildContext context, String text, {Duration duration = const Dur
 }
 
 /// Pour les connexions Apple et Facebook, pas encore branchees.
-void showSoon(BuildContext context) => showToast(context, 'Bientôt disponible');
+void showSoon(BuildContext context) => showToast(context, AppLocalizations.of(context).commonSoon);
 
 // ---- Textes ----
 

@@ -21,4 +21,5 @@ flutter --disable-analytics >/dev/null 2>&1 || true
 flutter config --no-analytics >/dev/null 2>&1 || true
 flutter --version
 flutter pub get
+flutter gen-l10n
 flutter build web --release --dart-define=API_URL="$API_URL" --dart-define=FIREBASE_AUTH_DOMAIN="$FIREBASE_AUTH_DOMAIN" --dart-define=APP_URL="$APP_URL"
