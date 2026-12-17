@@ -26,6 +26,10 @@ jobs:
         working-directory: mobile
         run: flutter pub get
 
+      - name: Generate translations
+        working-directory: mobile
+        run: flutter gen-l10n
+
       - name: Analyze
         working-directory: mobile
         run: flutter analyze --no-fatal-infos

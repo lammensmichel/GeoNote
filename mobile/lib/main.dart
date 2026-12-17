@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 
 import 'config/theme.dart';
 import 'firebase_options.dart';
+import 'l10n/app_localizations.dart';
 import 'providers/auth_provider.dart';
 import 'providers/events_provider.dart';
+import 'providers/locale_provider.dart';
 import 'providers/messages_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/welcome_screen.dart';
@@ -27,11 +29,17 @@ Future<void> main() async {
   }
   // Lien partage `/n/<id>` (#66) : la carte ouvrira cette note.
   if (kIsWeb) setPendingSharedNote(sharedNoteIdFrom(Uri.base));
-  runApp(const GeoNoteApp());
+  // Langue choisie lue avant le premier ecran : pas de changement de langue
+  // visible au demarrage (#3).
+  final language = LocaleProvider();
+  await language.init();
+  runApp(GeoNoteApp(language: language));
 }
 
 class GeoNoteApp extends StatelessWidget {
-  const GeoNoteApp({super.key});
+  final LocaleProvider? language;
+
+  const GeoNoteApp({super.key, this.language});
 
   @override
   Widget build(BuildContext context) {
@@ -40,15 +48,23 @@ class GeoNoteApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => MessagesProvider()),
         ChangeNotifierProvider(create: (_) => EventsProvider()),
+        ChangeNotifierProvider(create: (_) => language ?? (LocaleProvider()..init())),
       ],
-      child: MaterialApp(
-        title: 'GeoNote',
-        debugShowCheckedModeBanner: false,
-        theme: GeoNoteTheme.light,
-        // Le theme sombre existe encore (GeoNoteTheme.dark) mais l'appli
-        // reste en clair pour l'instant.
-        themeMode: ThemeMode.light,
-        home: const _AuthGate(),
+      child: Consumer<LocaleProvider>(
+        builder: (context, language, _) => MaterialApp(
+          title: 'GeoNote',
+          debugShowCheckedModeBanner: false,
+          theme: GeoNoteTheme.light,
+          // Le theme sombre existe encore (GeoNoteTheme.dark) mais l'appli
+          // reste en clair pour l'instant.
+          themeMode: ThemeMode.light,
+          // Langue choisie dans les Reglages, sinon celle du telephone (#3).
+          locale: language.locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localeListResolutionCallback: (preferred, _) => resolveAppLocale(preferred),
+          home: const _AuthGate(),
+        ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
+import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../screens/email_auth_screen.dart';
 import '../services/api_service.dart';
@@ -62,9 +63,9 @@ class _AuthButtonsState extends State<AuthButtons> {
     } on ExternalSignInException catch (e) {
       _showError(e.message);
     } on ApiException catch (e) {
-      _showError(_apiMessage(e));
+      if (mounted) _showError(_apiMessage(AppLocalizations.of(context), e));
     } catch (_) {
-      _showError('Pas de connexion au serveur. Réessayez.');
+      if (mounted) _showError(AppLocalizations.of(context).authErrorNoServer);
     } finally {
       if (mounted) setState(() => _googleBusy = false);
     }
@@ -75,19 +76,18 @@ class _AuthButtonsState extends State<AuthButtons> {
     showToast(context, message, duration: const Duration(seconds: 5));
   }
 
-  static String _apiMessage(ApiException e) {
+  static String _apiMessage(AppLocalizations t, ApiException e) {
     switch (e.code) {
       case 'EXTERNAL_AUTH_DISABLED':
-        return "La connexion Google n'est pas encore disponible.";
+        return t.authErrorGoogleDisabled;
       case 'INVALID_TOKEN':
-        return "Google n'a pas pu confirmer votre identité. Réessayez.";
+        return t.authErrorInvalidToken;
       case 'EMAIL_IN_USE':
-        return 'Un compte GeoNote existe déjà avec cet e-mail. '
-            'Connectez-vous avec votre e-mail et votre mot de passe.';
+        return t.authErrorEmailInUse;
       case 'EMAIL_REQUIRED':
-        return "Votre compte Google ne fournit pas d'adresse e-mail.";
+        return t.authErrorEmailRequired;
       case 'CONSENT_REQUIRED':
-        return 'Acceptez les conditions et confirmez avoir 16 ans ou plus pour créer votre compte.';
+        return t.authErrorConsentRequired;
       default:
         return e.message;
     }
@@ -95,11 +95,12 @@ class _AuthButtonsState extends State<AuthButtons> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _AuthButton(
-          label: 'Continuer avec Apple',
+          label: t.authContinueApple,
           background: Colors.black,
           foreground: Colors.white,
           icon: const Icon(Icons.apple, size: 22, color: Colors.white),
@@ -107,7 +108,7 @@ class _AuthButtonsState extends State<AuthButtons> {
         ),
         const SizedBox(height: 12),
         _AuthButton(
-          label: 'Continuer avec Google',
+          label: t.authContinueGoogle,
           background: Colors.white,
           foreground: GeoNoteTheme.text,
           borderColor: GeoNoteTheme.border,
@@ -121,7 +122,7 @@ class _AuthButtonsState extends State<AuthButtons> {
         ),
         const SizedBox(height: 12),
         _AuthButton(
-          label: 'Continuer avec Facebook',
+          label: t.authContinueFacebook,
           // Bleu Facebook un peu plus fonce (#166FE5, celui de leur propre
           // bouton) : texte blanc a 4,7:1 au lieu de 4,2:1 avec #1877F2.
           background: const Color(0xFF166FE5),
@@ -131,7 +132,7 @@ class _AuthButtonsState extends State<AuthButtons> {
         ),
         const SizedBox(height: 12),
         _AuthButton(
-          label: 'Continuer avec un e-mail',
+          label: t.authContinueEmail,
           background: GeoNoteTheme.background,
           foreground: GeoNoteTheme.text,
           icon: const Icon(Icons.mail_outline_rounded, size: 22, color: GeoNoteTheme.text),
@@ -147,11 +148,12 @@ class _AuthButtonsState extends State<AuthButtons> {
 Future<bool> showSignUpConsentDialog(BuildContext context) async {
   var ageConfirmed = false;
   var acceptTerms = false;
+  final t = AppLocalizations.of(context);
   final ok = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setDialogState) => AlertDialog(
-        title: const Text('Créer votre compte'),
+        title: Text(t.consentTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -160,25 +162,25 @@ Future<bool> showSignUpConsentDialog(BuildContext context) async {
               onChanged: (v) => setDialogState(() => ageConfirmed = v ?? false),
               controlAffinity: ListTileControlAffinity.leading,
               contentPadding: EdgeInsets.zero,
-              title: const Text("J'ai 16 ans ou plus"),
+              title: Text(t.consentAge),
             ),
             CheckboxListTile(
               value: acceptTerms,
               onChanged: (v) => setDialogState(() => acceptTerms = v ?? false),
               controlAffinity: ListTileControlAffinity.leading,
               contentPadding: EdgeInsets.zero,
-              title: const Text("J'accepte les conditions d'utilisation et la politique de confidentialité"),
+              title: Text(t.consentTerms),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Annuler'),
+            child: Text(t.commonCancel),
           ),
           FilledButton(
             onPressed: ageConfirmed && acceptTerms ? () => Navigator.of(dialogContext).pop(true) : null,
-            child: const Text('Créer mon compte'),
+            child: Text(t.consentCreate),
           ),
         ],
       ),
