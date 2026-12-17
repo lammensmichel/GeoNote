@@ -52,19 +52,19 @@
 
   "signInTitleProfile": "Meld je aan om je profiel en je notities te zien",
   "signInTitleLike": "Meld je aan om notities leuk te vinden",
-  "signInTitleReact": "Meld je aan om op notities te reageren",
+  "signInTitleReact": "Meld je aan om met een emoji op notities te reageren",
   "signInTitleMystery": "Meld je aan om mysterienotities te lezen",
   "signInTitleReport": "Meld je aan om een notitie te melden",
   "signInTitleBlock": "Meld je aan om iemand te blokkeren",
   "signInTitlePublish": "Meld je aan om een notitie te plaatsen",
-  "signInTitleComment": "Meld je aan om te reageren",
+  "signInTitleComment": "Meld je aan om een reactie te plaatsen",
   "signInSubtitle": "Het is gratis en duurt maar een minuut.",
   "signInLater": "Later",
 
   "consentTitle": "Je account aanmaken",
   "consentAge": "Ik ben 16 jaar of ouder",
   "consentTerms": "Ik aanvaard de gebruiksvoorwaarden en het privacybeleid",
-  "consentCreate": "Account aanmaken",
+  "consentCreate": "Mijn account aanmaken",
 
   "commonCancel": "Annuleren",
   "commonSoon": "Binnenkort beschikbaar",

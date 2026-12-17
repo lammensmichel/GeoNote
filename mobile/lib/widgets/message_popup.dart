@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../config/theme.dart';
+import '../l10n/app_localizations.dart';
 import '../models/message.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
@@ -413,7 +414,7 @@ class _MessagePopupState extends State<MessagePopup> {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: TextButton(
                   onPressed: () => showSignInSheet(context, reason: SignInReason.comment),
-                  child: const Text('Connectez-vous pour commenter'),
+                  child: Text(AppLocalizations.of(context).signInTitleComment),
                 ),
               ),
           ],

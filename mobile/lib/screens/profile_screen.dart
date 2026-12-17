@@ -303,6 +303,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onPressed: busy
                   ? null
                   : () async {
+                      final t = AppLocalizations.of(dialogContext);
                       setDialogState(() {
                         busy = true;
                         error = null;
@@ -314,7 +315,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       } on ExternalSignInCancelled {
                         // Fenetre Google fermee : on reste sur la confirmation.
                       } on ExternalSignInException catch (e) {
-                        error = externalSignInMessage(AppLocalizations.of(dialogContext), e);
+                        error = externalSignInMessage(t, e);
                       } on ApiException catch (e) {
                         error = switch (e.code) {
                           'WRONG_ACCOUNT' => 'Choisissez le compte Google utilisé pour GeoNote.',
