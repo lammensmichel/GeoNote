@@ -115,6 +115,24 @@ func TestGetByID(t *testing.T) {
 			t.Fatalf("mystere vu par %q: %q %v", viewer, m.Content, m.Hashtags)
 		}
 	}
+	// Block (#5): once alice blocked bob, her public note is a 404 for bob;
+	// she still sees her own note and anonymous readers still see it.
+	for _, dir := range [][2]string{{alice, bob}, {bob, alice}} {
+		if _, err := pool.Exec(ctx, `INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)`, dir[0], dir[1]); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.GetByID(ctx, public, bob); !errors.Is(err, repository.ErrNotFound) {
+			t.Fatalf("blocage %v: erreur %v, attendu ErrNotFound", dir, err)
+		}
+		for _, viewer := range []string{"", alice} {
+			if _, err := svc.GetByID(ctx, public, viewer); err != nil {
+				t.Fatalf("blocage %v, lecteur %q: %v", dir, viewer, err)
+			}
+		}
+		if _, err := pool.Exec(ctx, `DELETE FROM user_blocks WHERE blocker_id = $1`, dir[0]); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// Starter content (#10): the hint of a closed mystery and the GeoNote
 	// badge come with a note opened from a link too.
 	if _, err := pool.Exec(ctx, `UPDATE messages SET teaser = 'Sous le pont' WHERE id = $1`, mystery); err != nil {

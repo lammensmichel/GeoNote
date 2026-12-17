@@ -142,14 +142,14 @@ func TestMessageRepoGetByUserPublicOnly(t *testing.T) {
 	insert("capsule", "public", "scheduled_at = NOW() + interval '1 day'")
 
 	repo := NewMessageRepo(pool)
-	others, err := repo.GetByUser(ctx, userID, true)
+	others, err := repo.GetByUser(ctx, userID, "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(others) != 1 || others[0].Content != "visible" {
 		t.Fatalf("vu par les autres: %+v, attendu seulement « visible »", others)
 	}
-	own, err := repo.GetByUser(ctx, userID, false)
+	own, err := repo.GetByUser(ctx, userID, userID, false)
 	if err != nil {
 		t.Fatal(err)
 	}

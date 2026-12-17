@@ -155,10 +155,11 @@ func (h *InteractionHandler) ReportMessage(w http.ResponseWriter, r *http.Reques
 	WriteJSON(w, http.StatusCreated, map[string]string{"message": "Signalement enregistre"})
 }
 
-// writeNotVisible answers 404 for a message the caller may not see: the same
-// answer as an unknown id, so nothing tells a private message exists (#53).
+// writeNotVisible answers 404 for a message the caller may not see, or
+// whose author and caller blocked each other: the same answer as an unknown
+// id, so nothing tells a private message or a block exists (#53, #5).
 func writeNotVisible(w http.ResponseWriter, err error) bool {
-	if !errors.Is(err, service.ErrNotVisible) {
+	if !errors.Is(err, service.ErrNotVisible) && !errors.Is(err, service.ErrBlocked) {
 		return false
 	}
 	WriteError(w, http.StatusNotFound, "NOT_FOUND", "Note introuvable")

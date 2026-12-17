@@ -95,11 +95,9 @@ func (r *MessageRepo) Create(ctx context.Context, userID string, req model.Creat
 }
 
 func (r *MessageRepo) GetNearby(ctx context.Context, q model.NearbyQuery) ([]model.Message, error) {
-	var userIDParam interface{}
-	if q.UserID != "" {
-		userIDParam = q.UserID
-	}
-
+	// Notes of people the viewer blocked (or who blocked the viewer) are
+	// dropped here, after the SQL function: the map may then show a few less
+	// than q.Limit notes, which is fine and keeps get_nearby_messages unchanged.
 	rows, err := r.pool.Query(ctx,
 		// The SQL function keeps its columns (no migration needed); the
 		// teaser and the author role come from two primary-key joins on at
@@ -111,8 +109,9 @@ func (r *MessageRepo) GetNearby(ctx context.Context, q model.NearbyQuery) ([]mod
 		 FROM get_nearby_messages($1, $2, $3, $4, $5) n
 		 JOIN messages m ON m.id = n.id
 		 JOIN users u ON u.id = n.user_id
+		 WHERE NOT `+blockedBetween("$5::uuid", "n.user_id")+`
 		 ORDER BY n.distance_meters`,
-		q.Latitude, q.Longitude, q.Radius, q.Limit, userIDParam,
+		q.Latitude, q.Longitude, q.Radius, q.Limit, nullableUUID(q.UserID),
 	)
 	if err != nil {
 		return nil, err
@@ -176,10 +175,12 @@ func (r *MessageRepo) Delete(ctx context.Context, id, userID string) (*MessagePl
 	return &d, nil
 }
 
-// GetByUser lists the messages of userID. With publicOnly (anyone but the
-// author), only what the map would show to everyone is returned: public,
-// not hidden by moderation, not expired, capsule already revealed.
-func (r *MessageRepo) GetByUser(ctx context.Context, userID string, publicOnly bool) ([]model.Message, error) {
+// GetByUser lists the messages of userID as seen by viewerID ("" = not
+// signed in). With publicOnly (anyone but the author), only what the map
+// would show to everyone is returned: public, not hidden by moderation, not
+// expired, capsule already revealed. Nothing is returned when the viewer and
+// the author blocked each other.
+func (r *MessageRepo) GetByUser(ctx context.Context, userID, viewerID string, publicOnly bool) ([]model.Message, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT m.id, m.user_id, u.username, m.content,
 		        ST_Y(m.location) AS latitude, ST_X(m.location) AS longitude,
@@ -194,8 +195,9 @@ func (r *MessageRepo) GetByUser(ctx context.Context, userID string, publicOnly b
 		    AND NOT m.is_hidden
 		    AND (m.expires_at IS NULL OR m.expires_at > NOW())
 		    AND (m.scheduled_at IS NULL OR m.scheduled_at <= NOW())))
+		   AND NOT `+blockedBetween("$3::uuid", "m.user_id")+`
 		 ORDER BY m.created_at DESC`,
-		userID, publicOnly,
+		userID, publicOnly, nullableUUID(viewerID),
 	)
 	if err != nil {
 		return nil, err
