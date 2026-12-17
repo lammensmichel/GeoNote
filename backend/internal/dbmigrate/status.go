@@ -23,9 +23,13 @@ const (
 var StatusTimeout = 2 * time.Second
 
 // UpToDateTTL : un resultat « a_jour » est garde ce temps par instance
-// (/health est public ; le pool est petit). Les autres ne sont pas gardes :
-// la migration qui manque peut arriver a tout moment.
+// (/health est public ; le pool est petit).
 var UpToDateTTL = 30 * time.Second
+
+// OtherTTL : « en_attente » et « inconnu » sont gardes moins longtemps (la
+// migration qui manque peut arriver a tout moment), mais assez pour qu'une
+// rafale sur /health ne prenne pas tout le pool.
+var OtherTTL = 5 * time.Second
 
 // rowsQuerier : ce dont Checker a besoin (un *pgxpool.Pool convient).
 type rowsQuerier interface {
@@ -37,9 +41,12 @@ type Checker struct {
 	q        rowsQuerier
 	versions []string // embarquees, sans les donnees de test (comme Run)
 
-	mu       sync.Mutex
-	upToDate time.Time // dernier « a_jour » lu en base
-	now      func() time.Time
+	read sync.Mutex // une seule lecture en base a la fois par instance
+
+	mu     sync.Mutex
+	last   string    // dernier etat lu en base
+	lastAt time.Time // quand
+	now    func() time.Time
 }
 
 // NewChecker lit une fois les fichiers de fsys. Erreur si un fichier est
@@ -63,14 +70,46 @@ func (c *Checker) Status(ctx context.Context) string {
 	if c == nil {
 		return SchemaUnknown
 	}
-	c.mu.Lock()
-	cached := !c.upToDate.IsZero() && c.now().Sub(c.upToDate) < UpToDateTTL
-	c.mu.Unlock()
-	if cached {
-		return SchemaUpToDate
+	if s, ok := c.cached(); ok {
+		return s
+	}
+	// Les requetes qui arrivent pendant une lecture l'attendent (au plus
+	// StatusTimeout) puis reprennent son resultat.
+	c.read.Lock()
+	defer c.read.Unlock()
+	if s, ok := c.cached(); ok {
+		return s
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, StatusTimeout)
+	s := c.query(ctx)
+	c.mu.Lock()
+	c.last, c.lastAt = s, c.now()
+	c.mu.Unlock()
+	return s
+}
+
+// cached renvoie le dernier etat lu s'il est encore valable.
+func (c *Checker) cached() (string, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.lastAt.IsZero() {
+		return "", false
+	}
+	ttl := OtherTTL
+	if c.last == SchemaUpToDate {
+		ttl = UpToDateTTL
+	}
+	if c.now().Sub(c.lastAt) >= ttl {
+		return "", false
+	}
+	return c.last, true
+}
+
+// query : une lecture de schema_migrations.
+func (c *Checker) query(ctx context.Context) string {
+	// Lecture partagee par les requetes en attente et gardee en cache :
+	// elle ne s'arrete pas si le client qui l'a lancee se deconnecte.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), StatusTimeout)
 	defer cancel()
 
 	rows, err := c.q.Query(ctx, `SELECT version FROM schema_migrations`)
@@ -81,13 +120,7 @@ func (c *Checker) Status(ctx context.Context) string {
 	if err != nil {
 		return statusFromErr(err)
 	}
-	s := compare(c.versions, applied)
-	if s == SchemaUpToDate {
-		c.mu.Lock()
-		c.upToDate = c.now()
-		c.mu.Unlock()
-	}
-	return s
+	return compare(c.versions, applied)
 }
 
 // compare : a_jour si chaque version embarquee est dans applied.

@@ -110,7 +110,7 @@ Projet `geo-note` (API) :
 | `REDIS_URL` ou `KV_URL` | posée par Upstash |
 | `CORS_ALLOWED_ORIGINS` | adresse(s) exacte(s) de l'appli web (`https://…`), séparées par des virgules |
 | `DB_MAX_CONNS` | facultatif (5 par défaut en production) |
-| `AUTO_MIGRATE` | facultatif : `0` coupe les migrations au démarrage (actives par défaut en production seulement, jamais sur une preview) |
+| `AUTO_MIGRATE` | facultatif : `0` coupe les migrations au démarrage (actives par défaut en production seulement, jamais sur une preview). **Ne jamais poser `1`** : sur *All Environments*, il les activerait aussi sur les previews, avec du code pas encore relu, sur la base de production |
 | `SITE_ENABLED` | `1` pour servir la page d'accueil publique sur `/` (absent = désactivée en production). **À ne mettre qu'une fois la politique de confidentialité et les CGU publiées en ligne** (#4, #48) : la page collecte des e-mails et renvoie vers `/{fr,nl,en}/privacy` et `/{fr,nl,en}/terms`, routes encore à ajouter dans `backend/internal/site`. |
 
 Projet `geonote-web` (appli) : `API_URL` = adresse de l'API suivie de
