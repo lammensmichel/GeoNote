@@ -172,6 +172,6 @@
   "@activityPosts": {"description": "Nombre de notes publiées par une personne du classement Activité.", "placeholders": {"count": {"type": "int"}}},
   "activityPoints": "{score} pts",
   "@activityPoints": {"description": "Score abrégé d'une ligne du classement Activité.", "placeholders": {"score": {"type": "int"}}},
-  "activityRowSemantics": "{rank}. {username}, {posts} notes, {likes} j'aime, {score} points",
-  "@activityRowSemantics": {"description": "Lecture d'écran d'une ligne du classement Activité.", "placeholders": {"rank": {"type": "int"}, "username": {"type": "String"}, "posts": {"type": "int"}, "likes": {"type": "int"}, "score": {"type": "int"}}}
+  "activityRowSemantics": "{rank}. {username}, {stats}, {score} points",
+  "@activityRowSemantics": {"description": "Lecture d'écran d'une ligne du classement Activité ; stats = « 3 notes · 1 j'aime » déjà traduit.", "placeholders": {"rank": {"type": "int"}, "username": {"type": "String"}, "stats": {"type": "String"}, "score": {"type": "int"}}}
 }

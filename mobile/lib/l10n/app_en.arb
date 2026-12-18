@@ -155,5 +155,5 @@
   "activityScoreHint": "Within 5 km. Score: 10 points per note posted, 5 points per like received.",
   "activityPosts": "{count, plural, =0{0 notes} =1{1 note} other{{count} notes}}",
   "activityPoints": "{score} pts",
-  "activityRowSemantics": "{rank}. {username}, {posts} notes, {likes} likes, {score} points"
+  "activityRowSemantics": "{rank}. {username}, {stats}, {score} points"
 }

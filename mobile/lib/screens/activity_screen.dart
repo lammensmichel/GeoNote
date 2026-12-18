@@ -173,9 +173,10 @@ class _Row extends StatelessWidget {
     final posts = (entry['total_posts'] as num?)?.toInt() ?? 0;
     final likes = (entry['total_likes'] as num?)?.toInt() ?? 0;
     final score = (entry['score'] as num?)?.toInt() ?? 0;
+    final stats = '${t.activityPosts(posts)} · ${t.profileNoteLikes(likes)}';
 
     return Semantics(
-      label: t.activityRowSemantics(rank, username, posts, likes, score),
+      label: t.activityRowSemantics(rank, username, stats, score),
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -204,7 +205,7 @@ class _Row extends StatelessWidget {
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: GeoNoteTheme.text),
                   ),
                   Text(
-                    '${t.activityPosts(posts)} · ${t.profileNoteLikes(likes)}',
+                    stats,
                     style: const TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary),
                   ),
                 ],
