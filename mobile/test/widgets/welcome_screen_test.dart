@@ -49,7 +49,7 @@ void main() {
 
   testWidgets('Google : erreur affichée en français', (tester) async {
     usePhoneSize(tester);
-    final google = _FakeSignIn(const ExternalSignInException('Pas de connexion internet. Réessayez.'));
+    final google = _FakeSignIn(const ExternalSignInException(ExternalSignInError.network));
     await tester.pumpWidget(wrap(const Scaffold(body: WelcomeScreen()), auth: AuthProvider(externalSignIn: google)));
 
     await tester.tap(find.text('Continuer avec Google'));

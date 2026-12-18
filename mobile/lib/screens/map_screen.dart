@@ -274,7 +274,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final m = _selected;
     if (m == null || _liking) return;
     if (!context.read<AuthProvider>().isLoggedIn) {
-      showSignInSheet(context, reason: 'aimer les notes');
+      showSignInSheet(context, reason: SignInReason.like);
       return;
     }
     setState(() => _liking = true);
