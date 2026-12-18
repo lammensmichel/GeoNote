@@ -78,7 +78,7 @@ class _FeedScreenState extends State<FeedScreen> {
 
   Future<void> _like(Message m) async {
     if (!context.read<AuthProvider>().isLoggedIn) {
-      showSignInSheet(context, reason: 'aimer les notes');
+      showSignInSheet(context, reason: SignInReason.like);
       return;
     }
     try {
@@ -91,7 +91,7 @@ class _FeedScreenState extends State<FeedScreen> {
 
   void _report(Message m) {
     if (!context.read<AuthProvider>().isLoggedIn) {
-      showSignInSheet(context, reason: 'signaler une note');
+      showSignInSheet(context, reason: SignInReason.report);
       return;
     }
     showReportDialog(context, m.id);
@@ -99,7 +99,7 @@ class _FeedScreenState extends State<FeedScreen> {
 
   Future<void> _block(Message m) async {
     if (!context.read<AuthProvider>().isLoggedIn) {
-      showSignInSheet(context, reason: 'bloquer quelqu’un');
+      showSignInSheet(context, reason: SignInReason.block);
       return;
     }
     if (await blockUserWithConfirm(context, m.userId, m.username)) _load();
