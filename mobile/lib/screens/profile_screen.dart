@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
 import '../l10n/app_localizations.dart';
+import '../l10n/error_messages.dart';
 import '../models/message.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
@@ -302,6 +303,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onPressed: busy
                   ? null
                   : () async {
+                      final t = AppLocalizations.of(dialogContext);
                       setDialogState(() {
                         busy = true;
                         error = null;
@@ -313,7 +315,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       } on ExternalSignInCancelled {
                         // Fenetre Google fermee : on reste sur la confirmation.
                       } on ExternalSignInException catch (e) {
-                        error = e.message;
+                        error = externalSignInMessage(t, e);
                       } on ApiException catch (e) {
                         error = switch (e.code) {
                           'WRONG_ACCOUNT' => 'Choisissez le compte Google utilisé pour GeoNote.',
