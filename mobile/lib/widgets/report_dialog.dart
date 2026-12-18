@@ -1,20 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../config/theme.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/error_messages.dart';
 import '../services/api_service.dart';
 import 'ui.dart';
 
-const Map<String, String> _reasons = {
-  'spam': 'Spam',
-  'harassment': 'Harcèlement',
-  'inappropriate': 'Contenu inapproprié',
-  'misinformation': 'Désinformation',
-  'other': 'Autre',
-};
+/// Motifs de signalement (codes de l'API) et leur texte dans la langue de l'appli.
+Map<String, String> _reasons(AppLocalizations t) => {
+      'spam': t.reportReasonSpam,
+      'harassment': t.reportReasonHarassment,
+      'inappropriate': t.reportReasonInappropriate,
+      'misinformation': t.reportReasonMisinformation,
+      'other': t.reportReasonOther,
+    };
 
 /// Signaler une note : choix du motif, details facultatifs, envoi a l'API.
 Future<void> showReportDialog(BuildContext context, String messageId) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
+  final t = AppLocalizations.of(context);
   final details = TextEditingController();
   String? reason;
 
@@ -22,22 +26,22 @@ Future<void> showReportDialog(BuildContext context, String messageId) async {
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) => AlertDialog(
-        title: const Text('Signaler cette note'),
+        title: Text(t.reportTitle),
         contentPadding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text(
-                  'Pour quelle raison ?',
-                  style: TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary),
+                  t.reportWhy,
+                  style: const TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary),
                 ),
               ),
               const SizedBox(height: 4),
-              ..._reasons.entries.map((e) {
+              ..._reasons(t).entries.map((e) {
                 final selected = reason == e.key;
                 return Semantics(
                   selected: selected,
@@ -59,7 +63,7 @@ Future<void> showReportDialog(BuildContext context, String messageId) async {
                   controller: details,
                   maxLines: 2,
                   maxLength: 500,
-                  decoration: const InputDecoration(hintText: 'Détails (facultatif)'),
+                  decoration: InputDecoration(hintText: t.reportDetailsHint),
                 ),
               ),
             ],
@@ -69,12 +73,12 @@ Future<void> showReportDialog(BuildContext context, String messageId) async {
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             style: TextButton.styleFrom(foregroundColor: GeoNoteTheme.textMuted),
-            child: const Text('Annuler'),
+            child: Text(t.commonCancel),
           ),
           TextButton(
             onPressed: reason == null ? null : () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(foregroundColor: GeoNoteTheme.error),
-            child: const Text('Signaler', style: TextStyle(fontWeight: FontWeight.w600)),
+            child: Text(t.reportSend, style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -88,32 +92,33 @@ Future<void> showReportDialog(BuildContext context, String messageId) async {
   String result;
   try {
     await ApiService().reportMessage(messageId, reason!, description: text);
-    result = 'Signalement envoyé, merci.';
+    result = t.reportSent;
   } on ApiException catch (e) {
-    result = e.message;
+    result = apiErrorMessage(t, e);
   } catch (_) {
-    result = "Le signalement n'a pas pu être envoyé. Réessayez.";
+    result = t.reportFailed;
   }
   messenger?.showSnackBar(SnackBar(content: Text(result)));
 }
 
 /// Confirmation avant de supprimer une de ses notes.
 Future<bool> confirmDeleteNote(BuildContext context) async {
+  final t = AppLocalizations.of(context);
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Supprimer cette note ?'),
-      content: const Text('Elle disparaîtra de la carte pour tout le monde.'),
+      title: Text(t.deleteNoteTitle),
+      content: Text(t.deleteNoteMessage),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
           style: TextButton.styleFrom(foregroundColor: GeoNoteTheme.textMuted),
-          child: const Text('Annuler'),
+          child: Text(t.commonCancel),
         ),
         TextButton(
           onPressed: () => Navigator.pop(ctx, true),
           style: TextButton.styleFrom(foregroundColor: GeoNoteTheme.error),
-          child: const Text('Supprimer', style: TextStyle(fontWeight: FontWeight.w600)),
+          child: Text(t.commonDelete, style: const TextStyle(fontWeight: FontWeight.w600)),
         ),
       ],
     ),
@@ -127,10 +132,10 @@ Future<bool> deleteNoteWithConfirm(BuildContext context, String messageId) async
   if (!context.mounted) return false;
   try {
     await ApiService().deleteMessage(messageId);
-    if (context.mounted) showToast(context, 'Note supprimée');
+    if (context.mounted) showToast(context, AppLocalizations.of(context).deleteNoteDone);
     return true;
   } catch (_) {
-    if (context.mounted) showToast(context, "La note n'a pas pu être supprimée. Réessayez.");
+    if (context.mounted) showToast(context, AppLocalizations.of(context).deleteNoteFailed);
     return false;
   }
 }
