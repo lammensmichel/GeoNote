@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/error_messages.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../widgets/ui.dart';
@@ -48,29 +50,30 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     final username = _usernameController.text.trim();
+    final t = AppLocalizations.of(context);
 
     if (_isRegister && username.isEmpty) {
-      setState(() => _error = 'Choisissez un pseudo.');
+      setState(() => _error = t.emailErrorUsername);
       return;
     }
     if (email.isEmpty || !email.contains('@')) {
-      setState(() => _error = 'Entrez une adresse e-mail valide.');
+      setState(() => _error = t.emailErrorEmail);
       return;
     }
     if (password.isEmpty) {
-      setState(() => _error = 'Entrez votre mot de passe.');
+      setState(() => _error = t.emailErrorPassword);
       return;
     }
     if (_isRegister && password.length < 8) {
-      setState(() => _error = 'Le mot de passe doit contenir au moins 8 caractères.');
+      setState(() => _error = t.emailErrorPasswordShort);
       return;
     }
     if (_isRegister && !_ageConfirmed) {
-      setState(() => _error = 'GeoNote est réservé aux 16 ans et plus.');
+      setState(() => _error = t.emailErrorAge);
       return;
     }
     if (_isRegister && !_acceptTerms) {
-      setState(() => _error = "Acceptez les conditions d'utilisation et la politique de confidentialité.");
+      setState(() => _error = t.emailErrorTerms);
       return;
     }
 
@@ -95,11 +98,9 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
       // Connecte : on revient a l'appli (l'ecran d'accueil passe a la carte).
       if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = authApiErrorMessage(t, e));
     } catch (_) {
-      if (mounted) {
-        setState(() => _error = 'Connexion impossible. Vérifiez votre réseau et réessayez.');
-      }
+      if (mounted) setState(() => _error = t.emailErrorNetwork);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -107,6 +108,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -126,7 +128,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                   Semantics(
                     header: true,
                     child: Text(
-                      _isRegister ? 'Créer un compte' : 'Se connecter',
+                      _isRegister ? t.emailRegisterTitle : t.emailLogin,
                       style: const TextStyle(
                         fontSize: 34,
                         height: 40 / 34,
@@ -138,9 +140,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    _isRegister
-                        ? 'Quelques infos et vous pourrez laisser vos premières notes.'
-                        : 'Avec votre adresse e-mail et votre mot de passe.',
+                    _isRegister ? t.emailRegisterSubtitle : t.emailLoginSubtitle,
                     style: const TextStyle(fontSize: 17, height: 1.35, color: GeoNoteTheme.textSecondary),
                   ),
                   const SizedBox(height: 24),
@@ -149,7 +149,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                   if (_isRegister) ...[
                     _Field(
                       controller: _usernameController,
-                      label: 'Pseudo',
+                      label: t.emailUsername,
                       autofill: AutofillHints.newUsername,
                       textInputAction: TextInputAction.next,
                     ),
@@ -157,7 +157,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                   ],
                   _Field(
                     controller: _emailController,
-                    label: 'Adresse e-mail',
+                    label: t.emailAddress,
                     autofill: AutofillHints.email,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
@@ -165,13 +165,13 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                   const SizedBox(height: 12),
                   _Field(
                     controller: _passwordController,
-                    label: 'Mot de passe',
+                    label: t.emailPassword,
                     autofill: _isRegister ? AutofillHints.newPassword : AutofillHints.password,
                     obscure: _obscurePassword,
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _submit(),
                     suffix: IconButton(
-                      tooltip: _obscurePassword ? 'Afficher le mot de passe' : 'Masquer le mot de passe',
+                      tooltip: _obscurePassword ? t.emailShowPassword : t.emailHidePassword,
                       icon: Icon(
                         _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                         color: GeoNoteTheme.textSecondary,
@@ -183,12 +183,12 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                     const SizedBox(height: 12),
                     _ConsentTile(
                       value: _ageConfirmed,
-                      label: "J'ai 16 ans ou plus",
+                      label: t.consentAge,
                       onChanged: (v) => setState(() => _ageConfirmed = v),
                     ),
                     _ConsentTile(
                       value: _acceptTerms,
-                      label: "J'accepte les conditions d'utilisation et la politique de confidentialité",
+                      label: t.consentTerms,
                       onChanged: (v) => setState(() => _acceptTerms = v),
                     ),
                     const LegalLinkButton(),
@@ -214,7 +214,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                               height: 22,
                               child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
                             )
-                          : Text(_isRegister ? 'Créer mon compte' : 'Se connecter'),
+                          : Text(_isRegister ? t.consentCreate : t.emailLogin),
                     ),
                   ),
                 ],
@@ -235,6 +235,7 @@ class _ModeToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     Widget tab(String label, bool register) {
       final selected = isRegister == register;
       return Expanded(
@@ -277,8 +278,8 @@ class _ModeToggle extends StatelessWidget {
       ),
       child: Row(
         children: [
-          tab('Se connecter', false),
-          tab("S'inscrire", true),
+          tab(t.emailLogin, false),
+          tab(t.emailRegisterTab, true),
         ],
       ),
     );

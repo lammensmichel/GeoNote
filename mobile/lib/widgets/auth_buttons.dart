@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
 import '../l10n/app_localizations.dart';
+import '../l10n/error_messages.dart';
 import '../providers/auth_provider.dart';
 import '../screens/email_auth_screen.dart';
 import '../screens/legal_screen.dart';
@@ -62,9 +63,9 @@ class _AuthButtonsState extends State<AuthButtons> {
     } on ExternalSignInCancelled {
       // Fenetre Google fermee : rien a faire.
     } on ExternalSignInException catch (e) {
-      _showError(e.message);
+      if (mounted) _showError(externalSignInMessage(AppLocalizations.of(context), e));
     } on ApiException catch (e) {
-      if (mounted) _showError(_apiMessage(AppLocalizations.of(context), e));
+      if (mounted) _showError(authApiErrorMessage(AppLocalizations.of(context), e));
     } catch (_) {
       if (mounted) _showError(AppLocalizations.of(context).authErrorNoServer);
     } finally {
@@ -75,23 +76,6 @@ class _AuthButtonsState extends State<AuthButtons> {
   void _showError(String message) {
     if (!mounted) return;
     showToast(context, message, duration: const Duration(seconds: 5));
-  }
-
-  static String _apiMessage(AppLocalizations t, ApiException e) {
-    switch (e.code) {
-      case 'EXTERNAL_AUTH_DISABLED':
-        return t.authErrorGoogleDisabled;
-      case 'INVALID_TOKEN':
-        return t.authErrorInvalidToken;
-      case 'EMAIL_IN_USE':
-        return t.authErrorEmailInUse;
-      case 'EMAIL_REQUIRED':
-        return t.authErrorEmailRequired;
-      case 'CONSENT_REQUIRED':
-        return t.authErrorConsentRequired;
-      default:
-        return e.message;
-    }
   }
 
   @override
@@ -274,9 +258,28 @@ class _GooglePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
+/// Ce que l'invite voulait faire : donne le titre du volet de connexion.
+/// Une phrase complete par action dans les fichiers de traduction (pas de
+/// phrase a trous, l'ordre des mots change selon la langue).
+enum SignInReason { profile, like, react, mystery, report, block, publish, comment }
+
+String signInTitle(AppLocalizations t, SignInReason reason) {
+  return switch (reason) {
+    SignInReason.profile => t.signInTitleProfile,
+    SignInReason.like => t.signInTitleLike,
+    SignInReason.react => t.signInTitleReact,
+    SignInReason.mystery => t.signInTitleMystery,
+    SignInReason.report => t.signInTitleReport,
+    SignInReason.block => t.signInTitleBlock,
+    SignInReason.publish => t.signInTitlePublish,
+    SignInReason.comment => t.signInTitleComment,
+  };
+}
+
 /// Volet « Connectez-vous pour … » (mode invite : bouton +, onglet Moi,
 /// J'aime, commentaires).
-Future<void> showSignInSheet(BuildContext context, {required String reason}) {
+Future<void> showSignInSheet(BuildContext context, {required SignInReason reason}) {
+  final t = AppLocalizations.of(context);
   return showGnSheet<void>(
     context,
     builder: (sheetContext) => SheetContainer(
@@ -291,7 +294,7 @@ Future<void> showSignInSheet(BuildContext context, {required String reason}) {
             Semantics(
               header: true,
               child: Text(
-                'Connectez-vous pour $reason',
+                signInTitle(t, reason),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 22,
@@ -302,10 +305,10 @@ Future<void> showSignInSheet(BuildContext context, {required String reason}) {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              "C'est gratuit et ça prend une minute.",
+            Text(
+              t.signInSubtitle,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary),
+              style: const TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary),
             ),
             const SizedBox(height: 24),
             AuthButtons(
@@ -316,7 +319,7 @@ Future<void> showSignInSheet(BuildContext context, {required String reason}) {
             TextButton(
               onPressed: () => Navigator.of(sheetContext).pop(),
               style: TextButton.styleFrom(foregroundColor: GeoNoteTheme.textSecondary),
-              child: const Text('Plus tard', style: TextStyle(fontSize: 15)),
+              child: Text(t.signInLater, style: const TextStyle(fontSize: 15)),
             ),
           ],
         ),

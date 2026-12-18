@@ -13,4 +13,4 @@
 | English | Complet pour les écrans traduits |
 | Nederlands | **À relire** par un néerlandophone (#64). Tutoiement (« je »), « notitie » pour une note : à confirmer à la relecture. |
 
-Écrans traduits pour l'instant : Bienvenue, boutons de connexion, barre du bas, Réglages, Langue et « Conditions et confidentialité » (le texte légal lui-même vient de `assets/legal/` et s'ouvre dans la langue de l'appli). Les autres suivent dans les PR suivantes du ticket #3.
+Écrans traduits pour l'instant : Bienvenue, boutons de connexion et leurs erreurs (Google et API, `l10n/error_messages.dart` : le texte français du serveur n'est jamais affiché), connexion et inscription par e-mail, volet « Connectez-vous pour… », barre du bas, Réglages, Langue et « Conditions et confidentialité » (le texte légal lui-même vient de `assets/legal/` et s'ouvre dans la langue de l'appli). Les autres suivent dans les PR suivantes du ticket #3.
