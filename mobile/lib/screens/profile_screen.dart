@@ -152,7 +152,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     showGnSheet<void>(
       context,
-      builder: (_) => SheetContainer(
+      builder: (sheetContext) {
+        final t = AppLocalizations.of(sheetContext);
+        return SheetContainer(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -160,26 +162,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               const SheetHandle(),
               const SizedBox(height: 16),
-              const Text('Ma série et mes badges',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: GeoNoteTheme.text)),
+              Text(t.settingsBadges,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: GeoNoteTheme.text)),
               const SizedBox(height: 16),
               _Group(children: [
-                _InfoRow(label: 'Série en cours', value: '$current jour${current > 1 ? 's' : ''}'),
-                _InfoRow(label: 'Meilleure série', value: '$best jour${best > 1 ? 's' : ''}'),
-                _InfoRow(label: 'Notes mystère ouvertes', value: '$unlocks'),
+                _InfoRow(label: t.badgesCurrentStreak, value: t.badgesDays(current)),
+                _InfoRow(label: t.badgesBestStreak, value: t.badgesDays(best)),
+                _InfoRow(label: t.badgesMysteriesOpened, value: '$unlocks'),
               ]),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
-                child: Text('Publiez au moins une note par jour pour garder votre série.',
-                    style: TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                child: Text(t.badgesStreakHint,
+                    style: const TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary)),
               ),
               const SizedBox(height: 20),
-              Text('Badges (${badges.length})',
+              Text(t.badgesCount(badges.length),
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: GeoNoteTheme.text)),
               const SizedBox(height: 10),
               if (badges.isEmpty)
-                const Text('Pas encore de badge. Le premier arrive avec votre première note.',
-                    style: TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary))
+                Text(t.badgesEmpty, style: const TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary))
               else
                 Wrap(
                   spacing: 8,
@@ -192,7 +193,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
         ),
-      ),
+      );
+      },
     );
   }
 
@@ -210,22 +212,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('Supprimer mon compte ?'),
+        builder: (dialogContext, setDialogState) {
+          final t = AppLocalizations.of(dialogContext);
+          return AlertDialog(
+          title: Text(t.deleteAccountTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Votre compte, vos notes, commentaires, réactions et badges seront '
-                'supprimés définitivement. Cette action est irréversible.',
-              ),
+              Text(t.deleteAccountWarning),
               const SizedBox(height: 16),
               TextField(
                 controller: controller,
                 obscureText: true,
                 autofocus: true,
-                decoration: InputDecoration(labelText: 'Mot de passe', errorText: error),
+                decoration: InputDecoration(labelText: t.deleteAccountPassword, errorText: error),
               ),
             ],
           ),
@@ -233,7 +234,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             TextButton(
               onPressed: busy ? null : () => Navigator.of(dialogContext).pop(),
               style: TextButton.styleFrom(foregroundColor: GeoNoteTheme.textMuted),
-              child: const Text('Annuler'),
+              child: Text(t.commonCancel),
             ),
             TextButton(
               style: TextButton.styleFrom(foregroundColor: GeoNoteTheme.error),
@@ -241,7 +242,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ? null
                   : () async {
                       if (controller.text.isEmpty) {
-                        setDialogState(() => error = 'Mot de passe requis');
+                        setDialogState(() => error = t.deleteAccountPasswordRequired);
                         return;
                       }
                       setDialogState(() {
@@ -252,21 +253,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         await context.read<AuthProvider>().deleteAccount(controller.text);
                         if (dialogContext.mounted) Navigator.of(dialogContext).pop();
                       } on ApiException catch (e) {
+                        if (!dialogContext.mounted) return;
                         setDialogState(() {
                           busy = false;
-                          error = e.statusCode == 401 ? 'Mot de passe incorrect' : e.message;
+                          // Sans code (ancienne API), un 401 ici = mauvais mot de passe.
+                          final wrongPassword = e.code == 'WRONG_PASSWORD' || (e.code == null && e.statusCode == 401);
+                          error = wrongPassword ? t.deleteAccountWrongPassword : apiErrorMessage(t, e);
                         });
                       } catch (_) {
+                        if (!dialogContext.mounted) return;
                         setDialogState(() {
                           busy = false;
-                          error = 'Erreur réseau, réessayez';
+                          error = t.errorNetworkRetry;
                         });
                       }
                     },
-              child: const Text('Supprimer', style: TextStyle(fontWeight: FontWeight.w600)),
+              child: Text(t.commonDelete, style: const TextStyle(fontWeight: FontWeight.w600)),
             ),
           ],
-        ),
+        );
+        },
       ),
     );
     controller.dispose();
@@ -280,20 +286,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('Supprimer mon compte ?'),
+        builder: (dialogContext, setDialogState) {
+          final t = AppLocalizations.of(dialogContext);
+          return AlertDialog(
+          title: Text(t.deleteAccountTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Votre compte, vos notes, commentaires, réactions et badges seront '
-                'supprimés définitivement. Cette action est irréversible.',
-              ),
+              Text(t.deleteAccountWarning),
               const SizedBox(height: 12),
-              const Text(
-                'Pour confirmer, reconnectez-vous avec Google.',
-                style: TextStyle(color: GeoNoteTheme.textSecondary),
+              Text(
+                t.deleteAccountGoogleHint,
+                style: const TextStyle(color: GeoNoteTheme.textSecondary),
               ),
               if (error != null) ...[
                 const SizedBox(height: 12),
@@ -305,14 +310,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             TextButton(
               onPressed: busy ? null : () => Navigator.of(dialogContext).pop(),
               style: TextButton.styleFrom(foregroundColor: GeoNoteTheme.textMuted),
-              child: const Text('Annuler'),
+              child: Text(t.commonCancel),
             ),
             TextButton(
               style: TextButton.styleFrom(foregroundColor: GeoNoteTheme.error),
               onPressed: busy
                   ? null
                   : () async {
-                      final t = AppLocalizations.of(dialogContext);
                       setDialogState(() {
                         busy = true;
                         error = null;
@@ -327,19 +331,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         error = externalSignInMessage(t, e);
                       } on ApiException catch (e) {
                         error = switch (e.code) {
-                          'WRONG_ACCOUNT' => 'Choisissez le compte Google utilisé pour GeoNote.',
-                          'REAUTH_REQUIRED' => 'Reconnectez-vous avec Google, puis réessayez.',
-                          _ => e.message,
+                          'WRONG_ACCOUNT' => t.deleteAccountWrongGoogle,
+                          'REAUTH_REQUIRED' || 'INVALID_TOKEN' => t.deleteAccountReauth,
+                          _ => apiErrorMessage(t, e),
                         };
                       } catch (_) {
-                        error = 'Erreur réseau, réessayez';
+                        error = t.errorNetworkRetry;
                       }
                       if (dialogContext.mounted) setDialogState(() => busy = false);
                     },
-              child: const Text('Confirmer avec Google', style: TextStyle(fontWeight: FontWeight.w600)),
+              child: Text(t.deleteAccountGoogleConfirm, style: const TextStyle(fontWeight: FontWeight.w600)),
             ),
           ],
-        ),
+        );
+        },
       ),
     );
   }
@@ -347,6 +352,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
+    final t = AppLocalizations.of(context);
     final topInset = MediaQuery.of(context).padding.top;
 
     if (user == null) {
@@ -359,16 +365,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               padding: const EdgeInsets.all(24),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: GeoNoteTheme.maxContentWidth - 48),
-                child: const Column(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Connectez-vous pour voir votre profil',
+                      t.profileSignInTitle,
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: GeoNoteTheme.text),
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: GeoNoteTheme.text),
                     ),
-                    SizedBox(height: 24),
-                    AuthButtons(),
+                    const SizedBox(height: 24),
+                    const AuthButtons(),
                   ],
                 ),
               ),
@@ -402,7 +408,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 alignment: Alignment.centerRight,
                 child: RoundIconButton(
                   icon: Icons.settings_outlined,
-                  tooltip: AppLocalizations.of(context).settingsTitle,
+                  tooltip: t.settingsTitle,
                   onPressed: _openSettings,
                 ),
               ),
@@ -424,7 +430,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Membre depuis ${monthYear(user.createdAt)}',
+                t.profileMemberSince(monthYear(user.createdAt)),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary),
               ),
@@ -437,16 +443,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 child: Row(
                   children: [
-                    _Stat(value: '${_myMessages.length}', label: 'Notes'),
-                    _Stat(value: '$likes', label: "J'aime reçus"),
-                    _Stat(value: '$zones', label: 'Quartiers'),
+                    _Stat(value: '${_myMessages.length}', label: t.profileStatNotes),
+                    _Stat(value: '$likes', label: t.profileStatLikes),
+                    _Stat(value: '$zones', label: t.profileStatZones),
                   ],
                 ),
               ),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(4, 24, 4, 10),
-                child: Text('Mes notes',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: GeoNoteTheme.text)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 24, 4, 10),
+                child: Text(t.profileMyNotes,
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: GeoNoteTheme.text)),
               ),
               if (_loading && _myMessages.isEmpty)
                 const Padding(
@@ -456,16 +462,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               else if (_error && _myMessages.isEmpty)
                 EmptyState(
                   icon: Icons.cloud_off_rounded,
-                  title: 'Impossible de charger vos notes',
-                  message: 'Vérifiez votre connexion et réessayez.',
-                  actionLabel: 'Réessayer',
+                  title: t.profileLoadErrorTitle,
+                  message: t.profileLoadErrorMessage,
+                  actionLabel: t.commonRetry,
                   onAction: _loadAll,
                 )
               else if (_myMessages.isEmpty)
-                const EmptyState(
+                EmptyState(
                   icon: Icons.edit_note_rounded,
-                  title: 'Aucune note pour le moment',
-                  message: 'Touchez + pour laisser votre première note.',
+                  title: t.profileEmptyTitle,
+                  message: t.profileEmptyMessage,
                 )
               else
                 Container(
@@ -560,7 +566,7 @@ class _MyNoteRow extends StatelessWidget {
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: GeoNoteTheme.text),
                   ),
                   Text(
-                    "${timeAgo(m.createdAt)} · ${m.likesCount} j'aime",
+                    '${timeAgo(m.createdAt)} · ${AppLocalizations.of(context).profileNoteLikes(m.likesCount)}',
                     style: const TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary),
                   ),
                 ],
@@ -665,20 +671,7 @@ class _BadgeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (String label, IconData icon) = switch (type) {
-      'first_post' => ('Première note', Icons.star_outline_rounded),
-      'explorer_5' => ('Explorateur 5', Icons.explore_outlined),
-      'explorer_10' => ('Explorateur 10', Icons.explore_outlined),
-      'explorer_25' => ('Explorateur 25', Icons.explore_outlined),
-      'streak_3' => ('Série de 3 jours', Icons.local_fire_department_outlined),
-      'streak_7' => ('Série de 7 jours', Icons.local_fire_department_outlined),
-      'streak_30' => ('Série de 30 jours', Icons.local_fire_department_outlined),
-      'mystery_hunter_5' => ('Chasseur de mystères 5', Icons.search_rounded),
-      'mystery_hunter_25' => ('Chasseur de mystères 25', Icons.search_rounded),
-      'capsule_creator' => ('Capsule', Icons.schedule_rounded),
-      'local_legend' => ('Légende locale', Icons.emoji_events_outlined),
-      _ => (type, Icons.military_tech_outlined),
-    };
+    final (String label, IconData icon) = badgeLabel(AppLocalizations.of(context), type);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(color: GeoNoteTheme.accentSoft, borderRadius: BorderRadius.circular(18)),
@@ -694,3 +687,20 @@ class _BadgeChip extends StatelessWidget {
     );
   }
 }
+
+/// Nom (dans la langue de l'appli) et icone d'un badge. Un type inconnu
+/// garde son code, pour ne rien cacher.
+(String, IconData) badgeLabel(AppLocalizations t, String type) => switch (type) {
+      'first_post' => (t.badgeFirstPost, Icons.star_outline_rounded),
+      'explorer_5' => (t.badgeExplorer(5), Icons.explore_outlined),
+      'explorer_10' => (t.badgeExplorer(10), Icons.explore_outlined),
+      'explorer_25' => (t.badgeExplorer(25), Icons.explore_outlined),
+      'streak_3' => (t.badgeStreak(3), Icons.local_fire_department_outlined),
+      'streak_7' => (t.badgeStreak(7), Icons.local_fire_department_outlined),
+      'streak_30' => (t.badgeStreak(30), Icons.local_fire_department_outlined),
+      'mystery_hunter_5' => (t.badgeMysteryHunter(5), Icons.search_rounded),
+      'mystery_hunter_25' => (t.badgeMysteryHunter(25), Icons.search_rounded),
+      'capsule_creator' => (t.badgeCapsule, Icons.schedule_rounded),
+      'local_legend' => (t.badgeLocalLegend, Icons.emoji_events_outlined),
+      _ => (type, Icons.military_tech_outlined),
+    };

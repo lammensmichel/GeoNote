@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../config/theme.dart';
 import '../l10n/app_localizations.dart';
+import '../l10n/error_messages.dart';
 import '../models/message.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
@@ -125,11 +126,12 @@ class _MessagePopupState extends State<MessagePopup> {
       _unlocking = true;
       _notice = null;
     });
-    final tooFar = 'Trop loin : rapprochez-vous à moins de ${m.mysteryRadius} m.';
+    final t = AppLocalizations.of(context);
+    final tooFar = t.mysteryTooFar(m.mysteryRadius);
     try {
       final location = await LocationService.getCurrentLocation().timeout(const Duration(seconds: 10));
       if (location == null) {
-        setState(() => _notice = 'Activez la localisation pour ouvrir cette note.');
+        if (mounted) setState(() => _notice = t.mysteryNeedLocation);
         return;
       }
       final result = await _api.unlockMystery(m.id, location.latitude, location.longitude);
@@ -145,9 +147,9 @@ class _MessagePopupState extends State<MessagePopup> {
       // L'API cherche la note a moins de 1 km de la personne : au-dela (note
       // trouvee par une recherche elargie), elle repond 404.
       final farAway = e.statusCode == 404 && (m.distanceMeters ?? 0) > 1000;
-      if (mounted) setState(() => _notice = farAway ? tooFar : e.message);
+      if (mounted) setState(() => _notice = farAway ? tooFar : apiErrorMessage(t, e));
     } catch (_) {
-      if (mounted) setState(() => _notice = "Impossible d'ouvrir la note pour l'instant. Réessayez.");
+      if (mounted) setState(() => _notice = t.mysteryOpenFailed);
     } finally {
       if (mounted) setState(() => _unlocking = false);
     }
