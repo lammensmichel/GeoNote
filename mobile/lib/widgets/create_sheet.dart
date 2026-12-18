@@ -5,6 +5,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/error_messages.dart';
 import '../providers/auth_provider.dart';
 import '../providers/messages_provider.dart';
 import '../services/api_service.dart';
@@ -163,6 +165,7 @@ class _CreateSheetState extends State<CreateSheet> {
 
   Future<void> _submit() async {
     if (!_canPublish) return;
+    final t = AppLocalizations.of(context);
     setState(() {
       _submitting = true;
       _error = null;
@@ -181,12 +184,14 @@ class _CreateSheetState extends State<CreateSheet> {
       if (mounted) {
         final messenger = ScaffoldMessenger.maybeOf(context);
         Navigator.pop(context);
-        messenger?.showSnackBar(const SnackBar(content: Text('Note publiée')));
+        messenger?.showSnackBar(SnackBar(content: Text(t.createPublished)));
       }
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      // SPAM_LIMIT ici = delai entre deux notes (anti-spam du serveur).
+      final text = e.code == 'SPAM_LIMIT' ? t.errorPostCooldown : apiErrorMessage(t, e);
+      if (mounted) setState(() => _error = text);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Publication impossible. Vérifiez votre réseau et réessayez.');
+      if (mounted) setState(() => _error = t.createFailedNetwork);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

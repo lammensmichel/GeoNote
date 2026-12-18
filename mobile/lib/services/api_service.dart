@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
@@ -437,14 +438,30 @@ class ApiService {
   }
 
   void _checkError(http.Response response) {
-    if (response.statusCode >= 400) {
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
-      throw ApiException(
-        body['error']?['message'] ?? 'Erreur ${response.statusCode}',
-        statusCode: response.statusCode,
-      );
-    }
+    if (response.statusCode >= 400) throw apiExceptionFrom(response);
   }
+}
+
+/// Erreur de l'API a partir d'une reponse >= 400 : statut HTTP et code
+/// (`error.code`, ex. `WRONG_PASSWORD`) pour que l'appli choisisse le texte
+/// dans sa langue. Une reponse qui n'est pas du JSON (page d'erreur d'un
+/// proxy) donne une erreur sans code.
+@visibleForTesting
+ApiException apiExceptionFrom(http.Response response) {
+  Map<String, dynamic>? error;
+  try {
+    final body = jsonDecode(response.body);
+    if (body is Map<String, dynamic> && body['error'] is Map<String, dynamic>) {
+      error = body['error'] as Map<String, dynamic>;
+    }
+  } on FormatException {
+    error = null;
+  }
+  return ApiException(
+    error?['message'] as String? ?? 'Erreur ${response.statusCode}',
+    statusCode: response.statusCode,
+    code: error?['code'] as String?,
+  );
 }
 
 class ApiException implements Exception {
