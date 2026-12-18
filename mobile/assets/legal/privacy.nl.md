@@ -17,7 +17,7 @@ GeoNote wordt uitgegeven door Michel Lammens, België. Voor vragen over je gegev
 
 ## Wat openbaar is
 
-Een openbaar bericht is zichtbaar voor iedereen die op die plaats naar de kaart kijkt, met je gebruikersnaam en de exacte plaats waar je het hebt achtergelaten. Laat geen openbaar bericht achter bij jou thuis als je niet wilt dat die plaats bekend wordt. Ook openbaar zijn: je reacties op openbare berichten, je profiel (gebruikersnaam, openbare berichten, reeks, badges), je plaats in de ranglijst van de zone, en je gebruikersnaam in de zoekfunctie.
+Een openbaar bericht is zichtbaar voor iedereen (op de kaart, op je profiel, bij het zoeken op hashtag en via een gedeelde link), met je gebruikersnaam en de exacte plaats waar je het hebt achtergelaten. Laat geen openbaar bericht achter bij jou thuis als je niet wilt dat die plaats bekend wordt. Ook openbaar zijn: je reacties op openbare berichten, je profiel (gebruikersnaam, openbare berichten, reeks, badges), je plaats in de ranglijst van de zone, en je gebruikersnaam in de zoekfunctie.
 
 Je kiest zelf je gebruikersnaam, ook als je je account aanmaakt met « Doorgaan met Google »: je Google-naam wordt niet getoond. Je gebruikersnaam is voor iedereen zichtbaar: kies er een die niet naar jou verwijst als je liever discreet blijft.
 

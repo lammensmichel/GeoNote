@@ -40,7 +40,7 @@ Les messages mystère demandent de se rendre à un endroit précis. Restez prude
 
 ## Disponibilité et responsabilité
 
-GeoNote est fourni gratuitement, tel quel. Nous faisons de notre mieux pour qu'il fonctionne, mais il peut être interrompu ou contenir des erreurs. Les messages sont écrits par les utilisateurs : GeoNote n'en vérifie pas le contenu avant publication et n'en est pas l'auteur. Rien dans ces conditions ne limite les droits que la loi vous garantit comme consommateur.
+GeoNote est fourni gratuitement, tel quel. Nous faisons de notre mieux pour qu'il fonctionne, mais il peut être interrompu ou contenir des erreurs. Les messages sont écrits par les utilisateurs : GeoNote n'en vérifie pas le contenu avant publication et n'en est pas l'auteur. Font exception les messages du compte GeoNote (marqués « GeoNote ») et les messages sponsorisés, écrits par les commerces qui les paient (marqués comme tels). Rien dans ces conditions ne limite les droits que la loi vous garantit comme consommateur.
 
 ## Changements
 

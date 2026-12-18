@@ -17,7 +17,7 @@ GeoNote est édité par Michel Lammens, Belgique. Pour toute question sur vos do
 
 ## Ce qui est public
 
-Un message public est visible par toute personne qui regarde la carte à cet endroit, avec votre nom d'utilisateur et l'endroit exact où vous l'avez déposé. Ne déposez pas de message public chez vous si vous ne voulez pas que cet endroit soit connu. Sont aussi publics : vos commentaires sur les messages publics, votre profil (nom d'utilisateur, messages publics, série, badges), votre place au classement de la zone, et votre nom d'utilisateur dans la recherche.
+Un message public est visible par tout le monde (sur la carte, sur votre profil, dans la recherche par hashtag et par un lien partagé), avec votre nom d'utilisateur et l'endroit exact où vous l'avez déposé. Ne déposez pas de message public chez vous si vous ne voulez pas que cet endroit soit connu. Sont aussi publics : vos commentaires sur les messages publics, votre profil (nom d'utilisateur, messages publics, série, badges), votre place au classement de la zone, et votre nom d'utilisateur dans la recherche.
 
 Vous choisissez vous-même votre nom d'utilisateur, aussi si vous créez votre compte avec « Continuer avec Google » : votre nom Google n'est pas affiché. Votre nom d'utilisateur est visible par tous : choisissez-en un qui ne vous identifie pas si vous préférez rester discret.
 

@@ -18,7 +18,13 @@ L'appli les affiche dans l'écran « Conditions et confidentialité »
 (`mobile/lib/screens/legal_screen.dart`), ouvert depuis :
 - la phrase « En continuant, vous acceptez… » de l'écran Bienvenue ;
 - le lien sous les cases de consentement (inscription par e-mail et par Google) ;
-- Profil → Réglages → « Conditions et confidentialité ».
+- Moi → Réglages → « Conditions et confidentialité ».
+
+La liste d'attente du site (`beta_signups` : e-mail, ville, langue) n'est pas
+décrite dans ces textes ; son consentement a sa propre version
+(`WaitlistPrivacyVersion`). La page de confidentialité du site (#8), pas
+encore écrite, devra ajouter un paragraphe « Liste d'attente » (but,
+conservation jusqu'au lancement, effacement sur demande).
 
 Format : Markdown simple seulement (`#`, `##`, `- `, paragraphes). Pas de gras,
 pas de liens : l'écran ne les affiche pas. La page web (#8) pourra reprendre

@@ -17,7 +17,7 @@ GeoNote is published by Michel Lammens, Belgium. For any question about your dat
 
 ## What is public
 
-A public message can be seen by anyone looking at the map at that place, with your username and the exact place where you left it. Do not leave a public message at your home if you do not want that place to be known. Also public: your comments on public messages, your profile (username, public messages, streak, badges), your place in the area's ranking, and your username in search.
+A public message can be seen by everyone (on the map, on your profile, in hashtag search and through a shared link), with your username and the exact place where you left it. Do not leave a public message at your home if you do not want that place to be known. Also public: your comments on public messages, your profile (username, public messages, streak, badges), your place in the area's ranking, and your username in search.
 
 You choose your username yourself, also if you create your account with "Continue with Google": your Google name is not shown. Everyone can see your username: pick one that does not identify you if you prefer to stay discreet.
 
