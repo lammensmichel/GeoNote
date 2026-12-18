@@ -144,5 +144,16 @@
   "deleteNoteTitle": "Delete this note?",
   "deleteNoteMessage": "It will disappear from the map for everyone.",
   "deleteNoteDone": "Note deleted",
-  "deleteNoteFailed": "The note couldn't be deleted. Try again."
+  "deleteNoteFailed": "The note couldn't be deleted. Try again.",
+  "activityOverline": "Last 30 days",
+  "activitySubtitle": "Most active near you",
+  "activityErrorTitle": "Couldn't load activity",
+  "activityErrorMessage": "Check your connection and try again.",
+  "activityEmptyTitle": "No activity near you yet",
+  "activityEmptyMessage": "People who leave notes in the area will show up here.",
+  "commonRefresh": "Refresh",
+  "activityScoreHint": "Within 5 km. Score: 10 points per note posted, 5 points per like received.",
+  "activityPosts": "{count, plural, =0{0 notes} =1{1 note} other{{count} notes}}",
+  "activityPoints": "{score} pts",
+  "activityRowSemantics": "{rank}. {username}, {stats}, {score} points"
 }
