@@ -127,7 +127,7 @@
   "deleteAccountReauth": "Meld je opnieuw aan met Google en probeer het dan opnieuw.",
   "createPublished": "Notitie geplaatst",
   "createFailedNetwork": "Plaatsen mislukt. Controleer je netwerk en probeer opnieuw.",
-  "mysteryTooFar": "Te ver: kom dichter dan {meters} m.",
+  "mysteryTooFar": "Te ver: kom tot op {meters} m van de notitie.",
   "mysteryNeedLocation": "Zet je locatie aan om deze notitie te openen.",
   "mysteryOpenFailed": "De notitie kan nu niet worden geopend. Probeer opnieuw.",
   "reportSent": "Melding verzonden, bedankt.",
