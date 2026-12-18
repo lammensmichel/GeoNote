@@ -1,10 +1,10 @@
 # Gebruiksvoorwaarden
 
-Ontwerp van 1 december 2026, versie 2026-11. Deze tekst is nog niet definitief: hij wordt vóór de publieke lancering nagelezen. De delen tussen vierkante haken moeten nog worden ingevuld.
+Versie 2026-12 van 18 december 2026.
 
 ## De dienst
 
-Met GeoNote laat je berichten achter op een kaart, op de plaats waar je bent of op een plaats die je op de kaart kiest, en lees je die van anderen in je buurt. GeoNote wordt uitgegeven door [naam van de uitgever of de vennootschap], [adres], België. Contact: [contact-e-mailadres].
+Met GeoNote laat je berichten achter op een kaart, op de plaats waar je bent of op een plaats die je op de kaart kiest, en lees je die van anderen in je buurt. GeoNote wordt uitgegeven door Michel Lammens, België. Contact: geonote.belgique@gmail.com.
 
 Door een account aan te maken, aanvaard je deze voorwaarden en ons privacybeleid.
 
@@ -32,7 +32,7 @@ Een openbaar bericht toont je gebruikersnaam en de exacte plaats waar je het heb
 
 ## Meldingen en moderatie
 
-Je kunt een bericht melden. Een bericht dat meerdere keren is gemeld, kan automatisch worden verborgen. We kunnen inhoud verwijderen of een account schorsen die deze voorwaarden of de wet niet naleeft. Denk je dat een beslissing een vergissing is, schrijf ons dan op [contact-e-mailadres].
+Je kunt een bericht melden. Een bericht dat meerdere keren is gemeld, kan automatisch worden verborgen. We kunnen inhoud verwijderen of een account schorsen die deze voorwaarden of de wet niet naleeft. Denk je dat een beslissing een vergissing is, schrijf dan naar geonote.belgique@gmail.com.
 
 ## Veiligheid ter plaatse
 
