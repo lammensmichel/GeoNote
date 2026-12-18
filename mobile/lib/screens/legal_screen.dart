@@ -4,7 +4,7 @@ import '../config/theme.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/ui.dart';
 
-/// Les deux textes legaux (brouillons dans `assets/legal/`, voir
+/// Les deux textes legaux (dans `assets/legal/`, voir
 /// `docs/legal/README.md`).
 enum LegalDoc { privacy, terms }
 

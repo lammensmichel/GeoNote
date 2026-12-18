@@ -1,10 +1,10 @@
 # Conditions d'utilisation
 
-Brouillon du 1er décembre 2026, version 2026-11. Ce texte n'est pas encore définitif : il sera relu avant le lancement public. Les passages entre crochets restent à compléter.
+Version 2026-12 du 18 décembre 2026.
 
 ## Le service
 
-GeoNote permet de déposer des messages sur une carte, à l'endroit où l'on se trouve ou à un endroit choisi sur la carte, et de lire ceux laissés par les autres autour de soi. GeoNote est édité par [nom de l'éditeur ou de la société], [adresse], Belgique. Contact : [adresse e-mail de contact].
+GeoNote permet de déposer des messages sur une carte, à l'endroit où l'on se trouve ou à un endroit choisi sur la carte, et de lire ceux laissés par les autres autour de soi. GeoNote est édité par Michel Lammens, Belgique. Contact : geonote.belgique@gmail.com.
 
 En créant un compte, vous acceptez ces conditions et notre politique de confidentialité.
 
@@ -32,7 +32,7 @@ Un message public montre votre nom d'utilisateur et l'endroit exact où vous l'a
 
 ## Signalements et modération
 
-Vous pouvez signaler un message. Un message signalé plusieurs fois peut être masqué automatiquement. Nous pouvons retirer un contenu ou suspendre un compte qui ne respecte pas ces conditions ou la loi. Si vous pensez qu'une décision est une erreur, écrivez-nous à [adresse e-mail de contact].
+Vous pouvez signaler un message. Un message signalé plusieurs fois peut être masqué automatiquement. Nous pouvons retirer un contenu ou suspendre un compte qui ne respecte pas ces conditions ou la loi. Si vous pensez qu'une décision est une erreur, écrivez-nous à geonote.belgique@gmail.com.
 
 ## Sécurité sur place
 

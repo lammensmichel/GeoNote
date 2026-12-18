@@ -1,7 +1,9 @@
-# Textes légaux — brouillons
+# Textes légaux
 
-**Statut : brouillon, à relire et valider par Michel avant le lancement public.**
-Les textes définitifs sont une décision de Michel (et idéalement d'un juriste).
+**Statut : version 2026-12 (18/12/2026)**, points tranchés par le directeur et
+Michel le 18/12 (PR #48). Pas encore relus par un juriste : relecture prévue
+après les premiers revenus. Le néerlandais est **relu automatiquement** (par un
+agent), pas encore par un néerlandophone (#64).
 
 ## Où sont les textes
 
@@ -37,41 +39,51 @@ les mêmes fichiers.
   tous les visiteurs web, et Flutter web charge CanvasKit et la police Roboto
   depuis gstatic.com), tuiles OpenStreetMap (chargées directement par l'appareil).
 - Public : messages publics, commentaires, profil, classement, recherche par
-  nom d'utilisateur. Avec Google, le nom d'utilisateur vient du nom Google
-  (`DeriveUsername`).
+  nom d'utilisateur.
+- Messages sponsorisés (#6) : marqués « sponsorisé », choisis seulement selon
+  la zone de la carte (campagnes par rayon), jamais selon le profil.
+- Blocages : `user_blocks` (qui bloque qui, et quand).
 - Dépôt hors de sa position : appui long sur la carte, ou Grand-Place par
   défaut si la position est refusée. Les CGU n'interdisent que la triche
   (fausser le GPS), pas ce choix d'endroit.
 - Suppression de compte : immédiate en base (`ON DELETE CASCADE`).
 - Profil d'un autre utilisateur et recherche : seulement ses messages publics,
-  visibles et révélés. **Vrai seulement après la PR #47** (avant, la route
-  `/users/{id}/messages` renvoyait aussi les messages privés).
+  visibles et révélés (PR #47).
 
 Si le code change (nouvelle donnée, nouveau prestataire, publicité, notifications
 push…), ces textes doivent changer aussi.
 
-## À compléter ou décider par Michel avant le lancement
+## Décisions du 18/12/2026 (directeur et Michel, PR #48)
 
-1. **Identité de l'éditeur** : nom ou société, adresse, numéro d'entreprise,
-   e-mail de contact (crochets `[…]` dans les 6 textes). Dépend du statut (#27).
-   Ne pas mettre d'adresse privée sans y avoir réfléchi : le texte est public.
-2. **Durée de conservation** des messages expirés (aujourd'hui ils restent en
-   base, seulement cachés). Le ticket #4 prévoit une tâche de nettoyage : la
-   durée choisie doit être écrite ici et dans le code.
-3. **Régions d'hébergement** de Neon, Upstash et Vercel (consoles), et durée
-   des journaux et des sauvegardes (voir #2).
-4. **Promesse « pas de publicité basée sur votre profil »** : à garder seulement
-   si les messages sponsorisés (#6, #7) restent ciblés par lieu, pas par profil.
-5. **Nom d'utilisateur Google** : aujourd'hui fabriqué à partir du nom Google
-   et donc public. Laisser l'utilisateur le choisir ? (simple changement
-   d'appli, peut devenir un ticket dev).
-6. **Vérification des messages masqués** : le masquage automatique existe,
-   mais aucun outil pour revoir ou rétablir un message. Les textes ne
-   promettent donc pas de vérification.
-7. **Relecture du néerlandais** par un néerlandophone (comme #18, #22).
-8. **Relecture juridique** si possible (RGPD, droit de la consommation, DSA
-   pour la modération).
+1. **Éditeur** : « Michel Lammens », Belgique, contact
+   geonote.belgique@gmail.com. Adresse et numéro d'entreprise ajoutés quand le
+   statut sera choisi (#27).
+2. **Conservation** : un message expiré est effacé, avec sa position, 30 jours
+   après son expiration. **À coder** dans la tâche de nettoyage de #4 : tant
+   qu'elle n'existe pas, les messages expirés restent en base (cachés).
+3. **Hébergement** : aucune région n'est vérifiable dans le dépôt
+   (`vercel.json` n'en fixe pas, les consoles Neon/Upstash ne sont pas
+   documentées ici). Les textes disent donc que les prestataires peuvent
+   traiter des données hors UE, avec les garanties du RGPD. Sauvegardes :
+   l'historique Neon dure 30 jours au plus, quelle que soit l'offre
+   (`docs/deploiement.md`, section 5). Journaux Vercel : « durée courte fixée
+   par l'hébergeur ».
+4. **Publicité** : on garde « pas de publicité basée sur votre profil » ; les
+   sponsorisés sont ciblés par lieu seulement.
+5. **Nom d'utilisateur Google** : l'utilisateur le choisit (décision du
+   07/12). **À coder** dans #4 : aujourd'hui l'API le fabrique encore à partir
+   du nom Google (`DeriveUsername`).
+6. **Messages masqués** : rien n'est promis (aucun outil de revue).
+7. **Néerlandais** : relu par un agent indépendant ; reste à relire par un
+   néerlandophone.
+8. **Juriste** : après les premiers revenus.
 
-Quand les textes deviennent définitifs, changer `TermsVersion` dans
-`backend/internal/model/user.go` et la ligne « version » en tête des textes, et
-décider s'il faut redemander l'accord des comptes existants.
+Les points 2 et 5 décrivent ce que GeoNote fera au lancement : ils doivent
+être codés avant l'ouverture publique.
+
+Quand un texte change, changer ensemble `TermsVersion` dans
+`backend/internal/model/user.go` et la ligne « Version » en tête des 6 textes
+(vérifié par `model/terms_version_test.go`, qui refuse aussi les crochets
+`[…]` oubliés), et décider s'il faut redemander l'accord des comptes
+existants. Passage 2026-11 → 2026-12 : pas de nouvel accord demandé (appli pas
+encore ouverte au public).
