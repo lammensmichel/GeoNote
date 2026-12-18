@@ -97,7 +97,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
       // Connecte : on revient a l'appli (l'ecran d'accueil passe a la carte).
       if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = authApiErrorMessage(t, e));
+      if (mounted) setState(() => _error = authApiErrorMessage(t, e, register: _isRegister));
     } catch (_) {
       if (mounted) setState(() => _error = t.emailErrorNetwork);
     } finally {

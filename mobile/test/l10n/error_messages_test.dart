@@ -34,11 +34,39 @@ void main() {
 
     test('codes connus et limite de requetes', () {
       expect(authApiErrorMessage(fr, const ApiException('x', code: 'USER_EXISTS')), fr.authErrorUserExists);
-      expect(authApiErrorMessage(fr, const ApiException('x', code: 'VALIDATION_ERROR')), fr.authErrorInvalidFields);
+      expect(authApiErrorMessage(fr, const ApiException('x', code: 'VALIDATION_ERROR'), register: true),
+          fr.authErrorInvalidFields);
+      // Hors inscription (connexion, Google) : pas de rappel des regles d'inscription.
+      expect(authApiErrorMessage(fr, const ApiException('x', code: 'VALIDATION_ERROR')), fr.errorInvalidRequest);
       expect(authApiErrorMessage(fr, const ApiException('x', code: 'EMAIL_IN_USE')), fr.authErrorEmailInUse);
       expect(authApiErrorMessage(fr, const ApiException('x', statusCode: 429, code: 'RATE_LIMIT')),
           fr.errorTooManyRequests);
       expect(authApiErrorMessage(fr, const ApiException('x', statusCode: 429)), fr.errorTooManyRequests);
+    });
+  });
+
+  group('apiErrorMessage', () {
+    test("le texte du serveur n'est jamais affiche", () {
+      for (final t in [fr, nl, en]) {
+        const e = ApiException('Erreur serveur', statusCode: 500, code: 'CREATE_ERROR');
+        expect(apiErrorMessage(t, e), t.errorGeneric, reason: t.localeName);
+      }
+    });
+
+    test('codes connus, puis statut HTTP', () {
+      expect(apiErrorMessage(en, const ApiException('x', statusCode: 429, code: 'SPAM_LIMIT')),
+          en.errorTooManyRequests);
+      expect(apiErrorMessage(en, const ApiException('x', statusCode: 400, code: 'VALIDATION_ERROR')),
+          en.errorInvalidRequest);
+      expect(apiErrorMessage(nl, const ApiException('x', statusCode: 404, code: 'NOT_FOUND')), nl.errorNoteGone);
+      expect(apiErrorMessage(fr, const ApiException('x', statusCode: 401, code: 'AUTH_INVALID')),
+          fr.errorSessionExpired);
+      expect(apiErrorMessage(fr, const ApiException('x', statusCode: 404, code: 'USER_NOT_FOUND')),
+          fr.errorSessionExpired);
+      expect(apiErrorMessage(fr, const ApiException('x', statusCode: 429)), fr.errorTooManyRequests);
+      expect(apiErrorMessage(fr, const ApiException('x', statusCode: 401)), fr.errorSessionExpired);
+      // 404 sans code : on ne sait pas ce qui manque, message general.
+      expect(apiErrorMessage(fr, const ApiException('x', statusCode: 404)), fr.errorGeneric);
     });
   });
 

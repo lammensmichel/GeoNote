@@ -19,7 +19,9 @@ String externalSignInMessage(AppLocalizations t, ExternalSignInException e) {
 /// Texte, dans la langue de l'appli, d'une erreur de l'API pendant la
 /// connexion ou l'inscription. Le texte du serveur (en francais) n'est
 /// jamais affiche : un code inconnu donne un message general.
-String authApiErrorMessage(AppLocalizations t, ApiException e) {
+/// [register] : vrai pendant l'inscription par e-mail ; seule elle rappelle
+/// les regles des champs pour `VALIDATION_ERROR`.
+String authApiErrorMessage(AppLocalizations t, ApiException e, {bool register = false}) {
   switch (e.code) {
     case 'LOGIN_FAILED':
       // 401 : mauvais e-mail ou mot de passe ; 500 : panne cote serveur.
@@ -27,7 +29,7 @@ String authApiErrorMessage(AppLocalizations t, ApiException e) {
     case 'USER_EXISTS':
       return t.authErrorUserExists;
     case 'VALIDATION_ERROR':
-      return t.authErrorInvalidFields;
+      return register ? t.authErrorInvalidFields : t.errorInvalidRequest;
     case 'REGISTER_FAILED':
       return t.authErrorTryLater;
     case 'EXTERNAL_AUTH_DISABLED':
@@ -45,4 +47,29 @@ String authApiErrorMessage(AppLocalizations t, ApiException e) {
     default:
       return e.statusCode == 429 ? t.errorTooManyRequests : t.errorGeneric;
   }
+}
+
+/// Texte, dans la langue de l'appli, d'une erreur de l'API hors connexion
+/// (publier, ouvrir un mystere, signaler, supprimer son compte...). Le texte
+/// du serveur n'est jamais affiche : un code inconnu donne un message general.
+String apiErrorMessage(AppLocalizations t, ApiException e) {
+  switch (e.code) {
+    case 'RATE_LIMIT':
+    case 'SPAM_LIMIT':
+      return t.errorTooManyRequests;
+    case 'VALIDATION_ERROR':
+    case 'INVALID_JSON':
+      return t.errorInvalidRequest;
+    case 'NOT_FOUND':
+      return t.errorNoteGone;
+    case 'AUTH_REQUIRED':
+    case 'AUTH_INVALID':
+    case 'USER_NOT_FOUND':
+      return t.errorSessionExpired;
+  }
+  return switch (e.statusCode) {
+    429 => t.errorTooManyRequests,
+    401 => t.errorSessionExpired,
+    _ => t.errorGeneric,
+  };
 }
