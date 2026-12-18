@@ -65,6 +65,8 @@ void main() {
           fr.errorSessionExpired);
       expect(apiErrorMessage(fr, const ApiException('x', statusCode: 429)), fr.errorTooManyRequests);
       expect(apiErrorMessage(fr, const ApiException('x', statusCode: 401)), fr.errorSessionExpired);
+      // 404 sans code : on ne sait pas ce qui manque, message general.
+      expect(apiErrorMessage(fr, const ApiException('x', statusCode: 404)), fr.errorGeneric);
     });
   });
 

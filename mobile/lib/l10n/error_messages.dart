@@ -70,7 +70,6 @@ String apiErrorMessage(AppLocalizations t, ApiException e) {
   return switch (e.statusCode) {
     429 => t.errorTooManyRequests,
     401 => t.errorSessionExpired,
-    404 => t.errorNoteGone,
     _ => t.errorGeneric,
   };
 }

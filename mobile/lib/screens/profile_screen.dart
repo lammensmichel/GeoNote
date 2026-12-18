@@ -247,7 +247,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         if (!dialogContext.mounted) return;
                         setDialogState(() {
                           busy = false;
-                          error = e.code == 'WRONG_PASSWORD' ? t.deleteAccountWrongPassword : apiErrorMessage(t, e);
+                          // Sans code (ancienne API), un 401 ici = mauvais mot de passe.
+                          final wrongPassword = e.code == 'WRONG_PASSWORD' || (e.code == null && e.statusCode == 401);
+                          error = wrongPassword ? t.deleteAccountWrongPassword : apiErrorMessage(t, e);
                         });
                       } catch (_) {
                         if (!dialogContext.mounted) return;
@@ -321,7 +323,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       } on ApiException catch (e) {
                         error = switch (e.code) {
                           'WRONG_ACCOUNT' => t.deleteAccountWrongGoogle,
-                          'REAUTH_REQUIRED' => t.deleteAccountReauth,
+                          'REAUTH_REQUIRED' || 'INVALID_TOKEN' => t.deleteAccountReauth,
                           _ => apiErrorMessage(t, e),
                         };
                       } catch (_) {
