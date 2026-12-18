@@ -40,7 +40,7 @@ Mystery messages require you to go to a precise place. Be careful: follow traffi
 
 ## Availability and liability
 
-GeoNote is provided free of charge, as is. We do our best to keep it running, but it may be interrupted or contain errors. Messages are written by users: GeoNote does not check their content before publication and is not their author. Nothing in these terms limits the rights the law guarantees you as a consumer.
+GeoNote is provided free of charge, as is. We do our best to keep it running, but it may be interrupted or contain errors. Messages are written by users: GeoNote does not check their content before publication and is not their author. The exceptions are messages from the GeoNote account (marked "GeoNote") and sponsored messages, written by the businesses that pay for them (labelled as such). Nothing in these terms limits the rights the law guarantees you as a consumer.
 
 ## Changes
 

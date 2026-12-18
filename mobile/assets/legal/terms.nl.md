@@ -40,7 +40,7 @@ Voor mysterieberichten moet je naar een precieze plaats gaan. Wees voorzichtig: 
 
 ## Beschikbaarheid en aansprakelijkheid
 
-GeoNote wordt gratis aangeboden, zoals het is. We doen ons best om het te laten werken, maar het kan onderbroken worden of fouten bevatten. Berichten worden door gebruikers geschreven: GeoNote controleert de inhoud niet vóór publicatie en is er niet de auteur van. Niets in deze voorwaarden beperkt de rechten die de wet je als consument garandeert.
+GeoNote wordt gratis aangeboden, zoals het is. We doen ons best om het te laten werken, maar het kan onderbroken worden of fouten bevatten. Berichten worden door gebruikers geschreven: GeoNote controleert de inhoud niet vóór publicatie en is er niet de auteur van. Uitzonderingen zijn de berichten van het GeoNote-account (aangeduid met « GeoNote ») en gesponsorde berichten, geschreven door de handelaars die ervoor betalen (als zodanig aangeduid). Niets in deze voorwaarden beperkt de rechten die de wet je als consument garandeert.
 
 ## Wijzigingen
 
