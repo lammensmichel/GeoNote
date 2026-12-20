@@ -13,6 +13,7 @@ import '../services/external_sign_in.dart';
 import '../widgets/auth_buttons.dart';
 import '../widgets/message_popup.dart';
 import '../widgets/ui.dart';
+import 'legal_screen.dart';
 
 /// Onglet « Moi » (maquette « 5. Profil »).
 class ProfileScreen extends StatefulWidget {
@@ -93,6 +94,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onTap: () {
                     Navigator.pop(sheetContext);
                     showLanguageSheet(context);
+                  },
+                ),
+                _GroupRow(
+                  icon: Icons.description_outlined,
+                  label: t.settingsLegal,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    openLegal(context);
                   },
                 ),
                 _GroupRow(

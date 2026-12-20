@@ -82,6 +82,13 @@
   "settingsBlocked": "Geblokkeerde personen",
   "settingsDeleteAccount": "Mijn account verwijderen",
   "settingsLanguage": "Taal",
+  "settingsLegal": "Voorwaarden en privacy",
+
+  "legalTitle": "Voorwaarden en privacy",
+  "legalTabPrivacy": "Privacy",
+  "legalTabTerms": "Voorwaarden",
+  "legalUnavailable": "Tekst momenteel niet beschikbaar.",
+  "legalReadLink": "Lees de voorwaarden en het privacybeleid",
 
   "languagePhone": "Taal van de telefoon",
 

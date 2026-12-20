@@ -85,6 +85,16 @@
   "settingsBlocked": "Personnes bloquées",
   "settingsDeleteAccount": "Supprimer mon compte",
   "settingsLanguage": "Langue",
+  "settingsLegal": "Conditions et confidentialité",
+
+  "legalTitle": "Conditions et confidentialité",
+  "@legalTitle": {
+    "description": "Titre de l'écran des textes légaux (le texte lui-même vient de assets/legal/)."
+  },
+  "legalTabPrivacy": "Confidentialité",
+  "legalTabTerms": "Conditions",
+  "legalUnavailable": "Texte indisponible pour le moment.",
+  "legalReadLink": "Lire les conditions et la politique de confidentialité",
 
   "languagePhone": "Langue du téléphone",
   "@languagePhone": {
