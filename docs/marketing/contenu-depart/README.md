@@ -10,9 +10,11 @@ Messages publiés par le compte officiel **GeoNote** au lancement, pour que la c
 | `louvain-la-neuve.csv` | 35 | 24 | 7 | 4 | FR 30, NL 3, EN 2 |
 | `liege.csv` | 29 | 18 | 6 | 5 | FR 24, NL 3, EN 2 |
 | `namur.csv` | 33 | 23 | 8 | 2 | FR 27, NL 4, EN 2 |
-| **Total** | **137** | **87** | **34** | **16** | |
+| `gent.csv` | 43 | 27 | 11 | 5 | NL 39, EN 4 |
+| `leuven.csv` | 44 | 27 | 12 | 5 | NL 36, EN 5, FR 3 |
+| **Total** | **224** | **141** | **57** | **26** | |
 
-Gand et Leuven (92 messages, surtout en néerlandais) arriveront dans une PR suivante, après relecture par un néerlandophone.
+Gand et Leuven sont ajoutés le 21/12 (voir la section « Gand et Leuven (21/12) »). Ils ne sont pas dans la migration 016 : leur import en production demande une nouvelle migration de données (`seedcontent -emit-sql`, agent dev).
 
 ## Format
 
@@ -124,3 +126,58 @@ Le style de l'hôtel de ville de Saint-Gilles n'est pas cité dans le mystère :
 
 - **Maison Horta** : la note standard et la capsule ne disent plus « atelier », qui donnait la réponse du mystère NL voisin (« zijn atelier », à environ 67 m).
 - **Hôtel Hannon** (note NL) : « (1903-1904) » au lieu de « (gebouwd in 1903-1904), gebouwd voor », qui répétait « gebouwd ».
+
+## Gand et Leuven (21/12)
+
+Décision du directeur du 18/12 (#64) : le néerlandais est relu par un sous-agent indépendant, sans attendre un relecteur humain. Ensuite, le contenu de Gand et de Leuven peut être importé. Source : le document de travail privé (92 messages validés le 01/12), avec une source par fait et par position.
+
+### Ce qui change par rapport au document de travail
+
+- **Mystères de Gand : positions recontrôlées** (même règle que le 09/12 : objet à moins d'environ 30 m du point selon une source publique ; mapcarta/OSM, Wikipédia, komoot, ADAC, Waymarking, hmdb).
+  - Gardés : Belfort, Mammelokker, Sint-Michielsbrug, Stadhuis, Dulle Griet, Sint-Jacobskerk, Sint-Niklaaskerk, Rabot.
+  - Corrigés : Tolhuisje, Graslei 11 → 51.05472, 3.72102 (l'ancien point était à 61 m, [aroundus](https://aroundus.com/p/6049440-tolhuisje)) ; statue de Jacob van Artevelde → 51.05693, 3.72553 (56 m ; [komoot](https://www.komoot.com/highlight/5338055) et [ADAC](https://maps.adac.de/poi/statue-jacob-van-artevelde-gent) concordent à 11 m) ; Donkere Poort → 51.05940, 3.71519 (51 m ; une seule source, [komoot](https://www.komoot.com/highlight/2953725)).
+  - Mis dans `a-relever/` (3) : chênes du Sint-Pietersplein et poème « Een kus op de Kouter » (aucune position pour l'objet lui-même ; le poème est au coin Zonnestraat/Korte Meer, d'après [Cultuur Gent](https://cultuur.stad.gent/en/street-art/leaf-falls-kiss-kouter)), Boekentoren (les sources diffèrent de 30 à 86 m).
+  - Retiré : la ligne méridienne de l'Aula. Elle est à l'intérieur, dans le péristyle ([UGent](https://www.ugent.be/nl/univgent/geschiedenis/aula)), et l'Aula est fermée pour rénovation jusqu'en 2027 ([Visit Gent](https://visit.gent.be/fr/gentcongres/aula-ugent)).
+- **Mystères de Leuven** : positions OpenStreetMap (via mapcarta) ou komoot, déjà notées objet par objet dans le document de travail. Aucun changement.
+- **Réponses données par une note voisine** (comme pour Tassel et Horta) :
+  - Vrijdagmarkt : la note standard ne nomme plus Jacob van Artevelde (réponse du mystère de la statue).
+  - Sint-Niklaaskerk : la note standard ne parle plus de la pierre de Tournai (réponse du mystère).
+  - Stadhuis (EN) : la note ne donne plus les deux ailes et leurs dates (réponse du mystère).
+  - Totem (Ladeuzeplein) : la note standard ne dit plus « juweelkever » ni « 23 meter ».
+  - Beiaard de la bibliothèque : la note ne donne plus le nombre 48 (réponse du mystère de l'horloge).
+  - Sint-Janspomp : le texte révélé ne donne plus l'année de la Collegepomp (autre mystère).
+- **Faits retirés ou corrigés** après la relecture :
+  - Artevelde : tué en 1345, mais pas forcément sur la Vrijdagmarkt (plusieurs sources le situent chez lui, au Paddenhoek). « Op dit plein vermoord » est retiré de la note et du mystère, et l'accroche est réécrite.
+  - Draak van het Belfort : « gemaakt in 1377-78 en in 1377 op de toren gezet » se contredisait. Remplacé par « al sinds de 14de eeuw ».
+  - Belfort : date de la cloche Roeland retirée (1325 ou 1314 selon les sources).
+  - Rabot : « Maximilien avait pris Gand en 1488 » retiré (non confirmé), dans la note et dans le mystère.
+  - Stadhuis : la façade Renaissance donne sur la Botermarkt, pas sur la Poeljemarkt.
+  - Sint-Pietersplein : « hors des anciens remparts » retiré (douteux).
+  - Kouter : « le plus vieux marché de Flandre » retiré (contredisait la Vrijdagmarkt, 1199).
+  - Gravensteen 1949 : « Gentse studenten » au lieu de « UGent-studenten » (la UGent s'appelait alors Rijksuniversiteit Gent).
+  - Totem : année retirée (« 2004 » ne collait pas avec « 575 ans », soit 2000) ; la note dit seulement « ter gelegenheid van 575 jaar universiteit ».
+  - Oude Markt : « première enceinte en pierre en 1150 » retiré (contredisait la note du Stadspark, 1190-1235).
+  - Vaartkom : « 2 francs par jour » retiré (le franc n'existait pas en 1750).
+  - Omloop Het Nieuwsblad : départ « à Gand », pas « au Kuipke » (le lieu exact n'est pas publié). Date du 27/02/2027 confirmée ([Domestique](https://www.domestiquecycling.com/en/cycling-races/omloop-nieuwsblad/2027/)) ; Gand ville de départ de 2026 à 2031 ([Stad Gent](https://stad.gent/nl/sport/nieuws-evenementen/omloop-het-nieuwsblad-vertrekt-ook-komende-zes-jaar-gent)).
+  - Halfvastenfoor : du 27/02 au 21/03/2027, plus de 80 attractions, confirmé ([Stad Gent](https://stad.gent/nl/cultuur-vrije-tijd/evenementen-van-de-stad-gent/halfvastenfoor-kermisplezier-voor-jong-en-oud)).
+  - Faits datés retirés, car ces messages n'expirent pas : stadhuis de Leuven fermé jusqu'en 2029, Sint-Michielskerk fermée jusqu'au 31/03/2027, horaires et réouverture de la Sint-Pieterskerk, molen de l'Abdij van Park, règles d'accès de la Kruidtuin et de la Dwaaltuin.
+  - « Volgens Wikipedia » retiré de deux textes (Sint-Janspomp, Universiteitshal).
+- **Format** : mystères en « Raadsel: … Antwoord: … » (EN : « Riddle: … Answer: … ») ; messages au même point décalés d'environ 4 m vers le nord.
+
+### Relecture du néerlandais (sous-agent indépendant, 21/12)
+
+21 corrections appliquées, sans changer de fait : accords (« Hier vinden … plaats », « noemt ze »), calques du français ou de l'anglais (« opende als velodroom », « opende zijn eerste deel », « ontworpen door » en fin de phrase, « voor 575 jaar », « Tram … en go »), mots de Flandre (« vuilbak » au lieu de « vuilnisbak »), majuscule de « Vrijdagmarkt », article de « Het Geeraard de Duivelsteen », ordre des mots (Rabot, Artevelde), « staat bekend als » pour la « langste toog », « Evenveel als », « Sinds de opfrissing », « 17de-eeuws en in baksteen », « met een zilveren spade ». Verdict du relecteur : bon néerlandais, naturel pour des étudiants flamands. Une relecture humaine par un ambassadeur flamand (#19) reste un bonus.
+
+### Avant l'import
+
+- Nouvelle migration de données pour Gand et Leuven (016 ne se modifie pas) : agent dev.
+- Les 3 nouveaux points de Gand à une seule source (Tolhuisje, Donkere Poort) peuvent être confirmés sur place par un ambassadeur, sans bloquer l'import.
+
+## Retouches du 21/12 (relecture du directeur sur #99)
+
+- **Mystère des pierres de la bibliothèque de Leuven** : mis dans `a-relever/`. La question et l'accroche donnaient la réponse, et la capsule EN du 4 juillet aussi, à 4 m. L'énigme sera réécrite sur place, autour d'un nom précis gravé dans le mur ; aucune source ne donne un nom vérifiable et son emplacement. La phrase « Look for the American schools… » est retirée de la capsule.
+- **Kotmadam** : le nom de la marraine (une particulière) est retiré.
+- **Gentse Feesten 2027** : du 16 au 25 juillet 2027, d'après la [Stad Gent](https://gentsefeesten.stad.gent/nl/nieuws/noteer-alvast-gentse-feesten-2027-vinden-plaats-van-16-tot-25-juli).
+- **Totem** : la condamnation de Jan Fabre n'est plus citée, car la note n'expire jamais.
+- **Belfort** : patrimoine mondial de l'UNESCO depuis 1999 avec d'autres beffrois belges ; des beffrois français ont été ajoutés en 2005 ([Wikipédia](https://wikiwand.com/EN/Belfries_of_Belgium_and_France), [UNESCO](https://whc.unesco.org/en/list/943/documents)).
+- **Sint-Michielsbrug, non changé** : le directeur propose de demander « ce que tient la statue », mais aucune source ouverte ne le décrit. Le mystère reste tel quel : il faut déjà trouver la statue sur le pont. On le réécrira sur place si besoin.
