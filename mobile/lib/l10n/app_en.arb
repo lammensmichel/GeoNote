@@ -82,6 +82,13 @@
   "settingsBlocked": "Blocked people",
   "settingsDeleteAccount": "Delete my account",
   "settingsLanguage": "Language",
+  "settingsLegal": "Terms and privacy",
+
+  "legalTitle": "Terms and privacy",
+  "legalTabPrivacy": "Privacy",
+  "legalTabTerms": "Terms",
+  "legalUnavailable": "Text unavailable right now.",
+  "legalReadLink": "Read the terms and the privacy policy",
 
   "languagePhone": "Phone language",
 

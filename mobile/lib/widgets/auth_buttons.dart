@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../l10n/error_messages.dart';
 import '../providers/auth_provider.dart';
 import '../screens/email_auth_screen.dart';
+import '../screens/legal_screen.dart';
 import '../services/api_service.dart';
 import '../services/external_sign_in.dart';
 import 'ui.dart';
@@ -155,6 +156,7 @@ Future<bool> showSignUpConsentDialog(BuildContext context) async {
               contentPadding: EdgeInsets.zero,
               title: Text(t.consentTerms),
             ),
+            const LegalLinkButton(),
           ],
         ),
         actions: [
