@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../config/theme.dart';
+import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../widgets/ui.dart';
@@ -67,6 +68,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final topInset = MediaQuery.of(context).padding.top;
 
     final Widget content = switch (_status) {
@@ -76,16 +78,16 @@ class _ActivityScreenState extends State<ActivityScreen> {
         ),
       _Status.error => EmptyState(
           icon: Icons.cloud_off_rounded,
-          title: "Impossible de charger l'activité",
-          message: 'Vérifiez votre connexion et réessayez.',
-          actionLabel: 'Réessayer',
+          title: t.activityErrorTitle,
+          message: t.activityErrorMessage,
+          actionLabel: t.commonRetry,
           onAction: _load,
         ),
       _Status.ready when _entries.isEmpty => EmptyState(
           icon: Icons.notifications_none_rounded,
-          title: "Pas encore d'activité près de chez vous",
-          message: 'Les personnes qui laissent des notes dans le quartier apparaîtront ici.',
-          actionLabel: 'Actualiser',
+          title: t.activityEmptyTitle,
+          message: t.activityEmptyMessage,
+          actionLabel: t.commonRefresh,
           onAction: _load,
         ),
       _Status.ready => _Leaderboard(entries: _entries),
@@ -101,16 +103,16 @@ class _ActivityScreenState extends State<ActivityScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(16, topInset + 14, 16, 24),
             children: [
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 4),
-                child: ScreenHeader(overline: '30 derniers jours', title: 'Activité'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: ScreenHeader(overline: t.activityOverline, title: t.navActivity),
               ),
               const SizedBox(height: 24),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 4),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Text(
-                  'Les plus actifs près de chez vous',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: GeoNoteTheme.text),
+                  t.activitySubtitle,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: GeoNoteTheme.text),
                 ),
               ),
               const SizedBox(height: 10),
@@ -129,6 +131,7 @@ class _Leaderboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -146,11 +149,11 @@ class _Leaderboard extends StatelessWidget {
             ],
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
           child: Text(
-            "Dans un rayon de 5 km. Score : 10 points par note publiée, 5 points par j'aime reçu.",
-            style: TextStyle(fontSize: 13, height: 1.35, color: GeoNoteTheme.textSecondary),
+            t.activityScoreHint,
+            style: const TextStyle(fontSize: 13, height: 1.35, color: GeoNoteTheme.textSecondary),
           ),
         ),
       ],
@@ -165,13 +168,17 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final username = entry['username'] as String? ?? '?';
     final posts = (entry['total_posts'] as num?)?.toInt() ?? 0;
     final likes = (entry['total_likes'] as num?)?.toInt() ?? 0;
     final score = (entry['score'] as num?)?.toInt() ?? 0;
+    final stats = '${t.activityPosts(posts)} · ${t.profileNoteLikes(likes)}';
 
     return Semantics(
-      label: '$rank. $username, $posts notes, $likes j\'aime, $score points',
+      // Comma rather than « · » so screen readers pause naturally.
+      label: t.activityRowSemantics(
+          rank, username, '${t.activityPosts(posts)}, ${t.profileNoteLikes(likes)}', score),
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -200,14 +207,14 @@ class _Row extends StatelessWidget {
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: GeoNoteTheme.text),
                   ),
                   Text(
-                    "$posts note${posts > 1 ? 's' : ''} · $likes j'aime",
+                    stats,
                     style: const TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary),
                   ),
                 ],
               ),
             ),
             Text(
-              '$score pts',
+              t.activityPoints(score),
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: GeoNoteTheme.text),
             ),
           ],
