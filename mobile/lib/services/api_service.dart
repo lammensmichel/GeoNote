@@ -40,6 +40,7 @@ class ApiService {
         'password': password,
         'accept_terms': acceptTerms,
         'age_confirmed': ageConfirmed,
+        if (username != null) 'username': username,
       }),
     );
     return _parseAuthResponse(response);
@@ -72,13 +73,15 @@ class ApiService {
     return _parseAuthResponse(response);
   }
 
-  /// Connexion avec un jeton Firebase (Google). Le consentement n'est
-  /// exige que si le compte n'existe pas encore : l'API repond alors
-  /// `CONSENT_REQUIRED` ([ApiException.code]).
+  /// Connexion avec un jeton Firebase (Google). Le consentement et le
+  /// pseudo ne sont exiges que si le compte n'existe pas encore : l'API
+  /// repond alors `CONSENT_REQUIRED`, puis `USERNAME_REQUIRED` ou
+  /// `USERNAME_TAKEN` ([ApiException.code]).
   Future<({String token, User user})> firebaseLogin({
     required String idToken,
     bool acceptTerms = false,
     bool ageConfirmed = false,
+    String? username,
   }) async {
     final response = await http.post(
       Uri.parse('${ApiConfig.baseUrl}/auth/firebase'),

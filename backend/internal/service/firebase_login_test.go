@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -147,7 +146,7 @@ func newFirebaseService(t *testing.T, id firebaseauth.Identity) (*AuthService, *
 	return svc, store
 }
 
-var consent = model.FirebaseLoginRequest{IDToken: "ok", AcceptTerms: true, AgeConfirmed: true}
+var consent = model.FirebaseLoginRequest{IDToken: "ok", AcceptTerms: true, AgeConfirmed: true, Username: "bob"}
 
 func TestFirebaseLoginDisabled(t *testing.T) {
 	svc := NewAuthService(&memAccounts{}, "secret", time.Hour)
@@ -250,14 +249,50 @@ func TestFirebaseLoginCreatesAccount(t *testing.T) {
 }
 
 func TestFirebaseLoginUsernameTaken(t *testing.T) {
-	// "Alice" is taken by the password account; the new user gets a suffix.
-	svc, _ := newFirebaseService(t, firebaseauth.Identity{UID: "g3", Email: "other@example.com", EmailVerified: true, Name: "Alice"})
-	resp, err := svc.FirebaseLogin(context.Background(), consent)
+	// "alice" is taken by the password account: refused, nothing created,
+	// never a silent suffix.
+	svc, store := newFirebaseService(t, firebaseauth.Identity{UID: "g3", Email: "other@example.com", EmailVerified: true, Name: "Alice"})
+	req := consent
+	req.Username = "alice"
+	if _, err := svc.FirebaseLogin(context.Background(), req); !errors.Is(err, ErrUsernameTaken) {
+		t.Fatalf("got %v, want ErrUsernameTaken", err)
+	}
+	if len(store.rows) != 1 {
+		t.Fatal("account created with a taken username")
+	}
+}
+
+func TestFirebaseLoginUsernameRequired(t *testing.T) {
+	// The Google name must never become the username.
+	svc, store := newFirebaseService(t, firebaseauth.Identity{UID: "g4", Email: "jean@example.com", EmailVerified: true, Name: "Jean Dupont"})
+	req := consent
+	req.Username = ""
+	if _, err := svc.FirebaseLogin(context.Background(), req); !errors.Is(err, ErrUsernameRequired) {
+		t.Fatalf("got %v, want ErrUsernameRequired", err)
+	}
+	if len(store.rows) != 1 {
+		t.Fatal("account created without a chosen username")
+	}
+	req.Username = "promeneur_42"
+	resp, err := svc.FirebaseLogin(context.Background(), req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !regexp.MustCompile(`^alice_\d{4}$`).MatchString(resp.User.Username) {
-		t.Fatalf("username %q, want alice_NNNN", resp.User.Username)
+	if resp.User.Username != "promeneur_42" {
+		t.Fatalf("username %q, want the chosen one", resp.User.Username)
+	}
+}
+
+func TestFirebaseLoginRequestValidate(t *testing.T) {
+	for _, u := range []string{"", "bob", "Bob_42", strings.Repeat("a", 30)} {
+		if errs := (model.FirebaseLoginRequest{IDToken: "x", Username: u}).Validate(); len(errs) != 0 {
+			t.Errorf("username %q refused: %v", u, errs)
+		}
+	}
+	for _, u := range []string{"ab", "jean dupont", "élise", "a-b-c", strings.Repeat("a", 31)} {
+		if errs := (model.FirebaseLoginRequest{IDToken: "x", Username: u}).Validate(); errs["username"] == "" {
+			t.Errorf("username %q accepted", u)
+		}
 	}
 }
 
@@ -274,32 +309,6 @@ func TestLoginRefusesEmptyPasswordHash(t *testing.T) {
 	}
 	if err := svc.DeleteAccount(context.Background(), "id1", ""); !errors.Is(err, ErrWrongPassword) {
 		t.Fatalf("delete with empty hash: got %v, want ErrWrongPassword", err)
-	}
-}
-
-func TestDeriveUsername(t *testing.T) {
-	valid := regexp.MustCompile(`^[a-zA-Z0-9_]{3,30}$`)
-	tests := []struct{ name, email, want string }{
-		{"Alice Martin", "a@x.com", "alice_martin"},
-		{"Éloïse Dupré-Leçon", "e@x.com", "eloise_dupre_lecon"},
-		{"", "jean.pierre+geo@gmail.com", "jean_pierre_geo"},
-		{"李明", "li.ming@x.com", "li_ming"},
-		{"李明", "张@x.com", "user"},
-		{"Al", "a@x.com", "al_"},
-		{"  __ Bob __  ", "b@x.com", "bob"},
-		{strings.Repeat("abcdefghij", 5), "x@x.com", "abcdefghijabcdefghijabcde"},
-		{"aaaaaaaaaaaaaaaaaaaaaaaa b", "x@x.com", "aaaaaaaaaaaaaaaaaaaaaaaa"},
-	}
-	for _, tc := range tests {
-		got := DeriveUsername(tc.name, tc.email)
-		if got != tc.want {
-			t.Errorf("DeriveUsername(%q, %q) = %q, want %q", tc.name, tc.email, got, tc.want)
-		}
-		for attempt := 0; attempt < 3; attempt++ {
-			if c := usernameCandidate(got, attempt); !valid.MatchString(c) {
-				t.Errorf("candidate %q does not match the users constraint", c)
-			}
-		}
 	}
 }
 

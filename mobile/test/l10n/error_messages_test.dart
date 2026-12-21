@@ -34,6 +34,8 @@ void main() {
 
     test('codes connus et limite de requetes', () {
       expect(authApiErrorMessage(fr, const ApiException('x', code: 'USER_EXISTS')), fr.authErrorUserExists);
+      expect(authApiErrorMessage(nl, const ApiException('x', code: 'USERNAME_TAKEN')), nl.authErrorUsernameTaken);
+      expect(authApiErrorMessage(en, const ApiException('x', code: 'USERNAME_REQUIRED')), en.emailErrorUsername);
       expect(authApiErrorMessage(fr, const ApiException('x', code: 'VALIDATION_ERROR'), register: true),
           fr.authErrorInvalidFields);
       // Hors inscription (connexion, Google) : pas de rappel des regles d'inscription.
