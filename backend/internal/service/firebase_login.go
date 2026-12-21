@@ -2,12 +2,9 @@ package service
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/subtle"
 	"errors"
 	"fmt"
-	"math/big"
-	"strings"
 	"time"
 
 	"github.com/mimi6060/GeoNote/backend/internal/firebaseauth"
@@ -30,6 +27,10 @@ var (
 	// ErrReauthRequired : suppression avec un jeton dont la connexion date
 	// de plus de reauthMaxAge.
 	ErrReauthRequired = errors.New("reconnexion recente requise")
+	// ErrUsernameRequired : creation d'un compte sans pseudo choisi.
+	ErrUsernameRequired = errors.New("pseudo requis")
+	// ErrUsernameTaken : le pseudo choisi est deja pris.
+	ErrUsernameTaken = errors.New("pseudo deja utilise")
 	// ErrWrongExternalAccount : le jeton est celui d'un autre utilisateur
 	// (ou le compte n'est lie a aucun compte Firebase).
 	ErrWrongExternalAccount = errors.New("jeton d'un autre compte")
@@ -67,14 +68,11 @@ func (s *AuthService) EnableFirebase(v TokenVerifier, store FirebaseUserStore) {
 // FirebaseEnabled reports whether EnableFirebase was called.
 func (s *AuthService) FirebaseEnabled() bool { return s.firebase != nil }
 
-// maxUsernameAttempts bounds the retries when the derived username is taken.
-const maxUsernameAttempts = 8
-
 // FirebaseLogin signs in with a Firebase ID token and returns the same
 // response as Login. The account is found by firebase_uid; else the
 // existing account with the same email is linked, only if the provider
-// verified that email; else an account is created (consent required, as
-// for Register).
+// verified that email; else an account is created (consent and a chosen
+// username required, as for Register).
 func (s *AuthService) FirebaseLogin(ctx context.Context, req model.FirebaseLoginRequest) (*model.AuthResponse, error) {
 	if s.firebase == nil {
 		return nil, ErrExternalAuthDisabled
@@ -162,94 +160,24 @@ func (s *AuthService) createExternal(ctx context.Context, id *firebaseauth.Ident
 	if id.Email == "" {
 		return nil, ErrExternalEmailMissing
 	}
-	provider := providerName(id)
-
-	base := DeriveUsername(id.Name, id.Email)
-	for attempt := 0; attempt < maxUsernameAttempts; attempt++ {
-		user := &model.User{Username: usernameCandidate(base, attempt), Email: id.Email}
-		err := s.firebase.store.CreateExternal(ctx, user, id.UID, provider)
-		switch {
-		case err == nil:
-			return user, nil
-		case errors.Is(err, repository.ErrUsernameTaken):
-			continue
-		case errors.Is(err, repository.ErrFirebaseUIDTaken):
-			// Two sign-ins at the same time: the other one created it.
-			return s.firebase.store.GetByFirebaseUID(ctx, id.UID)
-		case errors.Is(err, repository.ErrUserExists):
-			return nil, ErrExternalEmailInUse
-		default:
-			return nil, err
-		}
+	// The person picks the username: deriving it from the Google name would
+	// make a real name public.
+	if req.Username == "" {
+		return nil, ErrUsernameRequired
 	}
-	return nil, fmt.Errorf("aucun pseudo libre pour %q", base)
-}
-
-const (
-	usernameMin = 3
-	usernameMax = 30
-	// Room left for "_1234" when the name is taken.
-	usernameBaseMax = usernameMax - 5
-)
-
-var accents = strings.NewReplacer(
-	"à", "a", "á", "a", "â", "a", "ã", "a", "ä", "a", "å", "a", "æ", "ae",
-	"ç", "c", "è", "e", "é", "e", "ê", "e", "ë", "e",
-	"ì", "i", "í", "i", "î", "i", "ï", "i", "ñ", "n",
-	"ò", "o", "ó", "o", "ô", "o", "õ", "o", "ö", "o", "ø", "o", "œ", "oe",
-	"ù", "u", "ú", "u", "û", "u", "ü", "u", "ý", "y", "ÿ", "y", "ß", "ss",
-)
-
-// DeriveUsername builds a username matching ^[a-zA-Z0-9_]{3,30}$ from the
-// display name, or else the email's local part. Never empty.
-func DeriveUsername(name, email string) string {
-	src := name
-	if cleanUsername(src) == "" {
-		src, _, _ = strings.Cut(email, "@")
+	user := &model.User{Username: req.Username, Email: id.Email}
+	err := s.firebase.store.CreateExternal(ctx, user, id.UID, providerName(id))
+	switch {
+	case err == nil:
+		return user, nil
+	case errors.Is(err, repository.ErrUsernameTaken):
+		return nil, ErrUsernameTaken
+	case errors.Is(err, repository.ErrFirebaseUIDTaken):
+		// Two sign-ins at the same time: the other one created it.
+		return s.firebase.store.GetByFirebaseUID(ctx, id.UID)
+	case errors.Is(err, repository.ErrUserExists):
+		return nil, ErrExternalEmailInUse
+	default:
+		return nil, err
 	}
-	u := cleanUsername(src)
-	if u == "" {
-		u = "user"
-	}
-	for len(u) < usernameMin {
-		u += "_"
-	}
-	if len(u) > usernameBaseMax {
-		u = strings.TrimRight(u[:usernameBaseMax], "_")
-	}
-	return u
-}
-
-// cleanUsername lowercases, drops accents, turns separators into "_" and
-// removes every other character.
-func cleanUsername(s string) string {
-	s = accents.Replace(strings.ToLower(s))
-	var b strings.Builder
-	lastUnderscore := true // no leading "_"
-	for _, r := range s {
-		switch {
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
-			b.WriteRune(r)
-			lastUnderscore = false
-		case r == '_' || r == ' ' || r == '.' || r == '-' || r == '+':
-			if !lastUnderscore {
-				b.WriteByte('_')
-				lastUnderscore = true
-			}
-		}
-	}
-	return strings.TrimRight(b.String(), "_")
-}
-
-// usernameCandidate returns base for the first attempt, then base plus a
-// random 4-digit suffix.
-func usernameCandidate(base string, attempt int) string {
-	if attempt == 0 {
-		return base
-	}
-	n, err := rand.Int(rand.Reader, big.NewInt(10000))
-	if err != nil {
-		return fmt.Sprintf("%s_%d", base, attempt)
-	}
-	return fmt.Sprintf("%s_%04d", base, n.Int64())
 }

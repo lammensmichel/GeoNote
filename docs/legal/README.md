@@ -86,8 +86,8 @@ push…), ces textes doivent changer aussi.
 4. **Publicité** : on garde « pas de publicité basée sur votre profil » ; les
    sponsorisés sont ciblés par lieu seulement.
 5. **Nom d'utilisateur Google** : l'utilisateur le choisit (décision du
-   07/12). **À coder** dans #4 : aujourd'hui l'API le fabrique encore à partir
-   du nom Google (`DeriveUsername`).
+   07/12). Codé (PR « pseudo choisi avec Google », #4) : l'API exige le pseudo
+   à la création du compte et ne le fabrique plus à partir du nom Google.
 6. **Messages masqués** : rien n'est promis (aucun outil de revue).
 7. **Néerlandais** : relu par un agent indépendant ; reste à relire par un
    néerlandophone.
