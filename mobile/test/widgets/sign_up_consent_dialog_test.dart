@@ -87,7 +87,7 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'alice');
 
     await tester.enterText(find.byType(TextField), 'alice_2');
-    await tester.pump();
+    await tester.pumpAndSettle(); // le message d'erreur disparait en fondu
     expect(find.text('Ce pseudo est déjà pris. Choisissez-en un autre.'), findsNothing);
     await tester.tap(find.text('Créer mon compte'));
     await tester.pumpAndSettle();
