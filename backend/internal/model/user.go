@@ -1,14 +1,21 @@
 package model
 
-import "time"
+import (
+	"regexp"
+	"time"
+)
+
+// UsernamePattern : meme regle que la contrainte username_format de la table
+// users (migration 001).
+var UsernamePattern = regexp.MustCompile(`^[a-zA-Z0-9_]{3,30}$`)
 
 type User struct {
-	ID           string    `json:"id"`
-	Username     string    `json:"username"`
-	Email        string    `json:"email,omitempty"`
-	PasswordHash string    `json:"-"`
-	AvatarURL    *string   `json:"avatar_url,omitempty"`
-	IsAnonymous  bool      `json:"is_anonymous"`
+	ID           string  `json:"id"`
+	Username     string  `json:"username"`
+	Email        string  `json:"email,omitempty"`
+	PasswordHash string  `json:"-"`
+	AvatarURL    *string `json:"avatar_url,omitempty"`
+	IsAnonymous  bool    `json:"is_anonymous"`
 	// AuthProvider : "email" (mot de passe) ou le fournisseur Firebase
 	// ("google.com"...). Un compte non "email" n'a pas de mot de passe :
 	// l'appli confirme alors la suppression par une reconnexion Google.
@@ -92,18 +99,24 @@ func (r DeleteAccountRequest) Validate() map[string]string {
 	return errs
 }
 
-// FirebaseLoginRequest : POST /api/v1/auth/firebase. Le consentement n'est
-// exige que si un compte doit etre cree (meme regle que RegisterRequest).
+// FirebaseLoginRequest : POST /api/v1/auth/firebase. Le consentement et le
+// pseudo ne sont exiges que si un compte doit etre cree (meme regle que
+// RegisterRequest) : le pseudo est choisi par la personne, jamais fabrique
+// a partir de son nom Google (promesse de la politique de confidentialite).
 type FirebaseLoginRequest struct {
 	IDToken      string `json:"id_token"`
 	AcceptTerms  bool   `json:"accept_terms"`
 	AgeConfirmed bool   `json:"age_confirmed"`
+	Username     string `json:"username,omitempty"`
 }
 
 func (r FirebaseLoginRequest) Validate() map[string]string {
 	errs := make(map[string]string)
 	if r.IDToken == "" {
 		errs["id_token"] = "requis"
+	}
+	if r.Username != "" && !UsernamePattern.MatchString(r.Username) {
+		errs["username"] = "3 a 30 lettres, chiffres ou _"
 	}
 	return errs
 }

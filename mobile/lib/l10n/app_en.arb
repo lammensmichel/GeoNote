@@ -65,6 +65,9 @@
   "consentAge": "I'm 16 or older",
   "consentTerms": "I accept the terms of use and the privacy policy",
   "consentCreate": "Create my account",
+  "consentUsernameHelp": "Visible to everyone. 3 to 30 letters without accents, digits or _.",
+  "consentUsernameInvalid": "3 to 30 letters without accents, digits or _.",
+  "authErrorUsernameTaken": "This username is already taken. Choose another one.",
 
   "commonCancel": "Cancel",
   "commonSoon": "Coming soon",

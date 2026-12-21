@@ -53,11 +53,29 @@ class _AuthButtonsState extends State<AuthButtons> {
         await auth.loginWithFirebase(idToken);
       } on ApiException catch (e) {
         if (e.code != 'CONSENT_REQUIRED') rethrow;
-        if (!mounted) return;
         // Premier passage : on cree le compte, avec les memes
-        // consentements que l'inscription par e-mail.
-        if (!await showSignUpConsentDialog(context)) return;
-        await auth.loginWithFirebase(idToken, acceptTerms: true, ageConfirmed: true);
+        // consentements que l'inscription par e-mail et un pseudo choisi
+        // par la personne (jamais son nom Google, qui deviendrait public).
+        var username = '';
+        String? error;
+        while (true) {
+          if (!mounted) return;
+          final chosen = await showSignUpConsentDialog(
+            context,
+            initialUsername: username,
+            error: error,
+            consented: error != null,
+          );
+          if (chosen == null) return;
+          username = chosen;
+          try {
+            await auth.loginWithFirebase(idToken, acceptTerms: true, ageConfirmed: true, username: chosen);
+            break;
+          } on ApiException catch (e2) {
+            if (e2.code != 'USERNAME_TAKEN' || !mounted) rethrow;
+            error = AppLocalizations.of(context).authErrorUsernameTaken;
+          }
+        }
       }
       widget.onSignedIn?.call();
     } on ExternalSignInCancelled {
@@ -128,30 +146,93 @@ class _AuthButtonsState extends State<AuthButtons> {
   }
 }
 
-/// Consentements demandes a la creation d'un compte par Google (memes cases
-/// que l'inscription par e-mail). Renvoie true si les deux sont cochees.
-Future<bool> showSignUpConsentDialog(BuildContext context) async {
-  var ageConfirmed = false;
-  var acceptTerms = false;
-  final t = AppLocalizations.of(context);
-  final ok = await showDialog<bool>(
+/// Regle des pseudos de l'API (contrainte `username_format` de la table users).
+final usernamePattern = RegExp(r'^[a-zA-Z0-9_]{3,30}$');
+
+/// Creation d'un compte par Google : pseudo choisi par la personne et memes
+/// cases que l'inscription par e-mail. Renvoie le pseudo si tout est rempli,
+/// null si la personne annule. [error] s'affiche sous le pseudo (ex. deja
+/// pris) ; [consented] garde les deux cases cochees quand on redemande.
+Future<String?> showSignUpConsentDialog(
+  BuildContext context, {
+  String initialUsername = '',
+  String? error,
+  bool consented = false,
+}) {
+  return showDialog<String>(
     context: context,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (dialogContext, setDialogState) => AlertDialog(
-        title: Text(t.consentTitle),
-        content: Column(
+    builder: (_) => SignUpConsentDialog(
+      initialUsername: initialUsername,
+      error: error,
+      consented: consented,
+    ),
+  );
+}
+
+class SignUpConsentDialog extends StatefulWidget {
+  final String initialUsername;
+  final String? error;
+  final bool consented;
+
+  const SignUpConsentDialog({super.key, this.initialUsername = '', this.error, this.consented = false});
+
+  @override
+  State<SignUpConsentDialog> createState() => _SignUpConsentDialogState();
+}
+
+class _SignUpConsentDialogState extends State<SignUpConsentDialog> {
+  late final TextEditingController _username = TextEditingController(text: widget.initialUsername);
+  late String? _serverError = widget.error;
+  late bool _ageConfirmed = widget.consented;
+  late bool _acceptTerms = widget.consented;
+
+  @override
+  void dispose() {
+    _username.dispose();
+    super.dispose();
+  }
+
+  String get _value => _username.text.trim();
+  bool get _usernameValid => usernamePattern.hasMatch(_value);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final String? fieldError = _value.isNotEmpty && !_usernameValid ? t.consentUsernameInvalid : _serverError;
+    final canCreate = _ageConfirmed && _acceptTerms && _usernameValid;
+    return AlertDialog(
+      title: Text(t.consentTitle),
+      content: SingleChildScrollView(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            TextField(
+              controller: _username,
+              autofocus: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              maxLength: 30,
+              autofillHints: const [AutofillHints.newUsername],
+              decoration: InputDecoration(
+                labelText: t.emailUsername,
+                helperText: t.consentUsernameHelp,
+                helperMaxLines: 2,
+                errorText: fieldError,
+                errorMaxLines: 2,
+              ),
+              onChanged: (_) => setState(() => _serverError = null),
+            ),
+            const SizedBox(height: 8),
             CheckboxListTile(
-              value: ageConfirmed,
-              onChanged: (v) => setDialogState(() => ageConfirmed = v ?? false),
+              value: _ageConfirmed,
+              onChanged: (v) => setState(() => _ageConfirmed = v ?? false),
               controlAffinity: ListTileControlAffinity.leading,
               contentPadding: EdgeInsets.zero,
               title: Text(t.consentAge),
             ),
             CheckboxListTile(
-              value: acceptTerms,
-              onChanged: (v) => setDialogState(() => acceptTerms = v ?? false),
+              value: _acceptTerms,
+              onChanged: (v) => setState(() => _acceptTerms = v ?? false),
               controlAffinity: ListTileControlAffinity.leading,
               contentPadding: EdgeInsets.zero,
               title: Text(t.consentTerms),
@@ -159,20 +240,19 @@ Future<bool> showSignUpConsentDialog(BuildContext context) async {
             const LegalLinkButton(),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(t.commonCancel),
-          ),
-          FilledButton(
-            onPressed: ageConfirmed && acceptTerms ? () => Navigator.of(dialogContext).pop(true) : null,
-            child: Text(t.consentCreate),
-          ),
-        ],
       ),
-    ),
-  );
-  return ok ?? false;
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(t.commonCancel),
+        ),
+        FilledButton(
+          onPressed: canCreate ? () => Navigator.of(context).pop(_value) : null,
+          child: Text(t.consentCreate),
+        ),
+      ],
+    );
+  }
 }
 
 class _AuthButton extends StatelessWidget {
