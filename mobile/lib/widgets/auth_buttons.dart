@@ -72,7 +72,8 @@ class _AuthButtonsState extends State<AuthButtons> {
             await auth.loginWithFirebase(idToken, acceptTerms: true, ageConfirmed: true, username: chosen);
             break;
           } on ApiException catch (e2) {
-            if (e2.code != 'USERNAME_TAKEN' || !mounted) rethrow;
+            if (e2.code != 'USERNAME_TAKEN') rethrow;
+            if (!mounted) return;
             error = AppLocalizations.of(context).authErrorUsernameTaken;
           }
         }
