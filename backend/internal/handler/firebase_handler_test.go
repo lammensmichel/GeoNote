@@ -44,6 +44,9 @@ func (s *newAccountStore) GetFirebaseUID(_ context.Context, id string) (string, 
 	return "", nil
 }
 func (s *newAccountStore) CreateExternal(_ context.Context, u *model.User, _, _ string) error {
+	if u.Username == "taken" {
+		return repository.ErrUsernameTaken
+	}
 	u.ID, u.CreatedAt = "u-new", time.Now()
 	s.created = u
 	return nil
@@ -62,7 +65,10 @@ func TestFirebaseLoginHandler(t *testing.T) {
 		{"missing token", true, `{}`, http.StatusBadRequest, "VALIDATION_ERROR"},
 		{"bad token", true, `{"id_token":"forged","accept_terms":true,"age_confirmed":true}`, http.StatusUnauthorized, "INVALID_TOKEN"},
 		{"new account without consent", true, `{"id_token":"good"}`, http.StatusBadRequest, "CONSENT_REQUIRED"},
-		{"new account", true, `{"id_token":"good","accept_terms":true,"age_confirmed":true}`, http.StatusOK, ""},
+		{"new account without username", true, `{"id_token":"good","accept_terms":true,"age_confirmed":true}`, http.StatusBadRequest, "USERNAME_REQUIRED"},
+		{"invalid username", true, `{"id_token":"good","accept_terms":true,"age_confirmed":true,"username":"New User"}`, http.StatusBadRequest, "VALIDATION_ERROR"},
+		{"username taken", true, `{"id_token":"good","accept_terms":true,"age_confirmed":true,"username":"taken"}`, http.StatusConflict, "USERNAME_TAKEN"},
+		{"new account", true, `{"id_token":"good","accept_terms":true,"age_confirmed":true,"username":"promeneur"}`, http.StatusOK, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -91,7 +97,7 @@ func TestFirebaseLoginHandler(t *testing.T) {
 				return
 			}
 			// Same shape as POST /auth/login: {"token", "user"}.
-			if resp.Data == nil || resp.Data.Token == "" || resp.Data.User.ID != "u-new" || resp.Data.User.Username != "new_user" {
+			if resp.Data == nil || resp.Data.Token == "" || resp.Data.User.ID != "u-new" || resp.Data.User.Username != "promeneur" {
 				t.Fatalf("unexpected response: %s", rec.Body.String())
 			}
 			if uid, err := svc.ValidateToken(resp.Data.Token); err != nil || uid != "u-new" {

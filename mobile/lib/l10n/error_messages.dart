@@ -42,6 +42,10 @@ String authApiErrorMessage(AppLocalizations t, ApiException e, {bool register = 
       return t.authErrorEmailRequired;
     case 'CONSENT_REQUIRED':
       return t.authErrorConsentRequired;
+    case 'USERNAME_REQUIRED':
+      return t.emailErrorUsername;
+    case 'USERNAME_TAKEN':
+      return t.authErrorUsernameTaken;
     case 'RATE_LIMIT':
       return t.errorTooManyRequests;
     default:

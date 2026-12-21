@@ -93,11 +93,13 @@ class AuthProvider extends ChangeNotifier {
 
   /// Ouvre la session GeoNote avec un jeton Firebase (voir [googleIdToken]).
   /// Leve ApiException ; code `CONSENT_REQUIRED` si un compte doit etre cree
-  /// et que les deux consentements manquent.
+  /// et que les deux consentements manquent, `USERNAME_TAKEN` si le pseudo
+  /// choisi est deja pris.
   Future<void> loginWithFirebase(
     String idToken, {
     bool acceptTerms = false,
     bool ageConfirmed = false,
+    String? username,
   }) async {
     _loading = true;
     notifyListeners();
@@ -107,6 +109,7 @@ class AuthProvider extends ChangeNotifier {
         idToken: idToken,
         acceptTerms: acceptTerms,
         ageConfirmed: ageConfirmed,
+        username: username,
       );
       await _saveAuth(result.token, result.user);
     } finally {

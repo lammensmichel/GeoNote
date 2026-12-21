@@ -73,7 +73,8 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 // FirebaseLogin handles POST /api/v1/auth/firebase: sign-in with a
 // Firebase ID token (Google today). Body: {"id_token", "accept_terms",
-// "age_confirmed"}; consent is only required when an account is created.
+// "age_confirmed", "username"}; consent and a chosen username are only
+// required when an account is created.
 // Same response as Login.
 func (h *AuthHandler) FirebaseLogin(w http.ResponseWriter, r *http.Request) {
 	if !h.svc.FirebaseEnabled() {
@@ -102,6 +103,10 @@ func (h *AuthHandler) FirebaseLogin(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusUnauthorized, "INVALID_TOKEN", "Connexion refusee, reessayez")
 	case errors.Is(err, service.ErrConsentRequired):
 		WriteError(w, http.StatusBadRequest, "CONSENT_REQUIRED", "Acceptez les conditions et confirmez avoir 16 ans ou plus")
+	case errors.Is(err, service.ErrUsernameRequired):
+		WriteError(w, http.StatusBadRequest, "USERNAME_REQUIRED", "Choisissez un pseudo")
+	case errors.Is(err, service.ErrUsernameTaken):
+		WriteError(w, http.StatusConflict, "USERNAME_TAKEN", "Ce pseudo est deja pris")
 	case errors.Is(err, service.ErrExternalEmailMissing):
 		WriteError(w, http.StatusBadRequest, "EMAIL_REQUIRED", "Votre compte ne fournit pas d'adresse e-mail")
 	case errors.Is(err, service.ErrExternalEmailInUse):

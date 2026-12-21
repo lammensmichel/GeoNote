@@ -65,6 +65,9 @@
   "consentAge": "Ik ben 16 jaar of ouder",
   "consentTerms": "Ik aanvaard de gebruiksvoorwaarden en het privacybeleid",
   "consentCreate": "Mijn account aanmaken",
+  "consentUsernameHelp": "Zichtbaar voor iedereen. 3 tot 30 letters zonder accent, cijfers of _.",
+  "consentUsernameInvalid": "3 tot 30 letters zonder accent, cijfers of _.",
+  "authErrorUsernameTaken": "Deze gebruikersnaam is al in gebruik. Kies een andere.",
 
   "commonCancel": "Annuleren",
   "commonSoon": "Binnenkort beschikbaar",

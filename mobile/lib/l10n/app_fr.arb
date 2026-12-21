@@ -68,6 +68,10 @@
   "consentAge": "J'ai 16 ans ou plus",
   "consentTerms": "J'accepte les conditions d'utilisation et la politique de confidentialité",
   "consentCreate": "Créer mon compte",
+  "consentUsernameHelp": "Visible par tous. 3 à 30 lettres sans accent, chiffres ou _.",
+  "@consentUsernameHelp": {"description": "Sous le champ pseudo du dialogue de création de compte Google : le pseudo est public, jamais le nom Google."},
+  "consentUsernameInvalid": "3 à 30 lettres sans accent, chiffres ou _.",
+  "authErrorUsernameTaken": "Ce pseudo est déjà pris. Choisissez-en un autre.",
 
   "commonCancel": "Annuler",
   "commonSoon": "Bientôt disponible",
