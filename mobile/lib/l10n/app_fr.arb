@@ -169,5 +169,19 @@
   "deleteNoteTitle": "Supprimer cette note ?",
   "deleteNoteMessage": "Elle disparaîtra de la carte pour tout le monde.",
   "deleteNoteDone": "Note supprimée",
-  "deleteNoteFailed": "La note n'a pas pu être supprimée. Réessayez."
+  "deleteNoteFailed": "La note n'a pas pu être supprimée. Réessayez.",
+  "activityOverline": "30 derniers jours",
+  "activitySubtitle": "Les plus actifs près de chez vous",
+  "activityErrorTitle": "Impossible de charger l'activité",
+  "activityErrorMessage": "Vérifiez votre connexion et réessayez.",
+  "activityEmptyTitle": "Pas encore d'activité près de chez vous",
+  "activityEmptyMessage": "Les personnes qui laissent des notes dans le quartier apparaîtront ici.",
+  "commonRefresh": "Actualiser",
+  "activityScoreHint": "Dans un rayon de 5 km. Score : 10 points par note publiée, 5 points par j'aime reçu.",
+  "activityPosts": "{count, plural, =0{0 note} =1{1 note} other{{count} notes}}",
+  "@activityPosts": {"description": "Nombre de notes publiées par une personne du classement Activité.", "placeholders": {"count": {"type": "int"}}},
+  "activityPoints": "{score} pts",
+  "@activityPoints": {"description": "Score abrégé d'une ligne du classement Activité.", "placeholders": {"score": {"type": "int"}}},
+  "activityRowSemantics": "{rank}. {username}, {stats}, {score} points",
+  "@activityRowSemantics": {"description": "Lecture d'écran d'une ligne du classement Activité ; stats = « 3 notes · 1 j'aime » déjà traduit.", "placeholders": {"rank": {"type": "int"}, "username": {"type": "String"}, "stats": {"type": "String"}, "score": {"type": "int"}}}
 }
