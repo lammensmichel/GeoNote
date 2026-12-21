@@ -11,8 +11,8 @@ Messages publiés par le compte officiel **GeoNote** au lancement, pour que la c
 | `liege.csv` | 29 | 18 | 6 | 5 | FR 24, NL 3, EN 2 |
 | `namur.csv` | 33 | 23 | 8 | 2 | FR 27, NL 4, EN 2 |
 | `gent.csv` | 43 | 27 | 11 | 5 | NL 39, EN 4 |
-| `leuven.csv` | 45 | 27 | 13 | 5 | NL 37, EN 5, FR 3 |
-| **Total** | **225** | **141** | **58** | **26** | |
+| `leuven.csv` | 44 | 27 | 12 | 5 | NL 36, EN 5, FR 3 |
+| **Total** | **224** | **141** | **57** | **26** | |
 
 Gand et Leuven sont ajoutés le 21/12 (voir la section « Gand et Leuven (21/12) »). Ils ne sont pas dans la migration 016 : leur import en production demande une nouvelle migration de données (`seedcontent -emit-sql`, agent dev).
 
@@ -172,3 +172,12 @@ Décision du directeur du 18/12 (#64) : le néerlandais est relu par un sous-age
 
 - Nouvelle migration de données pour Gand et Leuven (016 ne se modifie pas) : agent dev.
 - Les 3 nouveaux points de Gand à une seule source (Tolhuisje, Donkere Poort) peuvent être confirmés sur place par un ambassadeur, sans bloquer l'import.
+
+## Retouches du 21/12 (relecture du directeur sur #99)
+
+- **Mystère des pierres de la bibliothèque de Leuven** : mis dans `a-relever/`. La question et l'accroche donnaient la réponse, et la capsule EN du 4 juillet aussi, à 4 m. L'énigme sera réécrite sur place, autour d'un nom précis gravé dans le mur ; aucune source ne donne un nom vérifiable et son emplacement. La phrase « Look for the American schools… » est retirée de la capsule.
+- **Kotmadam** : le nom de la marraine (une particulière) est retiré.
+- **Gentse Feesten 2027** : du 16 au 25 juillet 2027, d'après la [Stad Gent](https://gentsefeesten.stad.gent/nl/nieuws/noteer-alvast-gentse-feesten-2027-vinden-plaats-van-16-tot-25-juli).
+- **Totem** : la condamnation de Jan Fabre n'est plus citée, car la note n'expire jamais.
+- **Belfort** : patrimoine mondial de l'UNESCO depuis 1999 avec d'autres beffrois belges ; des beffrois français ont été ajoutés en 2005 ([Wikipédia](https://wikiwand.com/EN/Belfries_of_Belgium_and_France), [UNESCO](https://whc.unesco.org/en/list/943/documents)).
+- **Sint-Michielsbrug, non changé** : le directeur propose de demander « ce que tient la statue », mais aucune source ouverte ne le décrit. Le mystère reste tel quel : il faut déjà trouver la statue sur le pont. On le réécrira sur place si besoin.
