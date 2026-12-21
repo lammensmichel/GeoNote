@@ -30,8 +30,9 @@ const cacheControl = "public, max-age=300"
 
 // Register declare les routes du site aupres du routeur (a brancher en GET
 // et en HEAD) :
-// / (redirection selon la langue du navigateur), /fr, /fr/ (idem nl, en) et
-// /assets/*. Le paquet reste sans dependance au routeur.
+// / (redirection selon la langue du navigateur), /fr, /fr/ (idem nl, en),
+// /fr/confidentialite et /fr/conditions (idem nl, en) et /assets/*.
+// Le paquet reste sans dependance au routeur.
 func Register(get func(pattern string, h http.HandlerFunc)) {
 	static, err := fs.Sub(embedded, "static")
 	if err != nil {
@@ -44,6 +45,15 @@ func Register(get func(pattern string, h http.HandlerFunc)) {
 		get("/"+lang+"/", func(w http.ResponseWriter, r *http.Request) {
 			serveFile(w, static, page)
 		})
+		for _, doc := range LegalDocs {
+			html, err := renderLegal(doc, lang)
+			if err != nil {
+				panic(err) // textes embarques : couvert par legal_test.go
+			}
+			get("/"+lang+"/"+doc.Slug, func(w http.ResponseWriter, r *http.Request) {
+				serveBytes(w, "text/html; charset=utf-8", html)
+			})
+		}
 	}
 	get("/assets/*", func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/assets/")
@@ -107,6 +117,10 @@ func serveFile(w http.ResponseWriter, static fs.FS, name string) {
 	if ctype == "" {
 		ctype = "application/octet-stream"
 	}
+	serveBytes(w, ctype, data)
+}
+
+func serveBytes(w http.ResponseWriter, ctype string, data []byte) {
 	h := w.Header()
 	h.Set("Content-Type", ctype)
 	// Remplace la CSP « API JSON » de middleware.SecurityHeaders.
