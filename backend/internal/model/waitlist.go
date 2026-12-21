@@ -8,8 +8,9 @@ import (
 )
 
 // WaitlistPrivacyVersion : version de la politique de confidentialite
-// acceptee avec la case du formulaire (independante des CGU de l'appli).
-const WaitlistPrivacyVersion = "2026-11"
+// acceptee avec la case du formulaire (independante des CGU de l'appli) :
+// texte de /{lang}/confidentialite, partie « Liste d'attente » comprise.
+const WaitlistPrivacyVersion = "2026-12"
 
 // WaitlistLocales : langues du site public.
 var WaitlistLocales = map[string]bool{"fr": true, "nl": true, "en": true}
