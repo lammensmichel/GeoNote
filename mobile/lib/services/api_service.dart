@@ -40,7 +40,6 @@ class ApiService {
         'password': password,
         'accept_terms': acceptTerms,
         'age_confirmed': ageConfirmed,
-        if (username != null) 'username': username,
       }),
     );
     return _parseAuthResponse(response);
@@ -90,6 +89,7 @@ class ApiService {
         'id_token': idToken,
         'accept_terms': acceptTerms,
         'age_confirmed': ageConfirmed,
+        if (username != null) 'username': username,
       }),
     );
     return _parseAuthResponse(response);

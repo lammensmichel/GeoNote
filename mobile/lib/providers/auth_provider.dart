@@ -63,7 +63,6 @@ class AuthProvider extends ChangeNotifier {
         password: password,
         acceptTerms: acceptTerms,
         ageConfirmed: ageConfirmed,
-        username: username,
       );
       await _saveAuth(result.token, result.user);
     } finally {
@@ -110,6 +109,7 @@ class AuthProvider extends ChangeNotifier {
         idToken: idToken,
         acceptTerms: acceptTerms,
         ageConfirmed: ageConfirmed,
+        username: username,
       );
       await _saveAuth(result.token, result.user);
     } finally {
