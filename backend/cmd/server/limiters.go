@@ -16,7 +16,7 @@ const (
 	// Liste d'attente : 10 inscriptions d'affilee par IP (un stand sur un
 	// campus partage souvent une seule IP), puis 1 toutes les 30 s.
 	waitlistRate  = 1.0 / 30
-	waitlistBurst = 10
+	waitlistBurst = 10 // cle IP gardee burst/rate + 1 s ≈ 5 min : dit dans internal/site/legal/waitlist.*.md
 )
 
 // newLimiters construit le limiteur par IP et l'anti-spam de creation de

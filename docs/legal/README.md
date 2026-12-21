@@ -20,17 +20,26 @@ L'appli les affiche dans l'écran « Conditions et confidentialité »
 - le lien sous les cases de consentement (inscription par e-mail et par Google) ;
 - Moi → Réglages → « Conditions et confidentialité ».
 
-La liste d'attente du site (`beta_signups` : e-mail, ville, langue) n'est pas
-décrite dans ces textes ; son consentement a sa propre version
-(`WaitlistPrivacyVersion`). La page de confidentialité du site (#8), pas
-encore écrite, devra ajouter un paragraphe « Liste d'attente » (but,
-conservation jusqu'au lancement, effacement sur demande).
+Le site public (`backend/internal/site`, #8) les sert aussi à
+`/{fr,nl,en}/confidentialite` et `/{fr,nl,en}/conditions`, à partir d'une
+copie dans `backend/internal/site/legal/` (le serveur Vercel ne voit que le
+dossier `backend`). `site/legal_test.go` refuse une copie différente : après
+un changement ici, `cp mobile/assets/legal/*.md backend/internal/site/legal/`.
+
+La liste d'attente du site (`beta_signups` : e-mail, ville, langue, date et
+version de l'accord) n'est pas décrite dans ces textes : la page de
+confidentialité du site y ajoute la partie « Liste d'attente »
+(`backend/internal/site/legal/waitlist.{fr,nl,en}.md` : un seul e-mail le jour
+du lancement, liste effacée après cet envoi, effacement sur demande, clé IP de
+la limite gardée environ 5 minutes, ni cookie ni mesure d'audience). Son
+consentement a sa propre version (`WaitlistPrivacyVersion`, 2026-12 depuis
+cette partie). Promesse à tenir : effacer `beta_signups` après l'e-mail de
+lancement.
 
 Format : Markdown simple seulement (`#`, `##`, `- `, paragraphes). Pas de gras,
-pas de liens : l'écran ne les affiche pas. La page web (#8) pourra reprendre
-les mêmes fichiers.
+pas de liens : ni l'écran ni la page web ne les affichent.
 
-## Ce que les brouillons décrivent (vérifié dans le code le 01/12/2026)
+## Ce que les brouillons décrivent (vérifié dans le code le 18/12/2026)
 
 - Données de compte : `users` (nom d'utilisateur, e-mail, mot de passe haché ou
   identifiant Firebase, date et version du consentement, date de la case 16 ans).
