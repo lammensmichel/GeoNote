@@ -176,7 +176,9 @@ class _Row extends StatelessWidget {
     final stats = '${t.activityPosts(posts)} · ${t.profileNoteLikes(likes)}';
 
     return Semantics(
-      label: t.activityRowSemantics(rank, username, stats, score),
+      // Comma rather than « · » so screen readers pause naturally.
+      label: t.activityRowSemantics(
+          rank, username, '${t.activityPosts(posts)}, ${t.profileNoteLikes(likes)}', score),
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

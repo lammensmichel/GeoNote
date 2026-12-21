@@ -18,7 +18,7 @@ type User struct {
 
 // TermsVersion identifie la version des conditions acceptees a l'inscription.
 // A changer quand les CGU ou la politique de confidentialite changent.
-const TermsVersion = "2026-11"
+const TermsVersion = "2026-12"
 
 // MinimumAge : age minimum pour s'inscrire (RGPD en Belgique : 13 ans, mais
 // GeoNote partage une position ; choix du ticket #4 : 16 ans).
