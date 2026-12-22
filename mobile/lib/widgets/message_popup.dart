@@ -158,6 +158,7 @@ class _MessagePopupState extends State<MessagePopup> {
   Future<void> _addComment() async {
     final content = _commentController.text.trim();
     if (content.isEmpty || _sendingComment) return;
+    final failed = AppLocalizations.of(context).noteCommentSendFailed;
     setState(() => _sendingComment = true);
     try {
       await _api.addComment(m.id, content);
@@ -165,19 +166,20 @@ class _MessagePopupState extends State<MessagePopup> {
       await _loadComments();
       widget.onRefresh?.call();
     } catch (_) {
-      if (mounted) setState(() => _notice = "Le commentaire n'a pas pu être envoyé.");
+      if (mounted) setState(() => _notice = failed);
     } finally {
       if (mounted) setState(() => _sendingComment = false);
     }
   }
 
   Future<void> _deleteComment(String id) async {
+    final failed = AppLocalizations.of(context).noteCommentDeleteFailed;
     try {
       await _api.deleteComment(id);
       await _loadComments();
       widget.onRefresh?.call();
     } catch (_) {
-      if (mounted) setState(() => _notice = "Le commentaire n'a pas pu être supprimé.");
+      if (mounted) setState(() => _notice = failed);
     }
   }
 
@@ -194,7 +196,7 @@ class _MessagePopupState extends State<MessagePopup> {
     final done = await blockUserWithConfirm(
       context,
       comment['user_id'] as String,
-      comment['username'] as String? ?? 'Cette personne',
+      comment['username'] as String? ?? AppLocalizations.of(context).someoneFallback,
     );
     if (done && mounted) {
       await _loadComments();
@@ -212,6 +214,7 @@ class _MessagePopupState extends State<MessagePopup> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final auth = context.watch<AuthProvider>();
     final isOwn = auth.user?.id == m.userId;
     final media = MediaQuery.of(context);
@@ -253,9 +256,9 @@ class _MessagePopupState extends State<MessagePopup> {
                               Text(
                                 [
                                   messageMeta(m),
-                                  if (m.visibility == 'friends') 'amis',
-                                  if (m.visibility == 'private') 'privée',
-                                  if (m.isMystery) '${m.unlocksCount} ouverture${m.unlocksCount > 1 ? 's' : ''}',
+                                  if (m.visibility == 'friends') t.noteMetaFriends,
+                                  if (m.visibility == 'private') t.noteMetaPrivate,
+                                  if (m.isMystery) t.noteOpenings(m.unlocksCount),
                                 ].join(' · '),
                                 style: const TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary),
                               ),
@@ -263,7 +266,7 @@ class _MessagePopupState extends State<MessagePopup> {
                           ),
                         ),
                         PopupMenuButton<String>(
-                          tooltip: "Plus d'options",
+                          tooltip: t.noteMoreOptions,
                           icon: const Icon(Icons.more_horiz, color: GeoNoteTheme.textSecondary),
                           onSelected: (v) {
                             if (v == 'share') Share.share(shareTextFor(m));
@@ -272,13 +275,13 @@ class _MessagePopupState extends State<MessagePopup> {
                             if (v == 'delete') _deleteNote();
                           },
                           itemBuilder: (_) => [
-                            if (canShare(m)) const PopupMenuItem(value: 'share', child: Text('Partager')),
-                            if (!isOwn) const PopupMenuItem(value: 'report', child: Text('Signaler')),
-                            if (!isOwn) PopupMenuItem(value: 'block', child: Text('Bloquer ${m.username}')),
+                            if (canShare(m)) PopupMenuItem(value: 'share', child: Text(t.noteShare)),
+                            if (!isOwn) PopupMenuItem(value: 'report', child: Text(t.noteReport)),
+                            if (!isOwn) PopupMenuItem(value: 'block', child: Text(t.noteBlockUser(m.username))),
                             if (isOwn)
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'delete',
-                                child: Text('Supprimer', style: TextStyle(color: GeoNoteTheme.error)),
+                                child: Text(t.commonDelete, style: const TextStyle(color: GeoNoteTheme.error)),
                               ),
                           ],
                         ),
@@ -323,7 +326,7 @@ class _MessagePopupState extends State<MessagePopup> {
                     _ReactionsBar(emojis: _emojis, reactions: _reactions, onToggle: _toggleReaction),
                     const SizedBox(height: 24),
                     Text(
-                      _comments.isEmpty ? 'Commentaires' : 'Commentaires (${_comments.length})',
+                      _comments.isEmpty ? t.noteComments : t.noteCommentsCount(_comments.length),
                       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: GeoNoteTheme.text),
                     ),
                     const SizedBox(height: 8),
@@ -336,18 +339,18 @@ class _MessagePopupState extends State<MessagePopup> {
                     else if (_commentsError)
                       Row(
                         children: [
-                          const Expanded(
-                            child: Text('Commentaires indisponibles.',
-                                style: TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary)),
+                          Expanded(
+                            child: Text(t.noteCommentsUnavailable,
+                                style: const TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary)),
                           ),
-                          TextButton(onPressed: _loadComments, child: const Text('Réessayer')),
+                          TextButton(onPressed: _loadComments, child: Text(t.commonRetry)),
                         ],
                       )
                     else if (_comments.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
-                        child: Text('Pas encore de commentaire.',
-                            style: TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(t.noteNoComments,
+                            style: const TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary)),
                       )
                     else
                       ..._comments.map((c) => _CommentTile(
@@ -376,7 +379,7 @@ class _MessagePopupState extends State<MessagePopup> {
                         textInputAction: TextInputAction.send,
                         onSubmitted: (_) => _addComment(),
                         decoration: InputDecoration(
-                          hintText: 'Écrire un commentaire…',
+                          hintText: t.noteCommentHint,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           border:
                               OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
@@ -399,7 +402,7 @@ class _MessagePopupState extends State<MessagePopup> {
                                     SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
                           )
                         : IconButton(
-                            tooltip: 'Envoyer le commentaire',
+                            tooltip: t.noteCommentSend,
                             onPressed: _addComment,
                             icon: const Icon(Icons.arrow_upward_rounded),
                             style: IconButton.styleFrom(
@@ -416,7 +419,7 @@ class _MessagePopupState extends State<MessagePopup> {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: TextButton(
                   onPressed: () => showSignInSheet(context, reason: SignInReason.comment),
-                  child: Text(AppLocalizations.of(context).signInTitleComment),
+                  child: Text(t.signInTitleComment),
                 ),
               ),
           ],
@@ -436,6 +439,7 @@ class _LockedBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(color: GeoNoteTheme.background, borderRadius: BorderRadius.circular(16)),
@@ -443,8 +447,8 @@ class _LockedBox extends StatelessWidget {
         children: [
           const Icon(Icons.lock_outline, size: 30, color: GeoNoteTheme.accent),
           const SizedBox(height: 10),
-          const Text('Note mystère',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: GeoNoteTheme.text)),
+          Text(t.noteMysteryTitle,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: GeoNoteTheme.text)),
           if (teaser.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
@@ -456,7 +460,7 @@ class _LockedBox extends StatelessWidget {
           ],
           const SizedBox(height: 4),
           Text(
-            'Approchez-vous à moins de $radius m pour la lire.',
+            t.noteMysteryHowTo(radius),
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary),
           ),
@@ -468,7 +472,7 @@ class _LockedBox extends StatelessWidget {
                 ? const SizedBox(
                     width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                 : const Icon(Icons.lock_open_rounded, size: 18),
-            label: const Text('Ouvrir la note'),
+            label: Text(t.noteMysteryOpen),
           ),
         ],
       ),
@@ -485,6 +489,7 @@ class _ReactionsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -495,7 +500,7 @@ class _ReactionsBar extends StatelessWidget {
         return Semantics(
           button: true,
           selected: reacted,
-          label: 'Réagir $emoji, $count',
+          label: t.noteReact(emoji, count),
           excludeSemantics: true,
           child: Material(
             color: reacted ? GeoNoteTheme.accentSoft : GeoNoteTheme.background,
@@ -549,6 +554,7 @@ class _CommentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final username = comment['username'] as String? ?? '?';
     final content = comment['content'] as String? ?? '';
     final createdAt = DateTime.tryParse(comment['created_at'] as String? ?? '');
@@ -585,19 +591,19 @@ class _CommentTile extends StatelessWidget {
           ),
           if (canDelete)
             IconButton(
-              tooltip: 'Supprimer le commentaire',
+              tooltip: t.noteCommentDelete,
               onPressed: onDelete,
               icon: const Icon(Icons.delete_outline, size: 20, color: GeoNoteTheme.textSecondary),
             )
           else if (onBlock != null)
             PopupMenuButton<String>(
-              tooltip: 'Options du commentaire',
+              tooltip: t.noteCommentOptions,
               icon: const Icon(Icons.more_horiz, size: 20, color: GeoNoteTheme.textSecondary),
               onSelected: (v) {
                 if (v == 'block') onBlock!();
               },
               itemBuilder: (_) => [
-                PopupMenuItem(value: 'block', child: Text('Bloquer $username')),
+                PopupMenuItem(value: 'block', child: Text(t.noteBlockUser(username))),
               ],
             ),
         ],
