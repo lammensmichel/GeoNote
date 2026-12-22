@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../config/theme.dart';
+import '../l10n/app_localizations.dart';
 import '../models/message.dart';
 import '../services/share_link.dart';
 import 'ui.dart';
@@ -33,11 +34,12 @@ class MessageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final m = message;
     final dimmed = m.isLocked || m.isCapsulePending;
     return GnCard(
       onTap: onTap,
-      semanticLabel: 'Note de ${m.username}',
+      semanticLabel: t.noteBy(m.username),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -63,7 +65,7 @@ class MessageCard extends StatelessWidget {
               ),
               if (m.visibility != 'public')
                 Tooltip(
-                  message: m.visibility == 'friends' ? 'Visible par vos amis' : 'Visible par vous seul',
+                  message: m.visibility == 'friends' ? t.noteVisibleFriends : t.noteVisibleMe,
                   child: Icon(
                     m.visibility == 'friends' ? Icons.group_outlined : Icons.lock_outline,
                     size: 18,
@@ -122,14 +124,14 @@ class MessageCard extends StatelessWidget {
               _Counter(
                 icon: Icons.favorite_border_rounded,
                 count: m.likesCount,
-                label: "J'aime",
+                label: t.noteLikes,
                 onTap: onLike,
               ),
               const SizedBox(width: 6),
               _Counter(
                 icon: Icons.chat_bubble_outline_rounded,
                 count: m.commentsCount,
-                label: 'Commentaires',
+                label: t.noteComments,
                 onTap: onTap,
               ),
               const Spacer(),
@@ -157,7 +159,7 @@ class _HashtagChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: onTap != null,
-      label: 'Sujet $tag',
+      label: AppLocalizations.of(context).noteTopic(tag),
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -189,7 +191,7 @@ class _Counter extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: onTap != null,
-      label: '$label : $count',
+      label: AppLocalizations.of(context).noteCounter(label, count),
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -229,8 +231,9 @@ class _MoreMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (onShare == null && onReport == null && onBlock == null && onDelete == null) return const SizedBox.shrink();
+    final t = AppLocalizations.of(context);
     return PopupMenuButton<String>(
-      tooltip: "Plus d'options",
+      tooltip: t.noteMoreOptions,
       icon: const Icon(Icons.more_horiz, color: GeoNoteTheme.textSecondary),
       onSelected: (v) {
         if (v == 'share') onShare?.call();
@@ -239,13 +242,13 @@ class _MoreMenu extends StatelessWidget {
         if (v == 'delete') onDelete?.call();
       },
       itemBuilder: (_) => [
-        if (onShare != null) const PopupMenuItem(value: 'share', child: Text('Partager')),
-        if (onReport != null) const PopupMenuItem(value: 'report', child: Text('Signaler')),
-        if (onBlock != null) PopupMenuItem(value: 'block', child: Text('Bloquer $username')),
+        if (onShare != null) PopupMenuItem(value: 'share', child: Text(t.noteShare)),
+        if (onReport != null) PopupMenuItem(value: 'report', child: Text(t.noteReport)),
+        if (onBlock != null) PopupMenuItem(value: 'block', child: Text(t.noteBlockUser(username))),
         if (onDelete != null)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: 'delete',
-            child: Text('Supprimer', style: TextStyle(color: GeoNoteTheme.error)),
+            child: Text(t.commonDelete, style: const TextStyle(color: GeoNoteTheme.error)),
           ),
       ],
     );
