@@ -193,6 +193,6 @@
   "createChoose": "Kiezen",
   "createOpensOn": "{date} om {time}",
   "createOpenDate": "Openingsdatum",
-  "createOpenTime": "Openingsuur",
+  "createOpenTime": "Tijdstip van opening",
   "createTopic": "Onderwerp"
 }
