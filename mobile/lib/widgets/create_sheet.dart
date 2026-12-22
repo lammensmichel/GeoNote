@@ -73,6 +73,20 @@ class CreateSheet extends StatefulWidget {
   State<CreateSheet> createState() => _CreateSheetState();
 }
 
+/// « 50,8467, 4,3525 » (virgule decimale en francais et en neerlandais),
+/// « 50.8467, 4.3525 » en anglais.
+String coordsLabel(LatLng p, String localeName) {
+  final text = '${p.latitude.toStringAsFixed(4)}, ${p.longitude.toStringAsFixed(4)}';
+  return localeName.startsWith('en') ? text : text.replaceAll('.', ',');
+}
+
+/// Date d'ouverture d'une capsule : « le 24/12/2026 à 14:05 » (meme forme
+/// jour/mois/annee et 24 h dans les 3 langues, comme en Belgique).
+String capsuleOpeningLabel(AppLocalizations t, DateTime d) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return t.createOpensOn('${two(d.day)}/${two(d.month)}/${d.year}', '${two(d.hour)}:${two(d.minute)}');
+}
+
 class _CreateSheetState extends State<CreateSheet> {
   final _controller = TextEditingController();
   final _focus = FocusNode();
@@ -81,24 +95,6 @@ class _CreateSheetState extends State<CreateSheet> {
   DateTime? _scheduledAt;
   bool _submitting = false;
   String? _error;
-
-  static const _visibilityLabels = {
-    'public': 'Tout le monde',
-    'friends': 'Mes amis',
-    'private': 'Moi seulement',
-  };
-
-  static const _typeLabels = {
-    'standard': 'Normale',
-    'mystery': 'Mystère',
-    'capsule': 'Capsule',
-  };
-
-  static const _typeHelp = {
-    'standard': 'Visible 24 h, puis elle disparaît.',
-    'mystery': 'Les autres doivent venir sur place pour la lire.',
-    'capsule': "Cachée jusqu'à la date choisie.",
-  };
 
   @override
   void initState() {
@@ -119,23 +115,21 @@ class _CreateSheetState extends State<CreateSheet> {
   bool get _canPublish => !_submitting && _hasText && !_tooLong && (_messageType != 'capsule' || _scheduledAt != null);
 
   Future<void> _pickDate() async {
+    final t = AppLocalizations.of(context);
     final now = DateTime.now();
     final date = await showDatePicker(
       context: context,
       initialDate: _scheduledAt ?? now.add(const Duration(days: 1)),
       firstDate: now,
       lastDate: now.add(const Duration(days: 365)),
-      helpText: "Date d'ouverture",
-      cancelText: 'Annuler',
-      confirmText: 'OK',
+      // Annuler / OK : textes de Material, deja dans la langue de l'appli.
+      helpText: t.createOpenDate,
     );
     if (date == null || !mounted) return;
     final time = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(_scheduledAt ?? now),
-      helpText: "Heure d'ouverture",
-      cancelText: 'Annuler',
-      confirmText: 'OK',
+      helpText: t.createOpenTime,
     );
     if (time == null || !mounted) return;
     setState(() {
@@ -197,22 +191,36 @@ class _CreateSheetState extends State<CreateSheet> {
     }
   }
 
-  String _formatDate(DateTime d) {
-    String two(int n) => n.toString().padLeft(2, '0');
-    return 'le ${two(d.day)}/${two(d.month)}/${d.year} à ${d.hour} h ${two(d.minute)}';
-  }
-
-  String get _title => switch (_messageType) {
-        'mystery' => 'Note mystère',
-        'capsule' => 'Capsule temporelle',
-        _ => 'Nouvelle note',
-      };
-
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final media = MediaQuery.of(context);
-    final coords = '${widget.position.latitude.toStringAsFixed(4)}, ${widget.position.longitude.toStringAsFixed(4)}'
-        .replaceAll('.', ',');
+    final coords = coordsLabel(widget.position, t.localeName);
+    final title = switch (_messageType) {
+      'mystery' => t.createTitleMystery,
+      'capsule' => t.createTitleCapsule,
+      _ => t.createTitleStandard,
+    };
+    final hint = switch (_messageType) {
+      'mystery' => t.createHintMystery,
+      'capsule' => t.createHintCapsule,
+      _ => t.createHintStandard,
+    };
+    final help = switch (_messageType) {
+      'mystery' => t.createHelpMystery,
+      'capsule' => t.createHelpCapsule,
+      _ => t.createHelpStandard,
+    };
+    final visibilityLabels = {
+      'public': t.createVisibilityPublic,
+      'friends': t.createVisibilityFriends,
+      'private': t.createVisibilityPrivate,
+    };
+    final typeLabels = {
+      'standard': t.createTypeStandard,
+      'mystery': t.createTypeMystery,
+      'capsule': t.createTypeCapsule,
+    };
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -243,13 +251,13 @@ class _CreateSheetState extends State<CreateSheet> {
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w400),
                         ),
-                        child: const Text('Annuler'),
+                        child: Text(t.commonCancel),
                       ),
                       Expanded(
                         child: Semantics(
                           header: true,
                           child: Text(
-                            _title,
+                            title,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 17,
@@ -275,7 +283,7 @@ class _CreateSheetState extends State<CreateSheet> {
                                 height: 16,
                                 child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                               )
-                            : const Text('Publier'),
+                            : Text(t.createPublish),
                       ),
                     ],
                   ),
@@ -288,7 +296,7 @@ class _CreateSheetState extends State<CreateSheet> {
                       children: [
                         const SizedBox(height: 12),
                         Semantics(
-                          label: 'Votre note',
+                          label: t.createNoteLabel,
                           child: TextField(
                             controller: _controller,
                             focusNode: _focus,
@@ -299,11 +307,7 @@ class _CreateSheetState extends State<CreateSheet> {
                             textCapitalization: TextCapitalization.sentences,
                             style: const TextStyle(fontSize: 22, height: 30 / 22, color: GeoNoteTheme.text),
                             decoration: InputDecoration(
-                              hintText: _messageType == 'mystery'
-                                  ? 'Un secret à découvrir sur place…'
-                                  : _messageType == 'capsule'
-                                      ? 'Un message pour plus tard…'
-                                      : "Qu'est-ce qui se passe ici ?",
+                              hintText: hint,
                               hintStyle:
                                   const TextStyle(fontSize: 22, height: 30 / 22, color: GeoNoteTheme.textTertiary),
                               filled: false,
@@ -318,7 +322,7 @@ class _CreateSheetState extends State<CreateSheet> {
                           alignment: Alignment.centerRight,
                           child: Text(
                             '$_bytes / $kMaxNoteBytes',
-                            semanticsLabel: '$_bytes caractères sur $kMaxNoteBytes',
+                            semanticsLabel: t.createLengthSemantics(_bytes, kMaxNoteBytes),
                             style: TextStyle(
                               fontSize: 13,
                               color: _tooLong ? GeoNoteTheme.error : GeoNoteTheme.textTertiary,
@@ -337,33 +341,31 @@ class _CreateSheetState extends State<CreateSheet> {
                               _Row(
                                 icon: Icons.location_on_outlined,
                                 iconColor: GeoNoteTheme.accent,
-                                title: 'Ici',
-                                subtitle: widget.pickedOnMap
-                                    ? 'Point choisi sur la carte · $coords'
-                                    : 'Votre position · $coords',
+                                title: t.createHere,
+                                subtitle: widget.pickedOnMap ? t.createPickedOnMap(coords) : t.createMyPosition(coords),
                               ),
                               const _Separator(),
                               _ChoiceRow(
                                 icon: Icons.public,
-                                title: 'Qui peut la voir',
+                                title: t.createWhoCanSee,
                                 value: _visibility,
-                                labels: _visibilityLabels,
+                                labels: visibilityLabels,
                                 onSelected: (v) => setState(() => _visibility = v),
                               ),
                               const _Separator(),
                               _ChoiceRow(
                                 icon: Icons.auto_awesome_outlined,
-                                title: 'Type de note',
+                                title: t.createNoteType,
                                 value: _messageType,
-                                labels: _typeLabels,
+                                labels: typeLabels,
                                 onSelected: _setType,
                               ),
                               if (_messageType == 'capsule') ...[
                                 const _Separator(),
                                 _Row(
                                   icon: Icons.event_outlined,
-                                  title: 'Ouverture',
-                                  trailing: _scheduledAt != null ? _formatDate(_scheduledAt!) : 'Choisir',
+                                  title: t.createOpening,
+                                  trailing: _scheduledAt != null ? capsuleOpeningLabel(t, _scheduledAt!) : t.createChoose,
                                   onTap: _pickDate,
                                 ),
                               ],
@@ -373,7 +375,7 @@ class _CreateSheetState extends State<CreateSheet> {
                         Padding(
                           padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
                           child: Text(
-                            _typeHelp[_messageType]!,
+                            help,
                             style: const TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary),
                           ),
                         ),
@@ -383,7 +385,7 @@ class _CreateSheetState extends State<CreateSheet> {
                             OutlinedButton.icon(
                               onPressed: _insertHashtag,
                               icon: const Icon(Icons.tag, size: 18),
-                              label: const Text('Sujet'),
+                              label: Text(t.createTopic),
                               style: OutlinedButton.styleFrom(
                                 minimumSize: const Size(0, 44),
                                 padding: const EdgeInsets.symmetric(horizontal: 16),
