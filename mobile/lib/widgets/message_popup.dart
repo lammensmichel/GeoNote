@@ -135,6 +135,7 @@ class _MessagePopupState extends State<MessagePopup> {
         return;
       }
       final result = await _api.unlockMystery(m.id, location.latitude, location.longitude);
+      if (!mounted) return;
       final unlocked = result['unlocked'] as bool? ?? false;
       if (unlocked && result['message'] != null) {
         final msg = result['message'] as Map<String, dynamic>;

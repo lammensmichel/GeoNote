@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
+import '../l10n/app_localizations.dart';
 import '../models/message.dart';
 import '../providers/auth_provider.dart';
 import '../providers/events_provider.dart';
@@ -142,7 +143,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       });
       _mapController.move(location, 15);
     } else if (_myLocation == null && !stayOnShared) {
-      showToast(context, 'Position indisponible : la carte est centrée sur Bruxelles.');
+      showToast(context, AppLocalizations.of(context).mapLocationUnavailable);
     }
     final first = _firstLoad;
     _firstLoad = false;
@@ -163,7 +164,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     } catch (_) {
       if (!mounted) return;
       _backToMyLocation();
-      showToast(context, "La note n'a pas pu être chargée. Vérifiez votre connexion.");
+      showToast(context, AppLocalizations.of(context).mapSharedNoteFailed);
       return;
     }
     if (!mounted) return;
@@ -231,7 +232,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   void _toggleHeatmap() {
     setState(() => _showHeatmap = !_showHeatmap);
     if (_showHeatmap) _loadHeatmap();
-    showToast(context, _showHeatmap ? "Zones d'activité affichées" : "Zones d'activité masquées");
+    final t = AppLocalizations.of(context);
+    showToast(context, _showHeatmap ? t.mapActivityShown : t.mapActivityHidden);
   }
 
   /// Smart reload: only if moved > 100m AND at least 5s since last load.
@@ -277,6 +279,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       showSignInSheet(context, reason: SignInReason.like);
       return;
     }
+    final failed = AppLocalizations.of(context).mapLikeFailed;
     setState(() => _liking = true);
     try {
       final data = await context.read<MessagesProvider>().toggleLikeAndReturn(m.id);
@@ -291,13 +294,14 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         }
       });
     } catch (_) {
-      if (mounted) showToast(context, "Le j'aime n'a pas pu être enregistré.");
+      if (mounted) showToast(context, failed);
     } finally {
       if (mounted) setState(() => _liking = false);
     }
   }
 
   void _showEventSheet(GeoEvent event) {
+    final t = AppLocalizations.of(context);
     showGnSheet<void>(
       context,
       builder: (_) => SheetContainer(
@@ -320,10 +324,10 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Ça bouge ici',
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: GeoNoteTheme.text)),
+                      Text(t.mapEventTitle,
+                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: GeoNoteTheme.text)),
                       Text(
-                        event.subtitle == 'En cours' ? 'En ce moment' : 'Dernière note ${event.subtitle}',
+                        eventLastNote(t, event.lastMessageAt, DateTime.now()),
                         style: const TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary),
                       ),
                     ],
@@ -333,7 +337,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 16),
             Text(
-              '${event.messageCount} notes de ${event.userCount} personne${event.userCount > 1 ? 's' : ''} dans les 2 dernières heures.',
+              t.mapEventSummary(t.activityPosts(event.messageCount), t.mapEventPeople(event.userCount)),
               style: const TextStyle(fontSize: 16, color: GeoNoteTheme.text),
             ),
             if (event.topHashtags.isNotEmpty) ...[
@@ -341,7 +345,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               Wrap(
                 spacing: 10,
                 children: event.topHashtags
-                    .map((t) => Text('#$t',
+                    .map((tag) => Text('#$tag',
                         style:
                             const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: GeoNoteTheme.accentText)))
                     .toList(),
@@ -366,6 +370,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final eventsProvider = context.watch<EventsProvider>();
     final messages = _visible(notes.messages);
     final topInset = MediaQuery.of(context).padding.top;
+    final t = AppLocalizations.of(context);
 
     final markers = messages
         .map((msg) => Marker(
@@ -453,7 +458,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   size: const Size(48, 48),
                   markers: [...markers, ...eventMarkers],
                   builder: (context, clusterMarkers) => Semantics(
-                    label: '${clusterMarkers.length} notes ici, toucher pour zoomer',
+                    label: t.mapCluster(t.activityPosts(clusterMarkers.length)),
                     button: true,
                     excludeSemantics: true,
                     child: Container(
@@ -495,7 +500,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                             _hashtag = tag;
                             _selected = null;
                           }),
-                          onUserSelected: (_, username) => showToast(context, 'Profil de $username'),
+                          onUserSelected: (_, username) => showToast(context, t.mapUserProfile(username)),
                           onClear: () => setState(() => _hashtag = null),
                         ),
                       ),
@@ -504,7 +509,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                         children: [
                           RoundIconButton(
                             icon: Icons.near_me_rounded,
-                            tooltip: 'Ma position',
+                            tooltip: t.mapMyLocation,
                             iconColor: GeoNoteTheme.accent,
                             size: 48,
                             shadow: true,
@@ -513,7 +518,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                           const SizedBox(height: 10),
                           RoundIconButton(
                             icon: _showHeatmap ? Icons.layers : Icons.layers_outlined,
-                            tooltip: _showHeatmap ? "Masquer les zones d'activité" : "Afficher les zones d'activité",
+                            tooltip: _showHeatmap ? t.mapHideActivity : t.mapShowActivity,
                             iconColor: _showHeatmap ? GeoNoteTheme.accent : GeoNoteTheme.text,
                             size: 48,
                             shadow: true,
@@ -585,6 +590,14 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   }
 }
 
+/// « Dernière note il y a 12 min » d'un lieu anime (fiche « Ça bouge ici »).
+String eventLastNote(AppLocalizations t, DateTime lastMessageAt, DateTime now) {
+  final ago = now.difference(lastMessageAt);
+  if (ago.inMinutes < 5) return t.mapEventNow;
+  if (ago.inMinutes < 60) return t.mapEventMinutesAgo(ago.inMinutes);
+  return t.mapEventHoursAgo(ago.inHours);
+}
+
 /// Bulle d'une note sur la carte : initiale + debut du texte.
 class _NotePin extends StatelessWidget {
   final Message message;
@@ -596,13 +609,14 @@ class _NotePin extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = message;
+    final t = AppLocalizations.of(context);
     final text = m.isLocked
-        ? 'Note mystère'
+        ? t.noteMysteryTitle
         : m.isCapsulePending
-            ? 'Capsule · ${m.capsuleCountdown}'
+            ? t.mapCapsulePin(m.capsuleCountdown)
             : m.content.replaceAll('\n', ' ');
     return _Bubble(
-      semanticLabel: 'Note de ${m.username} : $text',
+      semanticLabel: t.mapPinSemantics(m.username, text),
       onTap: onTap,
       selected: selected,
       leading: m.isLocked || m.isCapsulePending
@@ -626,11 +640,13 @@ class _EventPin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final notes = t.activityPosts(event.messageCount);
     final text = event.topHashtags.isNotEmpty
         ? '#${event.topHashtags.first} · ${event.messageCount}'
-        : 'Ça bouge · ${event.messageCount} notes';
+        : t.mapEventPin(notes);
     return _Bubble(
-      semanticLabel: 'Ça bouge ici : ${event.messageCount} notes',
+      semanticLabel: t.mapEventSemantics(notes),
       onTap: onTap,
       leading: Container(
         width: 26,
@@ -715,7 +731,7 @@ class _MyLocationDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Vous êtes ici',
+      label: AppLocalizations.of(context).mapYouAreHere,
       image: true,
       child: Center(
         child: Container(
@@ -753,6 +769,8 @@ class _SelectedNoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = message;
+    final t = AppLocalizations.of(context);
+    final likesText = t.profileNoteLikes(likes);
     return Dismissible(
       key: ValueKey(m.id),
       direction: DismissDirection.down,
@@ -797,10 +815,10 @@ class _SelectedNoteCard extends StatelessWidget {
                       ),
                       Semantics(
                         button: true,
-                        label: liked == true ? "Je n'aime plus, $likes j'aime" : "J'aime, $likes j'aime",
+                        label: liked == true ? t.mapUnlikeSemantics(likesText) : t.mapLikeSemantics(likesText),
                         excludeSemantics: true,
                         child: Tooltip(
-                          message: "J'aime",
+                          message: t.mapLike,
                           child: Material(
                             color: GeoNoteTheme.accentSoft,
                             shape: const CircleBorder(),
@@ -835,7 +853,7 @@ class _SelectedNoteCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    "$likes j'aime · ${m.commentsCount} commentaire${m.commentsCount > 1 ? 's' : ''} · Voir la note",
+                    t.mapCardStats(likesText, t.noteCommentCount(m.commentsCount)),
                     style: const TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary),
                   ),
                 ],
@@ -864,7 +882,7 @@ class _FilterChip extends StatelessWidget {
         onTap: onClear,
         child: Semantics(
           button: true,
-          label: 'Filtre $label, toucher pour retirer',
+          label: AppLocalizations.of(context).mapFilterSemantics(label),
           excludeSemantics: true,
           child: Container(
             height: 44,
@@ -890,6 +908,7 @@ class _ErrorPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     return Material(
       color: GeoNoteTheme.surface,
       shape: const StadiumBorder(),
@@ -897,18 +916,18 @@ class _ErrorPill extends StatelessWidget {
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onRetry,
-        child: const SizedBox(
+        child: SizedBox(
           height: 44,
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.cloud_off_rounded, size: 18, color: GeoNoteTheme.textSecondary),
-                SizedBox(width: 8),
-                Text('Notes indisponibles · ', style: TextStyle(fontSize: 14, color: GeoNoteTheme.text)),
-                Text('Réessayer',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: GeoNoteTheme.accentText)),
+                const Icon(Icons.cloud_off_rounded, size: 18, color: GeoNoteTheme.textSecondary),
+                const SizedBox(width: 8),
+                Text(t.mapNotesUnavailable, style: const TextStyle(fontSize: 14, color: GeoNoteTheme.text)),
+                Text(t.commonRetry,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: GeoNoteTheme.accentText)),
               ],
             ),
           ),
