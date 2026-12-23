@@ -47,7 +47,7 @@ void main() {
     expect(timeAgo(nl, now, now: now), 'zojuist');
     expect(timeAgo(nl, now.subtract(const Duration(minutes: 12)), now: now), '12 min geleden');
     expect(timeAgo(nl, now.subtract(const Duration(hours: 2)), now: now), '2 u geleden');
-    expect(timeAgo(nl, DateTime(2026, 11, 2), now: now), 'op 2 nov.');
+    expect(timeAgo(nl, DateTime(2026, 11, 2), now: now), 'op 2 nov');
     expect(timeAgo(en, now, now: now), 'just now');
     expect(timeAgo(en, now.subtract(const Duration(days: 3)), now: now), '3d ago');
     expect(timeAgo(en, DateTime(2026, 11, 2), now: now), 'on Nov 2');
