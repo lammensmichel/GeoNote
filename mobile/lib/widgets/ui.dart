@@ -355,59 +355,66 @@ void showSoon(BuildContext context) => showToast(context, AppLocalizations.of(co
 
 // ---- Textes ----
 
-const _months = [
-  'janvier',
-  'février',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'août',
-  'septembre',
-  'octobre',
-  'novembre',
-  'décembre',
-];
-
-/// « à l'instant », « il y a 12 min », « il y a 2 h », « il y a 3 j », « le 12/11 ».
-String timeAgo(DateTime date, {DateTime? now}) {
+/// « à l'instant », « il y a 12 min », « il y a 2 h », « il y a 3 j », « le 12/11 »
+/// (NL « 12 min geleden », EN « 12 min ago »).
+String timeAgo(AppLocalizations t, DateTime date, {DateTime? now}) {
   final diff = (now ?? DateTime.now()).difference(date);
-  if (diff.inMinutes < 1) return "à l'instant";
-  if (diff.inMinutes < 60) return 'il y a ${diff.inMinutes} min';
-  if (diff.inHours < 24) return 'il y a ${diff.inHours} h';
-  if (diff.inDays < 7) return 'il y a ${diff.inDays} j';
-  return 'le ${DateFormat('dd/MM').format(date)}';
+  if (diff.inMinutes < 1) return t.timeJustNow;
+  if (diff.inMinutes < 60) return t.timeMinutesAgo(diff.inMinutes);
+  if (diff.inHours < 24) return t.timeHoursAgo(diff.inHours);
+  if (diff.inDays < 7) return t.timeDaysAgo(diff.inDays);
+  return t.timeOnDate(DateFormat('dd/MM').format(date));
 }
 
-/// « à 80 m », « à 1,2 km ».
-String distanceLabel(double meters) {
-  if (meters < 1000) return 'à ${meters.round()} m';
-  return 'à ${(meters / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
+/// « à 80 m », « à 1,2 km » (EN « 1.2 km away »).
+String distanceLabel(AppLocalizations t, double meters) {
+  if (meters < 1000) return t.distanceAway('${meters.round()} m');
+  final km = NumberFormat('0.0', t.localeName).format(meters / 1000);
+  return t.distanceAway('$km km');
 }
 
-/// « novembre 2026 ».
-String monthYear(DateTime date) => '${_months[date.month - 1]} ${date.year}';
+/// « novembre 2026 » (NL « november 2026 », EN « November 2026 »). Les noms
+/// de mois viennent d'intl, charges par flutter_localizations au demarrage.
+String monthYear(AppLocalizations t, DateTime date) => DateFormat.yMMMM(t.localeName).format(date);
 
-/// Ligne d'infos d'une note : « à 80 m · il y a 12 min · expire dans 5 h ».
-String messageMeta(Message m) {
+/// Duree courte : « 3j 4h », « 2h 5min », « 12min » (NL « 3d 4u », EN « 3d 4h »).
+String shortDuration(AppLocalizations t, Duration d) {
+  if (d.inDays > 0) return t.durationDaysHours(d.inDays, d.inHours % 24);
+  if (d.inHours > 0) return t.durationHoursMinutes(d.inHours, d.inMinutes % 60);
+  return t.durationMinutes(d.inMinutes);
+}
+
+/// Temps avant l'ouverture d'une capsule, « ouverte » si l'heure est passee.
+String capsuleCountdown(AppLocalizations t, Message m, {DateTime? now}) {
+  if (m.scheduledAt == null) return '';
+  final left = m.scheduledAt!.difference(now ?? DateTime.now());
+  if (left.isNegative) return t.capsuleOpened;
+  return shortDuration(t, left);
+}
+
+/// Ligne d'infos d'une note : « à 80 m · il y a 12 min · expire dans 5h ».
+String messageMeta(AppLocalizations t, Message m, {DateTime? now}) {
+  final at = now ?? DateTime.now();
+  final left = m.expiresAt?.difference(at);
+  final pending = m.isCapsule && m.scheduledAt != null && at.isBefore(m.scheduledAt!);
   final parts = <String>[
-    if (m.distanceMeters != null) distanceLabel(m.distanceMeters!),
-    timeAgo(m.createdAt),
-    if (m.isMystery) 'mystère',
-    if (m.isCapsulePending) 'capsule, ouverture dans ${m.capsuleCountdown}',
-    if (m.isCapsule && !m.isCapsulePending) 'capsule',
-    if (!m.isMystery && !m.isCapsule && m.isEphemeral && m.timeRemaining != 'Expire') 'expire dans ${m.timeRemaining}',
+    if (m.distanceMeters != null) distanceLabel(t, m.distanceMeters!),
+    timeAgo(t, m.createdAt, now: at),
+    if (m.isMystery) t.metaMystery,
+    if (pending) t.metaCapsuleOpensIn(capsuleCountdown(t, m, now: at)),
+    if (m.isCapsule && !pending) t.metaCapsule,
+    if (!m.isMystery && !m.isCapsule && left != null && !left.isNegative)
+      t.metaExpiresIn(left.inHours > 0 ? t.durationHours(left.inHours) : t.durationMinutes(left.inMinutes)),
   ];
   return parts.join(' · ');
 }
 
 /// Texte affichable d'une note (mystere verrouille, capsule pas encore ouverte).
-String messagePreview(Message m) {
+String messagePreview(AppLocalizations t, Message m) {
   if (m.isLocked) {
-    return m.teaser.isNotEmpty ? m.teaser : 'Note mystère : approchez-vous pour la lire';
+    return m.teaser.isNotEmpty ? m.teaser : t.previewMysteryLocked;
   }
-  if (m.isCapsulePending) return 'Capsule temporelle, ouverture dans ${m.capsuleCountdown}';
+  if (m.isCapsulePending) return t.previewCapsulePending(capsuleCountdown(t, m));
   return m.content;
 }
 
@@ -418,7 +425,7 @@ class OfficialBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Compte officiel GeoNote',
+      label: AppLocalizations.of(context).officialBadgeSemantics,
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
