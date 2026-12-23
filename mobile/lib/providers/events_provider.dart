@@ -34,18 +34,6 @@ class GeoEvent {
                 .toList() ??
             [],
       );
-
-  String get label {
-    if (topHashtags.isNotEmpty) return '#${topHashtags.first}';
-    return '$messageCount posts';
-  }
-
-  String get subtitle {
-    final ago = DateTime.now().difference(lastMessageAt);
-    if (ago.inMinutes < 5) return 'En cours';
-    if (ago.inMinutes < 60) return 'il y a ${ago.inMinutes}min';
-    return 'il y a ${ago.inHours}h';
-  }
 }
 
 class EventsProvider extends ChangeNotifier {
