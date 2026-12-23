@@ -355,15 +355,16 @@ void showSoon(BuildContext context) => showToast(context, AppLocalizations.of(co
 
 // ---- Textes ----
 
-/// « à l'instant », « il y a 12 min », « il y a 2 h », « il y a 3 j », « le 12/11 »
-/// (NL « 12 min geleden », EN « 12 min ago »).
+/// « à l'instant », « il y a 12 min », « il y a 2 h », « il y a 3 j », « le 2 nov. »
+/// (NL « 12 min geleden », EN « 12 min ago », « on Nov 2 » : mois en lettres,
+/// pour qu'un 02/11 ne se lise pas 11 février en anglais).
 String timeAgo(AppLocalizations t, DateTime date, {DateTime? now}) {
   final diff = (now ?? DateTime.now()).difference(date);
   if (diff.inMinutes < 1) return t.timeJustNow;
   if (diff.inMinutes < 60) return t.timeMinutesAgo(diff.inMinutes);
   if (diff.inHours < 24) return t.timeHoursAgo(diff.inHours);
   if (diff.inDays < 7) return t.timeDaysAgo(diff.inDays);
-  return t.timeOnDate(DateFormat('dd/MM').format(date));
+  return t.timeOnDate(DateFormat.MMMd(t.localeName).format(date));
 }
 
 /// « à 80 m », « à 1,2 km » (EN « 1.2 km away »).
@@ -410,11 +411,15 @@ String messageMeta(AppLocalizations t, Message m, {DateTime? now}) {
 }
 
 /// Texte affichable d'une note (mystere verrouille, capsule pas encore ouverte).
-String messagePreview(AppLocalizations t, Message m) {
+String messagePreview(AppLocalizations t, Message m, {DateTime? now}) {
   if (m.isLocked) {
     return m.teaser.isNotEmpty ? m.teaser : t.previewMysteryLocked;
   }
-  if (m.isCapsulePending) return t.previewCapsulePending(capsuleCountdown(t, m));
+  // Une seule heure pour le test et le compte a rebours (jamais « ouverture dans ouverte »).
+  final at = now ?? DateTime.now();
+  if (m.isCapsule && m.scheduledAt != null && at.isBefore(m.scheduledAt!)) {
+    return t.previewCapsulePending(capsuleCountdown(t, m, now: at));
+  }
   return m.content;
 }
 

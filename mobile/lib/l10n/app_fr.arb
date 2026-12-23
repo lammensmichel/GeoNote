@@ -339,7 +339,7 @@
   "timeDaysAgo": "il y a {days} j",
   "@timeDaysAgo": {"description": "Moins d'une semaine ; j = jours, abrégé.", "placeholders": {"days": {"type": "int"}}},
   "timeOnDate": "le {date}",
-  "@timeOnDate": {"description": "Note de plus d'une semaine ; date = 02/11 (jour/mois).", "placeholders": {"date": {"type": "String"}}},
+  "@timeOnDate": {"description": "Note de plus d'une semaine ; date = jour et mois abrégé, déjà formaté (« 2 nov. »).", "placeholders": {"date": {"type": "String"}}},
   "distanceAway": "à {distance}",
   "@distanceAway": {"description": "Distance d'une note ; distance = « 80 m » ou « 1,2 km », déjà formaté.", "placeholders": {"distance": {"type": "String"}}},
   "durationDaysHours": "{days}j {hours}h",

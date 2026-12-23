@@ -40,17 +40,17 @@ void main() {
     expect(timeAgo(fr, now.subtract(const Duration(minutes: 12)), now: now), 'il y a 12 min');
     expect(timeAgo(fr, now.subtract(const Duration(hours: 2)), now: now), 'il y a 2 h');
     expect(timeAgo(fr, now.subtract(const Duration(days: 3)), now: now), 'il y a 3 j');
-    expect(timeAgo(fr, DateTime(2026, 11, 2), now: now), 'le 02/11');
+    expect(timeAgo(fr, DateTime(2026, 11, 2), now: now), 'le 2 nov.');
   });
 
   test('timeAgo en néerlandais et en anglais', () {
     expect(timeAgo(nl, now, now: now), 'zojuist');
     expect(timeAgo(nl, now.subtract(const Duration(minutes: 12)), now: now), '12 min geleden');
     expect(timeAgo(nl, now.subtract(const Duration(hours: 2)), now: now), '2 u geleden');
-    expect(timeAgo(nl, DateTime(2026, 11, 2), now: now), 'op 02/11');
+    expect(timeAgo(nl, DateTime(2026, 11, 2), now: now), 'op 2 nov.');
     expect(timeAgo(en, now, now: now), 'just now');
-    expect(timeAgo(en, now.subtract(const Duration(days: 3)), now: now), '3 d ago');
-    expect(timeAgo(en, DateTime(2026, 11, 2), now: now), 'on 02/11');
+    expect(timeAgo(en, now.subtract(const Duration(days: 3)), now: now), '3d ago');
+    expect(timeAgo(en, DateTime(2026, 11, 2), now: now), 'on Nov 2');
   });
 
   test('distanceLabel', () {
@@ -118,7 +118,8 @@ void main() {
     );
     expect(messagePreview(nl, locked), 'Mysterienotitie: kom dichterbij om ze te lezen');
     expect(messagePreview(en, locked), 'Mystery note: get closer to read it');
-    final capsule = note(type: 'capsule', scheduledAt: DateTime.now().add(const Duration(days: 2, hours: 1, minutes: 30)));
-    expect(messagePreview(en, capsule), startsWith('Time capsule, opens in 2d '));
+    final capsule = note(type: 'capsule', scheduledAt: now.add(const Duration(days: 2, hours: 1, minutes: 30)));
+    expect(messagePreview(en, capsule, now: now), 'Time capsule, opens in 2d 1h');
+    expect(messagePreview(fr, capsule, now: now.add(const Duration(days: 3))), 'Bonjour');
   });
 }
