@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geonote/l10n/app_localizations.dart';
 import 'package:geonote/models/message.dart';
 import 'package:geonote/widgets/message_card.dart';
 import 'package:geonote/widgets/ui.dart';
@@ -40,9 +41,10 @@ void main() {
   });
 
   test('messagePreview', () {
-    expect(messagePreview(_note(type: 'mystery', content: '???')), 'Note mystère : approchez-vous pour la lire');
-    expect(messagePreview(_note(type: 'mystery', content: '???', teaser: 'Indice')), 'Indice');
+    final fr = lookupAppLocalizations(const Locale('fr'));
+    expect(messagePreview(fr, _note(type: 'mystery', content: '???')), 'Note mystère : approchez-vous pour la lire');
+    expect(messagePreview(fr, _note(type: 'mystery', content: '???', teaser: 'Indice')), 'Indice');
     // Une fois ouvert, on montre le vrai texte, pas l'accroche.
-    expect(messagePreview(_note(type: 'mystery', content: 'Le secret', teaser: 'Indice')), 'Le secret');
+    expect(messagePreview(fr, _note(type: 'mystery', content: 'Le secret', teaser: 'Indice')), 'Le secret');
   });
 }
