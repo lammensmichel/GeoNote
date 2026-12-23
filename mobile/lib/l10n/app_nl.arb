@@ -235,7 +235,7 @@
   "blockedListEmpty": "Je hebt niemand geblokkeerd.",
   "blockedListHelp": "Je ziet hun notities en reacties niet, en zij zien die van jou niet.",
 
-  "mapLocationUnavailable": "Locatie niet beschikbaar: de kaart staat op Brussel.",
+  "mapLocationUnavailable": "Locatie niet beschikbaar: de kaart is gecentreerd op Brussel.",
   "mapSharedNoteFailed": "De notitie kon niet worden geladen. Controleer je verbinding.",
   "mapActivityShown": "Activiteitszones getoond",
   "mapActivityHidden": "Activiteitszones verborgen",
@@ -244,7 +244,7 @@
   "mapMyLocation": "Mijn locatie",
   "mapYouAreHere": "Je bent hier",
   "mapLikeFailed": "De like kon niet worden opgeslagen.",
-  "mapLike": "Leuk",
+  "mapLike": "Leuk vinden",
   "mapLikeSemantics": "Leuk vinden, {likes}",
   "mapUnlikeSemantics": "Niet meer leuk vinden, {likes}",
   "mapCardStats": "{likes} · {comments} · Notitie bekijken",

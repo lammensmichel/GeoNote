@@ -235,7 +235,7 @@
   "blockedListEmpty": "You haven't blocked anyone.",
   "blockedListHelp": "You don't see their notes or comments, and they don't see yours.",
 
-  "mapLocationUnavailable": "Location unavailable: the map is centred on Brussels.",
+  "mapLocationUnavailable": "Location unavailable: the map is centered on Brussels.",
   "mapSharedNoteFailed": "The note couldn't be loaded. Check your connection.",
   "mapActivityShown": "Activity areas shown",
   "mapActivityHidden": "Activity areas hidden",
