@@ -256,7 +256,7 @@ class _MessagePopupState extends State<MessagePopup> {
                                       fontSize: 16, fontWeight: FontWeight.w600, color: GeoNoteTheme.text)),
                               Text(
                                 [
-                                  messageMeta(m),
+                                  messageMeta(t, m),
                                   if (m.visibility == 'friends') t.noteMetaFriends,
                                   if (m.visibility == 'private') t.noteMetaPrivate,
                                   if (m.isMystery) t.noteOpenings(m.unlocksCount),
@@ -298,7 +298,7 @@ class _MessagePopupState extends State<MessagePopup> {
                       )
                     else
                       Text(
-                        _unlockedContent ?? messagePreview(m),
+                        _unlockedContent ?? messagePreview(t, m),
                         style: TextStyle(
                           fontSize: 20,
                           height: 28 / 20,
@@ -579,7 +579,7 @@ class _CommentTile extends StatelessWidget {
                     ),
                     if (createdAt != null)
                       TextSpan(
-                        text: '  ${timeAgo(createdAt)}',
+                        text: '  ${timeAgo(t, createdAt)}',
                         style: const TextStyle(color: GeoNoteTheme.textSecondary, fontSize: 13),
                       ),
                   ]),

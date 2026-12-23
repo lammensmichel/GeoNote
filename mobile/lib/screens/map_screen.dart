@@ -613,7 +613,7 @@ class _NotePin extends StatelessWidget {
     final text = m.isLocked
         ? t.noteMysteryTitle
         : m.isCapsulePending
-            ? t.mapCapsulePin(m.capsuleCountdown)
+            ? t.mapCapsulePin(capsuleCountdown(t, m))
             : m.content.replaceAll('\n', ' ');
     return _Bubble(
       semanticLabel: t.mapPinSemantics(m.username, text),
@@ -805,7 +805,7 @@ class _SelectedNoteCard extends StatelessWidget {
                                 style: const TextStyle(
                                     fontSize: 15, fontWeight: FontWeight.w600, color: GeoNoteTheme.text)),
                             Text(
-                              messageMeta(m),
+                              messageMeta(t, m),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary),
@@ -842,7 +842,7 @@ class _SelectedNoteCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    messagePreview(m),
+                    messagePreview(t, m),
                     maxLines: 4,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

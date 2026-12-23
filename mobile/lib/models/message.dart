@@ -104,25 +104,8 @@ class Message {
   bool get isEphemeral => expiresAt != null;
   bool get isLocked => isMystery && content == '???';
 
-  String get timeRemaining {
-    if (expiresAt == null) return '';
-    final diff = expiresAt!.difference(DateTime.now());
-    if (diff.isNegative) return 'Expire';
-    if (diff.inHours > 0) return '${diff.inHours}h';
-    return '${diff.inMinutes}min';
-  }
-
   bool get isCapsuleRevealed => isCapsule && scheduledAt != null && DateTime.now().isAfter(scheduledAt!);
   bool get isCapsulePending => isCapsule && scheduledAt != null && DateTime.now().isBefore(scheduledAt!);
-
-  String get capsuleCountdown {
-    if (scheduledAt == null) return '';
-    final diff = scheduledAt!.difference(DateTime.now());
-    if (diff.isNegative) return 'Revele !';
-    if (diff.inDays > 0) return '${diff.inDays}j ${diff.inHours % 24}h';
-    if (diff.inHours > 0) return '${diff.inHours}h ${diff.inMinutes % 60}min';
-    return '${diff.inMinutes}min';
-  }
 
   String get distanceFormatted {
     if (distanceMeters == null) return '';

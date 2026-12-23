@@ -56,7 +56,7 @@ class MessageCard extends StatelessWidget {
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: GeoNoteTheme.text),
                     ),
                     Text(
-                      messageMeta(m),
+                      messageMeta(t, m),
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary),
                     ),
@@ -84,7 +84,7 @@ class MessageCard extends StatelessWidget {
               ],
               Expanded(
                 child: Text(
-                  messagePreview(m),
+                  messagePreview(t, m),
                   style: TextStyle(
                     fontSize: 16,
                     height: 22 / 16,
