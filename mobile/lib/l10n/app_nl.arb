@@ -273,7 +273,7 @@
   "durationHoursMinutes": "{hours}u {minutes}min",
   "durationHours": "{hours}u",
   "durationMinutes": "{minutes}min",
-  "capsuleOpened": "open",
+  "capsuleOpened": "geopend",
   "metaMystery": "mysterie",
   "metaCapsule": "capsule",
   "metaCapsuleOpensIn": "capsule, opent over {time}",
