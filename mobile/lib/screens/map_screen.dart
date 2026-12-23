@@ -345,7 +345,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               Wrap(
                 spacing: 10,
                 children: event.topHashtags
-                    .map((t) => Text('#$t',
+                    .map((tag) => Text('#$tag',
                         style:
                             const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: GeoNoteTheme.accentText)))
                     .toList(),
