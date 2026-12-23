@@ -430,7 +430,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                t.profileMemberSince(monthYear(user.createdAt)),
+                t.profileMemberSince(monthYear(t, user.createdAt)),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 15, color: GeoNoteTheme.textSecondary),
               ),
@@ -534,6 +534,7 @@ class _MyNoteRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = message;
+    final t = AppLocalizations.of(context);
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -566,7 +567,7 @@ class _MyNoteRow extends StatelessWidget {
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: GeoNoteTheme.text),
                   ),
                   Text(
-                    '${timeAgo(m.createdAt)} · ${AppLocalizations.of(context).profileNoteLikes(m.likesCount)}',
+                    '${timeAgo(t, m.createdAt)} · ${t.profileNoteLikes(m.likesCount)}',
                     style: const TextStyle(fontSize: 13, color: GeoNoteTheme.textSecondary),
                   ),
                 ],
