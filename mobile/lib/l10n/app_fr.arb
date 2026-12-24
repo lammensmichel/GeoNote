@@ -373,7 +373,7 @@
   "@feedTitle": {"description": "Titre de l'onglet Autour."},
   "feedSortNearest": "Les plus proches",
   "@feedSortNearest": {"description": "Tri des notes de l'onglet Autour."},
-  "feedSortRecent": "Récents",
+  "feedSortRecent": "Récentes",
   "@feedSortRecent": {"description": "Tri de l'onglet Autour : les plus récentes d'abord."},
   "feedSortPopular": "Populaires",
   "@feedSortPopular": {"description": "Tri de l'onglet Autour : les plus aimées d'abord."},
