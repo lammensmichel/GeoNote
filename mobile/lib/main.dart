@@ -65,7 +65,8 @@ class GeoNoteApp extends StatelessWidget {
           supportedLocales: AppLocalizations.supportedLocales,
           localeListResolutionCallback: (preferred, _) => resolveAppLocale(preferred),
           // `<html lang>` de l'appli web suit la langue affichee (#3).
-          builder: (context, child) => DocumentLanguage(child: child ?? const SizedBox.shrink()),
+          builder: (context, child) =>
+              DocumentLanguage(child: child ?? const SizedBox.shrink()),
           home: const _AuthGate(),
         ),
       ),
