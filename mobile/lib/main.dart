@@ -13,6 +13,7 @@ import 'providers/messages_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'services/share_link.dart';
+import 'widgets/document_language.dart';
 import 'widgets/ui.dart';
 
 Future<void> main() async {
@@ -63,6 +64,8 @@ class GeoNoteApp extends StatelessWidget {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           localeListResolutionCallback: (preferred, _) => resolveAppLocale(preferred),
+          // `<html lang>` de l'appli web suit la langue affichee (#3).
+          builder: (context, child) => DocumentLanguage(child: child ?? const SizedBox.shrink()),
           home: const _AuthGate(),
         ),
       ),
