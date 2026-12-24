@@ -1,3 +1,4 @@
+import '../l10n/app_localizations.dart';
 import '../models/message.dart';
 
 /// Adresse de l'appli web dans les liens partages, choisie au build :
@@ -35,15 +36,12 @@ bool canShare(Message m) => m.visibility == 'public' && !m.isCapsulePending;
 
 /// Texte partage pour une note (bouton « Partager »). Un mystere n'envoie
 /// jamais son texte, meme deja ouvert : il faut aller sur place pour le lire.
-String shareTextFor(Message m, {String base = appUrl}) {
+/// Le texte est dans la langue de la personne qui partage ([t]).
+String shareTextFor(Message m, AppLocalizations t, {String base = appUrl}) {
   final link = noteLink(m.id, base: base);
-  if (m.isMystery) {
-    return 'Une note mystère vous attend sur GeoNote : allez sur place pour la lire !\n$link';
-  }
-  if (m.isCapsulePending) {
-    return "Une capsule temporelle s'ouvre bientôt sur GeoNote.\n$link";
-  }
-  return '${m.content}\n\nDécouvrez cette note sur GeoNote : $link';
+  if (m.isMystery) return t.shareMystery(link);
+  if (m.isCapsulePending) return t.shareCapsule(link);
+  return t.shareNote(m.content, link);
 }
 
 String? _pendingSharedNoteId;

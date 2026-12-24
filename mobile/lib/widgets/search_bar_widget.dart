@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../config/theme.dart';
+import '../l10n/app_localizations.dart';
 import '../models/message.dart';
 import '../services/api_service.dart';
 
@@ -166,6 +167,7 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -194,7 +196,7 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
                   textInputAction: TextInputAction.search,
                   style: const TextStyle(fontSize: 16, color: GeoNoteTheme.text),
                   decoration: InputDecoration(
-                    hintText: _searchType == 'hashtag' ? 'Rechercher un sujet' : 'Rechercher une personne',
+                    hintText: _searchType == 'hashtag' ? t.searchHintTopic : t.searchHintPerson,
                     hintStyle: const TextStyle(fontSize: 16, color: GeoNoteTheme.textSecondary),
                     filled: false,
                     border: InputBorder.none,
@@ -212,7 +214,7 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
                 ),
               if (_showResults || _controller.text.isNotEmpty) ...[
                 IconButton(
-                  tooltip: _searchType == 'hashtag' ? 'Chercher une personne' : 'Chercher un sujet',
+                  tooltip: _searchType == 'hashtag' ? t.searchSwitchToPerson : t.searchSwitchToTopic,
                   onPressed: _toggleType,
                   icon: Icon(
                     _searchType == 'hashtag' ? Icons.person_search_outlined : Icons.tag,
@@ -221,7 +223,7 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Fermer la recherche',
+                  tooltip: t.searchClose,
                   onPressed: _clearSearch,
                   icon: const Icon(Icons.close_rounded, size: 20, color: GeoNoteTheme.textSecondary),
                 ),
@@ -229,19 +231,19 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
             ],
           ),
         ),
-        if (_showResults) _buildResults(),
+        if (_showResults) _buildResults(t),
       ],
     );
   }
 
-  Widget _buildResults() {
+  Widget _buildResults(AppLocalizations t) {
     final hasQuery = _controller.text.trim().isNotEmpty;
     final Widget content;
     if (!hasQuery) {
       content = _popularHashtags.isEmpty
-          ? const _Hint(text: 'Tapez un sujet, par exemple concert ou marché.')
+          ? _Hint(text: t.searchStartHint)
           : _list([
-              const _SectionLabel('Sujets populaires'),
+              _SectionLabel(t.searchPopularTopics),
               ..._popularHashtags.map((h) {
                 final tag = h['tag'] as String? ?? '';
                 return _ResultTile(
@@ -258,15 +260,14 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
         child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
       );
     } else if (_searchFailed) {
-      content = _Hint(
-          text: 'La recherche a échoué.', action: 'Réessayer', onAction: () => _onSearchChanged(_controller.text));
+      content = _Hint(text: t.searchFailed, action: t.commonRetry, onAction: () => _onSearchChanged(_controller.text));
     } else if (_searchType == 'hashtag') {
       final tag = _controller.text.replaceAll('#', '').trim();
       content = _messageResults.isEmpty
-          ? const _Hint(text: 'Aucune note sur ce sujet.')
+          ? _Hint(text: t.searchNoNotes)
           : _list([
-              _SectionLabel('$_totalResults résultat${_totalResults > 1 ? 's' : ''}'),
-              _ResultTile(icon: Icons.tag, title: '#$tag', trailing: 'Filtrer', onTap: () => _selectHashtag(tag)),
+              _SectionLabel(t.searchResults(_totalResults)),
+              _ResultTile(icon: Icons.tag, title: '#$tag', trailing: t.searchFilter, onTap: () => _selectHashtag(tag)),
               ..._messageResults.take(5).map((msg) => _ResultTile(
                     icon: Icons.notes_rounded,
                     title: msg.content,
@@ -276,9 +277,9 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
             ]);
     } else {
       content = _userResults.isEmpty
-          ? const _Hint(text: 'Aucune personne trouvée.')
+          ? _Hint(text: t.searchNoPeople)
           : _list([
-              _SectionLabel('$_totalResults personne${_totalResults > 1 ? 's' : ''}'),
+              _SectionLabel(t.searchPeople(_totalResults)),
               ..._userResults.map((u) {
                 final id = u['id'] as String? ?? '';
                 final username = u['username'] as String? ?? '';

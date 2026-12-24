@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../config/theme.dart';
+import '../l10n/app_localizations.dart';
 import '../providers/messages_provider.dart';
 
 /// « 5 km », « 800 m ».
@@ -30,6 +31,7 @@ class NearbyBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final radius = formatRadius(notes.radius);
     final empty = notes.messages.isEmpty;
     return Container(
@@ -44,12 +46,12 @@ class NearbyBanner extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            notes.nobodyHere ? 'Soyez le premier à laisser une note ici' : 'Peu de notes par ici',
+            notes.nobodyHere ? t.nearbyBeFirst : t.nearbyFewNotes,
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: GeoNoteTheme.text),
           ),
           const SizedBox(height: 2),
           Text(
-            empty ? 'Aucune note à moins de $radius.' : "Recherche élargie jusqu'à $radius.",
+            empty ? t.nearbyNoneWithin(radius) : t.nearbyWidened(radius),
             style: const TextStyle(fontSize: 14, color: GeoNoteTheme.textSecondary),
           ),
           const SizedBox(height: 8),
@@ -59,13 +61,13 @@ class NearbyBanner extends StatelessWidget {
               FilledButton(
                 onPressed: onWrite,
                 style: FilledButton.styleFrom(textStyle: _buttonText),
-                child: const Text('Écrire une note'),
+                child: Text(t.navCompose),
               ),
               if (onShowAll != null && !empty)
                 TextButton(
                   onPressed: onShowAll,
                   style: TextButton.styleFrom(textStyle: _buttonText),
-                  child: const Text('Voir les notes'),
+                  child: Text(t.nearbyShowNotes),
                 ),
             ],
           ),

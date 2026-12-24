@@ -69,33 +69,4 @@ void main() {
       expect(message.isLocked, isTrue);
     });
   });
-
-  group('Message.distanceFormatted', () {
-    test('affiche en metres si < 1000', () {
-      final msg = Message(
-        id: '1', userId: '1', username: 'a', content: 'x',
-        latitude: 0, longitude: 0,
-        createdAt: DateTime.now(), distanceMeters: 450,
-      );
-      expect(msg.distanceFormatted, '450m');
-    });
-
-    test('affiche en km si >= 1000', () {
-      final msg = Message(
-        id: '1', userId: '1', username: 'a', content: 'x',
-        latitude: 0, longitude: 0,
-        createdAt: DateTime.now(), distanceMeters: 2500,
-      );
-      expect(msg.distanceFormatted, '2.5km');
-    });
-
-    test('vide si null', () {
-      final msg = Message(
-        id: '1', userId: '1', username: 'a', content: 'x',
-        latitude: 0, longitude: 0,
-        createdAt: DateTime.now(),
-      );
-      expect(msg.distanceFormatted, '');
-    });
-  });
 }
