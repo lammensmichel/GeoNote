@@ -1,8 +1,11 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geonote/l10n/app_localizations.dart';
 import 'package:geonote/models/message.dart';
 import 'package:geonote/services/share_link.dart';
 
 const _id = '3f2a8c1e-5b7d-4e9a-8c6f-1a2b3c4d5e6f';
+final _fr = lookupAppLocalizations(const Locale('fr'));
 
 Message _note({String type = 'standard', String visibility = 'public', String content = 'Super concert ici #live', DateTime? scheduledAt}) =>
     Message(
@@ -65,14 +68,14 @@ void main() {
 
   group('shareTextFor', () {
     test('note standard : texte et lien', () {
-      final text = shareTextFor(_note(), base: 'https://app.exemple.be');
+      final text = shareTextFor(_note(), _fr, base: 'https://app.exemple.be');
       expect(text, contains('Super concert ici'));
       expect(text, contains('https://app.exemple.be/n/$_id'));
     });
 
     test('mystere : jamais son texte, meme deja ouvert', () {
       for (final content in ['???', 'Le tresor est sous le banc']) {
-        final text = shareTextFor(_note(type: 'mystery', content: content), base: 'https://app.exemple.be');
+        final text = shareTextFor(_note(type: 'mystery', content: content), _fr, base: 'https://app.exemple.be');
         expect(text, isNot(contains(content)));
         expect(text, contains('https://app.exemple.be/n/$_id'));
       }
@@ -80,9 +83,37 @@ void main() {
 
     test('capsule pas encore ouverte : pas de texte', () {
       final m = _note(type: 'capsule', content: 'Secret', scheduledAt: DateTime.now().add(const Duration(days: 1)));
-      final text = shareTextFor(m, base: 'https://app.exemple.be');
+      final text = shareTextFor(m, _fr, base: 'https://app.exemple.be');
       expect(text, isNot(contains('Secret')));
       expect(text, contains('/n/$_id'));
+    });
+  });
+
+  group('shareTextFor dans les 3 langues', () {
+    const base = 'https://app.exemple.be';
+    final nl = lookupAppLocalizations(const Locale('nl'));
+    final en = lookupAppLocalizations(const Locale('en'));
+
+    test('texte exact en français', () {
+      expect(shareTextFor(_note(), _fr, base: base),
+          'Super concert ici #live\n\nDécouvrez cette note sur GeoNote : $base/n/$_id');
+    });
+
+    test('néerlandais et anglais : lien gardé, mystère jamais envoyé', () {
+      for (final t in [nl, en]) {
+        expect(shareTextFor(_note(), t, base: base), startsWith('Super concert ici #live\n\n'));
+        expect(shareTextFor(_note(), t, base: base), endsWith('$base/n/$_id'));
+        final mystery = shareTextFor(_note(type: 'mystery', content: 'Sous le banc'), t, base: base);
+        expect(mystery, isNot(contains('Sous le banc')));
+        expect(mystery, endsWith('\n$base/n/$_id'));
+      }
+      expect(shareTextFor(_note(), en, base: base), contains('Discover this note on GeoNote'));
+      expect(shareTextFor(_note(), nl, base: base), contains('Ontdek deze notitie op GeoNote'));
+    });
+
+    test('un texte avec accolades ou apostrophes est envoyé tel quel', () {
+      const content = "C'est {vraiment} beau ici";
+      expect(shareTextFor(_note(content: content), en, base: base), startsWith('$content\n\n'));
     });
   });
 

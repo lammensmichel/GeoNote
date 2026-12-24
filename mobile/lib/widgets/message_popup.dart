@@ -270,7 +270,7 @@ class _MessagePopupState extends State<MessagePopup> {
                           tooltip: t.noteMoreOptions,
                           icon: const Icon(Icons.more_horiz, color: GeoNoteTheme.textSecondary),
                           onSelected: (v) {
-                            if (v == 'share') Share.share(shareTextFor(m));
+                            if (v == 'share') Share.share(shareTextFor(m, t));
                             if (v == 'report' && _requireLogin(SignInReason.report)) showReportDialog(context, m.id);
                             if (v == 'block') _blockAuthor();
                             if (v == 'delete') _deleteNote();

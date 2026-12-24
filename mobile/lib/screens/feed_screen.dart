@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/theme.dart';
+import '../l10n/app_localizations.dart';
 import '../models/message.dart';
 import '../providers/auth_provider.dart';
 import '../providers/messages_provider.dart';
@@ -33,11 +34,11 @@ class _FeedScreenState extends State<FeedScreen> {
   bool _searchOpen = false;
   final _scrollController = ScrollController();
 
-  static const _sorts = {
-    'distance': 'Les plus proches',
-    'recent': 'Récents',
-    'popular': 'Populaires',
-  };
+  static Map<String, String> _sorts(AppLocalizations t) => {
+        'distance': t.feedSortNearest,
+        'recent': t.feedSortRecent,
+        'popular': t.feedSortPopular,
+      };
 
   @override
   void initState() {
@@ -81,11 +82,12 @@ class _FeedScreenState extends State<FeedScreen> {
       showSignInSheet(context, reason: SignInReason.like);
       return;
     }
+    final failed = AppLocalizations.of(context).mapLikeFailed;
     try {
       await context.read<MessagesProvider>().toggleLike(m.id);
       await _load();
     } catch (_) {
-      if (mounted) showToast(context, "Le j'aime n'a pas pu être enregistré.");
+      if (mounted) showToast(context, failed);
     }
   }
 
@@ -128,6 +130,7 @@ class _FeedScreenState extends State<FeedScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final notes = context.watch<MessagesProvider>().around;
     final me = context.watch<AuthProvider>().user;
     final topInset = MediaQuery.of(context).padding.top;
@@ -138,9 +141,9 @@ class _FeedScreenState extends State<FeedScreen> {
       body = SliverToBoxAdapter(
         child: EmptyState(
           icon: Icons.cloud_off_rounded,
-          title: 'Impossible de charger les notes',
-          message: 'Vérifiez votre connexion et réessayez.',
-          actionLabel: 'Réessayer',
+          title: t.feedLoadErrorTitle,
+          message: t.feedLoadErrorMessage,
+          actionLabel: t.commonRetry,
           onAction: _load,
         ),
       );
@@ -156,16 +159,16 @@ class _FeedScreenState extends State<FeedScreen> {
         child: _filterHashtag != null
             ? EmptyState(
                 icon: Icons.tag,
-                title: 'Aucune note sur #$_filterHashtag',
-                message: 'Essayez un autre sujet.',
-                actionLabel: 'Voir toutes les notes',
+                title: t.feedEmptyTopicTitle(_filterHashtag!),
+                message: t.feedEmptyTopicMessage,
+                actionLabel: t.feedShowAllNotes,
                 onAction: () => _setHashtag(null),
               )
             : EmptyState(
                 icon: Icons.explore_outlined,
-                title: 'Soyez le premier à laisser une note ici',
-                message: 'Aucune note à moins de ${formatRadius(notes.radius)}.',
-                actionLabel: 'Écrire une note',
+                title: t.nearbyBeFirst,
+                message: t.nearbyNoneWithin(formatRadius(notes.radius)),
+                actionLabel: t.navCompose,
                 onAction: () => openComposer(context),
               ),
       );
@@ -210,11 +213,11 @@ class _FeedScreenState extends State<FeedScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       ScreenHeader(
-                        overline: 'Près de vous',
-                        title: 'Autour de moi',
+                        overline: t.feedOverline,
+                        title: t.feedTitle,
                         trailing: RoundIconButton(
                           icon: _searchOpen ? Icons.close_rounded : Icons.search_rounded,
-                          tooltip: _searchOpen ? 'Fermer la recherche' : 'Rechercher',
+                          tooltip: _searchOpen ? t.searchClose : t.searchOpen,
                           onPressed: () => setState(() => _searchOpen = !_searchOpen),
                         ),
                       ),
@@ -226,7 +229,7 @@ class _FeedScreenState extends State<FeedScreen> {
                             setState(() => _searchOpen = false);
                             _setHashtag(tag);
                           },
-                          onUserSelected: (_, username) => showToast(context, 'Profil de $username'),
+                          onUserSelected: (_, username) => showToast(context, t.mapUserProfile(username)),
                           onClear: () => setState(() => _searchOpen = false),
                         ),
                       ],
@@ -235,7 +238,7 @@ class _FeedScreenState extends State<FeedScreen> {
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           children: [
-                            ..._sorts.entries.map((e) => Padding(
+                            ..._sorts(t).entries.map((e) => Padding(
                                   padding: const EdgeInsets.only(right: 8),
                                   child: _SortChip(
                                     label: e.value,
@@ -251,7 +254,7 @@ class _FeedScreenState extends State<FeedScreen> {
                                 label: '#$_filterHashtag',
                                 selected: true,
                                 trailingIcon: Icons.close_rounded,
-                                semanticHint: 'Retirer le filtre',
+                                semanticHint: t.feedRemoveFilter,
                                 onTap: () => _setHashtag(null),
                               ),
                           ],

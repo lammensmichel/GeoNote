@@ -106,12 +106,4 @@ class Message {
 
   bool get isCapsuleRevealed => isCapsule && scheduledAt != null && DateTime.now().isAfter(scheduledAt!);
   bool get isCapsulePending => isCapsule && scheduledAt != null && DateTime.now().isBefore(scheduledAt!);
-
-  String get distanceFormatted {
-    if (distanceMeters == null) return '';
-    if (distanceMeters! < 1000) {
-      return '${distanceMeters!.round()}m';
-    }
-    return '${(distanceMeters! / 1000).toStringAsFixed(1)}km';
-  }
 }
