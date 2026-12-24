@@ -136,7 +136,7 @@ class MessageCard extends StatelessWidget {
               ),
               const Spacer(),
               _MoreMenu(
-                onShare: canShare(m) ? () => Share.share(shareTextFor(m)) : null,
+                onShare: canShare(m) ? () => Share.share(shareTextFor(m, t)) : null,
                 username: m.username,
                 onReport: onReport,
                 onBlock: onBlock,
