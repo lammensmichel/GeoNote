@@ -285,7 +285,7 @@
   "feedTitle": "Around me",
   "feedSortNearest": "Nearest",
   "feedSortRecent": "Most recent",
-  "feedSortPopular": "Most liked",
+  "feedSortPopular": "Popular",
   "feedRemoveFilter": "Remove filter",
   "feedLoadErrorTitle": "Couldn't load the notes",
   "feedLoadErrorMessage": "Check your connection and try again.",
