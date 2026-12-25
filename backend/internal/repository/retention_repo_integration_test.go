@@ -91,20 +91,26 @@ func TestPurgeExpiredMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := PurgeExpiredMessages(ctx, pool, 29, 10, 10); err == nil {
+	if _, _, err := PurgeExpiredMessages(ctx, pool, 29, 10, 10); err == nil {
 		t.Fatal("29 jours accepte")
 	}
-	n, err := CountExpiredMessages(ctx, pool, 30)
+	// Only our two users: never erase data of other tests sharing the base.
+	mine := []string{userID, otherID}
+	n, err := countExpired(ctx, pool, 30, mine)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n < 3 {
-		t.Fatalf("comptage = %d, au moins 3 attendus", n)
+	if n != 4 {
+		t.Fatalf("comptage = %d, 4 attendus", n)
 	}
 
-	// Batches of 1 with at most 2 batches: 2 erased, oldest first.
-	if _, err := PurgeExpiredMessages(ctx, pool, 30, 1, 2); err != nil {
+	// Batches of 1 with at most 2 batches: 2 erased, oldest first, more left.
+	got, more, err := purgeExpired(ctx, pool, 30, 1, 2, mine)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if got != 2 || !more {
+		t.Fatalf("premier passage : %d efface(s), suite = %v", got, more)
 	}
 	exists := func(id string) bool {
 		t.Helper()
@@ -114,20 +120,24 @@ func TestPurgeExpiredMessages(t *testing.T) {
 		}
 		return ok
 	}
-	if exists(old3) {
-		t.Fatal("le plus ancien message n'a pas ete efface en premier")
+	if exists(old3) || exists(sponsored) || !exists(old2) {
+		t.Fatal("les plus anciens messages n'ont pas ete effaces en premier")
 	}
 
 	// The rest: everything expired for more than 30 days, nothing else.
-	if _, err := PurgeExpiredMessages(ctx, pool, 30, 500, 10); err != nil {
+	got, more, err = purgeExpired(ctx, pool, 30, 500, 10, mine)
+	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{old1, old2, old3} {
+	if got != 2 || more {
+		t.Fatalf("second passage : %d efface(s), suite = %v", got, more)
+	}
+	for _, id := range []string{old1, old2, old3, sponsored} {
 		if exists(id) {
 			t.Fatalf("message expire depuis plus de 30 jours garde : %s", id)
 		}
 	}
-	for name, id := range map[string]string{"29 jours": recent, "en cours": live, "sans expiration": never, "sponsorise": sponsored} {
+	for name, id := range map[string]string{"29 jours": recent, "en cours": live, "sans expiration": never} {
 		if !exists(id) {
 			t.Fatalf("message %s efface a tort", name)
 		}
@@ -145,7 +155,8 @@ func TestPurgeExpiredMessages(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM sponsored_campaigns WHERE advertiser_id = $1`, advID).Scan(&campaigns); err != nil {
 		t.Fatal(err)
 	}
-	if campaigns != 1 {
-		t.Fatalf("campagne effacee : %d", campaigns)
+	// The privacy policy has no exception: the campaign row goes with its note.
+	if campaigns != 0 {
+		t.Fatalf("campagne d'une note effacee restee : %d", campaigns)
 	}
 }

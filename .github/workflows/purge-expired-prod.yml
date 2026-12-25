@@ -3,7 +3,7 @@ name: Purge expired messages (production)
 # Efface chaque jour, en production, les messages expires depuis plus de
 # 30 jours, avec leur position et leurs interactions (ticket #4 : promesse de
 # la politique de confidentialite). Les notes sans expiration (contenu de
-# depart) et les notes d'une campagne sponsorisee sont gardees.
+# depart, mysteres) sont gardees.
 # Guide : docs/deploiement.md (« Effacement des messages expires »).
 # Jamais sur pull_request : le secret ne doit pas etre accessible au code
 # d'une PR.

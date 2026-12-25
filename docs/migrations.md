@@ -42,9 +42,10 @@ touche `backend/migrations/`. Il ne tourne jamais sur une pull request.
 - **Vercel déploie même si la migration est refusée ou échoue.** Si du nouveau
   code a besoin d'une migration, fusionner d'abord la migration seule, vérifier
   que *Migrate production* est vert, puis fusionner le code.
-- Une seule exécution à la fois sur la base (migrations et import du contenu).
-  GitHub n'en garde qu'**une en attente** : lancer l'import pendant qu'une
-  migration attend peut annuler cette migration. Ne pas lancer l'import tant
+- Une seule exécution à la fois sur la base (migrations, import du contenu et
+  effacement quotidien `purge-expired-prod`, 03:17 UTC). GitHub n'en garde
+  qu'**une en attente** : lancer l'import (ou l'effacement planifié) pendant
+  qu'une migration attend peut annuler cette migration. Ne pas lancer l'import tant
   que *Migrate production* n'est pas fini ; si une exécution est marquée
   « cancelled », la relancer (elle applique tout ce qui manque).
 

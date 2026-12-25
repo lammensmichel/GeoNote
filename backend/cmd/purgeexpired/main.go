@@ -1,7 +1,7 @@
 // Command purgeexpired erases the messages expired for more than 30 days,
 // with their position, comments, likes, reactions, unlocks and reports
 // (ticket #4: promise of the privacy policy). Messages without expiry
-// (starter content) and messages of a sponsored campaign are kept.
+// (starter content, mysteries) are kept.
 //
 //	go run ./cmd/purgeexpired -dry-run   # counts only, writes nothing
 //	go run ./cmd/purgeexpired            # erases
@@ -73,12 +73,12 @@ func run(days, batch, maxBatches int, dryRun bool) error {
 		fmt.Printf("%d message(s) expire(s) depuis plus de %d jours a effacer (rien n'a ete efface).\n", n, days)
 		return nil
 	}
-	n, err := repository.PurgeExpiredMessages(ctx, pool, days, batch, maxBatches)
+	n, more, err := repository.PurgeExpiredMessages(ctx, pool, days, batch, maxBatches)
 	if err != nil {
 		return fmt.Errorf("%w (%d message(s) deja efface(s))", safe(err), n)
 	}
 	fmt.Printf("%d message(s) expire(s) depuis plus de %d jours efface(s).\n", n, days)
-	if n == int64(batch)*int64(maxBatches) {
+	if more {
 		fmt.Println("Limite du passage atteinte : la suite sera effacee au passage suivant.")
 	}
 	return nil
