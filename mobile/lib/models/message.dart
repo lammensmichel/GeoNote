@@ -43,6 +43,15 @@ class Message {
   /// Auteur = compte officiel GeoNote (badge « GeoNote »).
   final bool authorOfficial;
 
+  /// Note d'une campagne sponsorisee en cours (etiquette « Sponsorise · commerce »).
+  final bool isSponsored;
+
+  /// Nom du commerce de la campagne ('' si la note n'est pas sponsorisee).
+  final String advertiserName;
+
+  /// Campagne de la note sponsorisee ('' sinon) ; servira au comptage (#7).
+  final String campaignId;
+
   const Message({
     required this.id,
     required this.userId,
@@ -64,6 +73,9 @@ class Message {
     this.reactions = const [],
     this.teaser = '',
     this.authorOfficial = false,
+    this.isSponsored = false,
+    this.advertiserName = '',
+    this.campaignId = '',
   });
 
   factory Message.fromJson(Map<String, dynamic> json) => Message(
@@ -97,6 +109,9 @@ class Message {
             [],
         teaser: json['teaser'] as String? ?? '',
         authorOfficial: json['author_official'] as bool? ?? false,
+        isSponsored: json['is_sponsored'] as bool? ?? false,
+        advertiserName: json['advertiser_name'] as String? ?? '',
+        campaignId: json['campaign_id'] as String? ?? '',
       );
 
   bool get isMystery => messageType == 'mystery';
