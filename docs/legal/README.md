@@ -75,9 +75,8 @@ push…), ces textes doivent changer aussi.
    statut sera choisi (#27).
 2. **Conservation** : un message expiré est effacé, avec sa position, 30 jours
    après son expiration. Codé par la tâche de nettoyage de #4 : workflow
-   quotidien `purge-expired-prod` (`docs/deploiement.md`, section 6). Les
-   notes liées à une campagne sponsorisée sont gardées (dossier de
-   l'annonceur).
+   quotidien `purge-expired-prod` (`docs/deploiement.md`, section 6). Aucune
+   exception (une note sponsorisée part avec sa campagne).
 3. **Hébergement** : aucune région n'est vérifiable dans le dépôt
    (`vercel.json` n'en fixe pas, les consoles Neon/Upstash ne sont pas
    documentées ici). Les textes disent donc que les prestataires peuvent
