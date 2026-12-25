@@ -52,8 +52,11 @@ func (r *GamificationRepo) RecordPost(ctx context.Context, userID string, lat, l
 			END),
 			last_post_date = CURRENT_DATE,
 			total_posts = user_streaks.total_posts + 1,
-			total_zones = (SELECT COUNT(DISTINCT (ROUND(ST_Y(location)::numeric,2)||','||ROUND(ST_X(location)::numeric,2)))
-			               FROM messages WHERE user_id = $1),
+			-- GREATEST: messages expired for more than 30 days are erased
+			-- (ticket #4), the explorer count must not go down with them.
+			total_zones = GREATEST(user_streaks.total_zones,
+			               (SELECT COUNT(DISTINCT (ROUND(ST_Y(location)::numeric,2)||','||ROUND(ST_X(location)::numeric,2)))
+			                FROM messages WHERE user_id = $1)),
 			updated_at = NOW()
 	`, userID)
 	return err

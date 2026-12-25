@@ -1,0 +1,88 @@
+name: Purge expired messages (production)
+
+# Efface chaque jour, en production, les messages expires depuis plus de
+# 30 jours, avec leur position et leurs interactions (ticket #4 : promesse de
+# la politique de confidentialite). Les notes sans expiration (contenu de
+# depart, mysteres) sont gardees.
+# Guide : docs/deploiement.md (« Effacement des messages expires »).
+# Jamais sur pull_request : le secret ne doit pas etre accessible au code
+# d'une PR.
+on:
+  schedule:
+    # Une fois par jour, a 03:17 UTC (heure creuse, hors de la minute 0).
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Compter seulement (rien n'est efface)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Meme groupe que migrate-prod et seed-content-prod : jamais en meme temps
+# sur la base.
+concurrency:
+  group: prod-database
+  cancel-in-progress: false
+
+jobs:
+  purge:
+    # Lancement manuel : seulement depuis main (la planification tourne
+    # toujours sur la branche par defaut).
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Le secret est dans l'environnement « production », reserve a main
+    # (docs/migrations.md) : aucun autre workflow ni branche ne peut le lire.
+    environment: production
+    timeout-minutes: 10
+    steps:
+      # Le journal d'un depot public est public : le nom du serveur est
+      # masque (meme si l'outil n'affiche que des nombres et des codes).
+      - name: Secret present + mask database host
+        id: secret
+        env:
+          URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          if [ -z "$URL" ]; then echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          case "$URL" in
+            postgres://*|postgresql://*) ;;
+            *) echo "::error title=Secret::PROD_DATABASE_URL doit commencer par postgres:// ou postgresql://"; exit 1 ;;
+          esac
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+          rest="${URL#*://}"; creds=""
+          case "$rest" in *@*) creds="${rest%@*}"; rest="${rest##*@}" ;; esac
+          host="${rest%%[:/?]*}"; user="${creds%%:*}"; pass=""
+          case "$creds" in *:*) pass="${creds#*:}" ;; esac
+          decoded="$(printf '%b' "${pass//%/\\x}")"
+          for v in "$host" "${host%%.*}" "$user" "$pass" "$decoded"; do
+            if [ -n "$v" ]; then echo "::add-mask::$v"; fi
+          done
+
+      - name: Secret absent
+        if: steps.secret.outputs.ok != 'true'
+        run: |
+          echo "::notice title=Effacement::Secret PROD_DATABASE_URL absent : rien n'est fait. Voir docs/migrations.md."
+
+      - uses: actions/checkout@v4
+        if: steps.secret.outputs.ok == 'true'
+
+      - uses: actions/setup-go@v5
+        if: steps.secret.outputs.ok == 'true'
+        with:
+          go-version: '1.22'
+          cache-dependency-path: backend/go.sum
+
+      - name: Erase messages expired for more than 30 days
+        if: steps.secret.outputs.ok == 'true'
+        working-directory: backend
+        env:
+          PURGE_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+        run: |
+          if [ "$DRY_RUN" = true ]; then
+            go run ./cmd/purgeexpired -dry-run
+          else
+            go run ./cmd/purgeexpired
+          fi

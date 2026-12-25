@@ -175,7 +175,45 @@ après une mauvaise migration. Durée selon l'offre (doc Neon, 29/11/2026) :
 
 Doc Neon : https://neon.com/docs/postgres/backup-restore/backups
 
-## 6. Avant la première vente
+## 6. Effacement des messages expirés (#4)
+
+La politique de confidentialité promet : « un message expiré est effacé de
+notre base de données, avec sa position, 30 jours après son expiration ».
+
+- **Qui le fait** : le workflow GitHub `purge-expired-prod`
+  (`.github/workflows/purge-expired-prod.yml`), **une fois par jour à 03:17
+  UTC**. Il lance `go run ./cmd/purgeexpired` avec le secret
+  `PROD_DATABASE_URL` déjà utilisé par `migrate-prod` (environnement
+  `production`). Rien à configurer sur Vercel, aucune dépense (minutes
+  GitHub Actions gratuites pour un dépôt public), aucune charge sur l'API.
+- **Ce qui est effacé** : les messages dont `expires_at` est passé depuis plus
+  de 30 jours, avec leurs commentaires, j'aime, réactions, ouvertures de
+  mystère et signalements (`ON DELETE CASCADE`). Une note sponsorisée
+  expirée part aussi, **avec sa ligne `sponsored_campaigns`** (montant
+  compris) : la trace d'une vente doit vivre dans la facture, pas dans cette
+  table. Par lots de 500 (requêtes courtes), au plus 100 000 messages par
+  passage ; le reste attend le lendemain.
+- **Ce qui est gardé** : les notes sans expiration (`expires_at` vide :
+  contenu de départ du compte officiel, mystères). Le compteur de zones
+  explorées (`total_zones`) ne baisse pas quand de vieux messages partent.
+- **Vérifier** : GitHub → *Actions* → *Purge expired messages (production)* :
+  le journal donne seulement un nombre (« N message(s) … efface(s) ») ou un
+  code SQLSTATE, jamais la base ni un message.
+- **Lancer à la main** : même page → *Run workflow* (depuis `main`). Cocher
+  « Compter seulement » pour voir combien de messages seraient effacés sans
+  rien effacer.
+- **En local** : `cd backend && PURGE_DATABASE_URL=postgres://… go run
+  ./cmd/purgeexpired -dry-run` (sans `-dry-run` pour effacer). L'outil
+  refuse moins de 30 jours (`-days`).
+- Même groupe de concurrence que les migrations : voir la remarque « une
+  seule exécution à la fois » de `docs/migrations.md` (une exécution marquée
+  « cancelled » se relance).
+- GitHub met en pause un workflow planifié après 60 jours sans activité sur
+  le dépôt : si c'est le cas, le réactiver dans *Actions*.
+- Les données effacées restent dans l'historique Neon (section 5) au plus
+  30 jours, comme le disent les textes.
+
+## 7. Avant la première vente
 
 - Passer Vercel en **Pro** : l'offre Hobby est réservée à un usage non commercial.
 - Publier les CGU et la politique de confidentialité définitives (#4).
