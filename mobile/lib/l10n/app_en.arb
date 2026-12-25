@@ -281,6 +281,8 @@
   "previewMysteryLocked": "Mystery note: get closer to read it",
   "previewCapsulePending": "Time capsule, opens in {time}",
   "officialBadgeSemantics": "Official GeoNote account",
+  "sponsoredLabel": "Sponsored · {advertiser}",
+  "sponsoredLabelShort": "Sponsored",
   "feedOverline": "Near you",
   "feedTitle": "Around me",
   "feedSortNearest": "Nearest",
