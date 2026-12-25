@@ -615,18 +615,27 @@ class _NotePin extends StatelessWidget {
         : m.isCapsulePending
             ? t.mapCapsulePin(capsuleCountdown(t, m))
             : m.content.replaceAll('\n', ' ');
+    final pinLabel = t.mapPinSemantics(m.username, text);
     return _Bubble(
-      semanticLabel: t.mapPinSemantics(m.username, text),
+      // Note payee : le lecteur d'ecran l'annonce d'abord, et la bulle a l'icone de vitrine.
+      semanticLabel: m.isSponsored ? '${sponsoredText(t, m)}. $pinLabel' : pinLabel,
       onTap: onTap,
       selected: selected,
-      leading: m.isLocked || m.isCapsulePending
+      leading: m.isSponsored
           ? Container(
               width: 26,
               height: 26,
-              decoration: const BoxDecoration(color: GeoNoteTheme.accentText, shape: BoxShape.circle),
-              child: Icon(m.isLocked ? Icons.lock_outline : Icons.schedule, size: 15, color: Colors.white),
+              decoration: const BoxDecoration(color: GeoNoteTheme.textSecondary, shape: BoxShape.circle),
+              child: const Icon(Icons.storefront_outlined, size: 15, color: Colors.white),
             )
-          : GnAvatar(name: m.username, size: 26),
+          : m.isLocked || m.isCapsulePending
+              ? Container(
+                  width: 26,
+                  height: 26,
+                  decoration: const BoxDecoration(color: GeoNoteTheme.accentText, shape: BoxShape.circle),
+                  child: Icon(m.isLocked ? Icons.lock_outline : Icons.schedule, size: 15, color: Colors.white),
+                )
+              : GnAvatar(name: m.username, size: 26),
       text: text,
     );
   }
@@ -792,6 +801,7 @@ class _SelectedNoteCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (m.isSponsored) SponsoredLabel(message: m),
                   Row(
                     children: [
                       GnAvatar(name: m.username),
