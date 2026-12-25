@@ -68,5 +68,37 @@ void main() {
       expect(message.authorOfficial, isTrue);
       expect(message.isLocked, isTrue);
     });
+
+    test('lit les champs des notes sponsorisees', () {
+      final m = Message.fromJson({
+        'id': 'abc-123',
+        'user_id': 'user-1',
+        'username': 'shop',
+        'content': 'Promo',
+        'latitude': 50.85,
+        'longitude': 4.35,
+        'created_at': '2026-12-25T10:00:00Z',
+        'is_sponsored': true,
+        'advertiser_name': 'Chez Paul',
+        'campaign_id': 'camp-1',
+      });
+      expect(m.isSponsored, isTrue);
+      expect(m.advertiserName, 'Chez Paul');
+      expect(m.campaignId, 'camp-1');
+
+      final plain = Message.fromJson({
+        'id': 'x',
+        'user_id': 'u',
+        'username': 'bob',
+        'content': 'Salut',
+        'latitude': 0.0,
+        'longitude': 0.0,
+        'created_at': '2026-12-25T10:00:00Z',
+        'is_sponsored': false,
+      });
+      expect(plain.isSponsored, isFalse);
+      expect(plain.advertiserName, '');
+      expect(plain.campaignId, '');
+    });
   });
 }

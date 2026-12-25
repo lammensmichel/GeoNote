@@ -40,9 +40,11 @@ class MessageCard extends StatelessWidget {
     return GnCard(
       onTap: onTap,
       semanticLabel: t.noteBy(m.username),
+      side: m.isSponsored ? const BorderSide(color: GeoNoteTheme.border) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (m.isSponsored) SponsoredLabel(message: m),
           Row(
             children: [
               GnAvatar(name: m.username),

@@ -242,6 +242,7 @@ class _MessagePopupState extends State<MessagePopup> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (m.isSponsored) SponsoredLabel(message: m),
                     Row(
                       children: [
                         GnAvatar(name: m.username, size: 40),
