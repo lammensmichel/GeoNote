@@ -37,9 +37,9 @@
       <main>
         <section class="hero">
           <h1>Laat een spoor na, waar je ook bent.</h1>
-          <p class="lead">GeoNote is een kaart vol berichten die mensen achterlaten, precies op de plek waar ze ze schreven. Je loopt voorbij, je leest, je reageert.</p>
+          <p class="lead">GeoNote is een kaart vol berichten die mensen achterlaten, precies op de plek waar ze geschreven werden. Je komt langs, je leest, je reageert.</p>
           <a class="button" href="#liste-attente">Zet me op de wachtlijst</a>
-          <p class="note">Gratis. We mailen je op de dag van de lancering, en dat is het.</p>
+          <p class="note">Gratis. We mailen je op de dag van de lancering, meer niet.</p>
           <div class="stores">
             <span class="store">Binnenkort in de App Store</span>
             <span class="store">Binnenkort op Google Play</span>
@@ -55,31 +55,31 @@
         </article>
         <article class="card">
           <h3>Mysteries</h3>
-          <p>Sommige berichten blijven op slot. Om ze te lezen, moet je ter plaatse zijn, op minder dan 50 meter.</p>
+          <p>Sommige berichten blijven op slot. Om ze te lezen moet je ter plaatse gaan, binnen 50 meter.</p>
         </article>
         <article class="card">
           <h3>Tijdcapsules</h3>
-          <p>Schrijf vandaag en kies de dag waarop je bericht verschijnt. Voor je kot, je jaar, of jezelf over een jaar.</p>
+          <p>Schrijf vandaag en kies de dag waarop je bericht verschijnt. Voor je kot, je jaargenoten of jezelf over een jaar.</p>
         </article>
           </div>
         </section>
 
         <section>
-          <h2>We beginnen hier</h2>
+          <h2>Hier beginnen we</h2>
           <p>Brussel (Elsene, Sint-Gillis, ULB en VUB), Louvain-la-Neuve, Luik, Namen, Gent en Leuven. En overal elders in België staat de kaart open.</p>
         </section>
 
         <section id="liste-attente">
-          <h2>Laat me weten wanneer het start</h2>
+          <h2>Laat me weten wanneer GeoNote start</h2>
           <form id="waitlist-form" class="waitlist" method="post" action="/api/v1/waitlist" novalidate
-        data-msg-done="Genoteerd! We mailen je zodra de kaart opengaat in {city}."
+        data-msg-done="Genoteerd! We mailen je zodra de kaart in {city} opengaat."
         data-msg-done-other="Genoteerd! We mailen je zodra de kaart opengaat."
         data-msg-email="Dit e-mailadres lijkt niet te kloppen."
         data-msg-city="Kies je stad."
         data-msg-age="GeoNote is enkel voor wie 16 jaar of ouder is."
         data-msg-consent="Vink het vakje aan zodat we je kunnen mailen."
-        data-msg-rate="Te veel pogingen na elkaar. Probeer het over een minuut opnieuw."
-        data-msg-error="Oeps, dat lukte niet. Probeer het zo meteen opnieuw.">
+        data-msg-rate="Te veel pogingen in korte tijd. Probeer het over een minuut opnieuw."
+        data-msg-error="Oeps, er ging iets mis. Probeer het zo meteen opnieuw.">
             <label class="field">Je e-mailadres
               <input type="email" name="email" autocomplete="email" maxlength="254" required>
             </label>
@@ -102,7 +102,7 @@
             <label class="check"><input type="checkbox" name="consent" required> <span>Ik ga ermee akkoord dat GeoNote me één enkele mail stuurt, op de dag van de lancering, en verder niets. Uitschrijven kan met één klik. (<a href="/nl/confidentialite">Privacy</a>)</span></label>
             <button class="button" type="submit">Inschrijven</button>
             <p id="waitlist-status" class="status" role="status" aria-live="polite"></p>
-            <p class="privacy">GeoNote gebruikt je e-mailadres enkel om je te laten weten wanneer we starten (of om je te antwoorden). We verkopen het niet door en sturen geen reclame van anderen. Je kunt altijd vragen om het te wissen. Meer in ons <a href="/nl/confidentialite">privacybeleid</a>.</p>
+            <p class="privacy">GeoNote gebruikt je e-mailadres enkel om je te laten weten wanneer we starten (of om je te antwoorden). We verkopen het niet door en sturen geen reclame van anderen. Je kunt op elk moment vragen om het te wissen. Meer in ons <a href="/nl/confidentialite">privacybeleid</a>.</p>
           </form>
         </section>
       </main>
