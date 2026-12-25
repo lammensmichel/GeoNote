@@ -71,12 +71,16 @@ class GnCard extends StatelessWidget {
   final VoidCallback? onTap;
   final String? semanticLabel;
 
+  /// Bordure fine (ex. note sponsorisee) ; null = aucune.
+  final BorderSide? side;
+
   const GnCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.onTap,
     this.semanticLabel,
+    this.side,
   });
 
   @override
@@ -87,7 +91,7 @@ class GnCard extends StatelessWidget {
       button: onTap != null,
       child: Material(
         color: GeoNoteTheme.surface,
-        borderRadius: radius,
+        shape: RoundedRectangleBorder(borderRadius: radius, side: side ?? BorderSide.none),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -447,6 +451,46 @@ class OfficialBadge extends StatelessWidget {
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GeoNoteTheme.accentText)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Texte de l'etiquette d'une note sponsorisee : « Sponsorise · commerce ».
+String sponsoredText(AppLocalizations t, Message m) {
+  final name = m.advertiserName.trim();
+  return name.isEmpty ? t.sponsoredLabelShort : t.sponsoredLabel(name);
+}
+
+/// Etiquette sobre au-dessus d'une note sponsorisee (fil et fiche de la note).
+/// Toujours visible : une note payee ne s'affiche jamais sans elle.
+class SponsoredLabel extends StatelessWidget {
+  final Message message;
+  const SponsoredLabel({super.key, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = sponsoredText(AppLocalizations.of(context), message);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          const Icon(Icons.storefront_outlined, size: 15, color: GeoNoteTheme.textSecondary),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.2,
+                color: GeoNoteTheme.textSecondary,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

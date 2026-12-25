@@ -281,6 +281,8 @@
   "previewMysteryLocked": "Mysterienotitie: kom dichterbij om ze te lezen",
   "previewCapsulePending": "Tijdcapsule, opent over {time}",
   "officialBadgeSemantics": "Officieel GeoNote-account",
+  "sponsoredLabel": "Gesponsord · {advertiser}",
+  "sponsoredLabelShort": "Gesponsord",
   "feedOverline": "In je buurt",
   "feedTitle": "Om me heen",
   "feedSortNearest": "Dichtstbij",
