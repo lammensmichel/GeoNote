@@ -100,6 +100,8 @@
   "errorSessionExpired": "Je sessie is verlopen. Meld je opnieuw aan.",
   "errorNetworkRetry": "Netwerkfout, probeer opnieuw.",
   "errorPostCooldown": "Wacht een paar seconden voor je een nieuwe notitie plaatst.",
+  "errorContentNotAllowed": "Deze tekst volgt de regels van GeoNote niet (beledigingen, bedreigingen, haat). Pas hem aan voor je hem plaatst.",
+  "errorContactNotAllowed": "Geen telefoonnummer of e-mailadres in een tekst die iedereen kan lezen.",
   "commonRetry": "Opnieuw proberen",
   "commonDelete": "Verwijderen",
   "profileSignInTitle": "Meld je aan om je profiel te zien",

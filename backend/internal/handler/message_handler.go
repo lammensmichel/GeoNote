@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/mimi6060/GeoNote/backend/internal/middleware"
 	"github.com/mimi6060/GeoNote/backend/internal/model"
+	"github.com/mimi6060/GeoNote/backend/internal/moderation"
 	"github.com/mimi6060/GeoNote/backend/internal/repository"
 	"github.com/mimi6060/GeoNote/backend/internal/service"
 	"github.com/mimi6060/GeoNote/backend/internal/zonewatch"
@@ -74,6 +75,13 @@ func (h *MessageHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	if errs := req.Validate(); len(errs) > 0 {
 		WriteValidationError(w, errs)
+		return
+	}
+
+	// Words are checked for every note; phone numbers and e-mail addresses
+	// only for public ones (empty visibility = public), which anyone can read.
+	public := req.Visibility == "" || req.Visibility == "public"
+	if writeRefused(w, moderation.Check(req.Content, public)) {
 		return
 	}
 

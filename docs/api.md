@@ -82,6 +82,10 @@ Reponse 200 :
 ```
 Reponse 201 : le message cree
 
+Reponse 422 (regles de GeoNote, #88 ; le texte de l'erreur ne dit jamais quel mot ou numero a bloque) :
+- `CONTENT_NOT_ALLOWED` : insulte, menace ou haine (liste FR/NL/EN dans `backend/internal/moderation/words.go`), quelle que soit la visibilite
+- `CONTACT_NOT_ALLOWED` : numero de telephone ou adresse e-mail dans une note publique
+
 #### DELETE /messages/:id (Auth, owner)
 Reponse 200 : `{ "message": "Message supprime" }`
 
@@ -98,6 +102,8 @@ Reponse 200 : `{ "comments": [ ... ], "count": 3 }`
 { "content": "Super message !" }
 ```
 Reponse 201 : le commentaire cree
+
+Reponse 422 : memes codes que `POST /messages` ; un commentaire est toujours controle pour les numeros et adresses e-mail (tous ceux qui voient la note le lisent).
 
 ### Users
 
