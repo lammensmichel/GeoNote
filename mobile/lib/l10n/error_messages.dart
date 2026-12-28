@@ -66,6 +66,10 @@ String apiErrorMessage(AppLocalizations t, ApiException e) {
       return t.errorInvalidRequest;
     case 'NOT_FOUND':
       return t.errorNoteGone;
+    case 'CONTENT_NOT_ALLOWED':
+      return t.errorContentNotAllowed;
+    case 'CONTACT_NOT_ALLOWED':
+      return t.errorContactNotAllowed;
     case 'AUTH_REQUIRED':
     case 'AUTH_INVALID':
     case 'USER_NOT_FOUND':

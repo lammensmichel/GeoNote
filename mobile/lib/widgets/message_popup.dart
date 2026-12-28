@@ -159,13 +159,18 @@ class _MessagePopupState extends State<MessagePopup> {
   Future<void> _addComment() async {
     final content = _commentController.text.trim();
     if (content.isEmpty || _sendingComment) return;
-    final failed = AppLocalizations.of(context).noteCommentSendFailed;
+    final t = AppLocalizations.of(context);
+    final failed = t.noteCommentSendFailed;
     setState(() => _sendingComment = true);
     try {
       await _api.addComment(m.id, content);
       _commentController.clear();
       await _loadComments();
       widget.onRefresh?.call();
+    } on ApiException catch (e) {
+      // Refused by the rules (#88): say why and keep the text so it can be fixed.
+      final refused = e.code == 'CONTENT_NOT_ALLOWED' || e.code == 'CONTACT_NOT_ALLOWED';
+      if (mounted) setState(() => _notice = refused ? apiErrorMessage(t, e) : failed);
     } catch (_) {
       if (mounted) setState(() => _notice = failed);
     } finally {

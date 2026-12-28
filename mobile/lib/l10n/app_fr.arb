@@ -111,6 +111,8 @@
   "errorSessionExpired": "Votre session a expiré. Reconnectez-vous.",
   "errorNetworkRetry": "Erreur réseau, réessayez.",
   "errorPostCooldown": "Attendez quelques secondes avant de publier une autre note.",
+  "errorContentNotAllowed": "Ce texte ne respecte pas les règles de GeoNote (insultes, menaces, haine). Modifiez-le avant de publier.",
+  "errorContactNotAllowed": "Pas de numéro de téléphone ni d'adresse e-mail dans un texte que tout le monde peut lire.",
   "commonRetry": "Réessayer",
   "commonDelete": "Supprimer",
   "profileSignInTitle": "Connectez-vous pour voir votre profil",

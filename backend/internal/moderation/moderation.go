@@ -1,0 +1,261 @@
+// Package moderation refuses, before publishing, the notes and comments that
+// break GeoNote's rules (#88): insults, threats or hate (FR/NL/EN word list in
+// words.go), and phone numbers or e-mail addresses in what everyone can read.
+//
+// The check is pure (no database, no network) and costs some tens of microseconds
+// for a 500-character note. The answer never says which word matched (the
+// list is in this public repository anyway: the point is not to teach the
+// author how to get around it in the moment).
+package moderation
+
+import (
+	"regexp"
+	"strings"
+	"unicode"
+)
+
+// Reason says why a text is refused. Empty = allowed.
+type Reason string
+
+const (
+	// Allowed: nothing found.
+	Allowed Reason = ""
+	// Blocked: an insult, a threat or a hateful expression (words.go).
+	Blocked Reason = "blocked"
+	// Contact: a phone number or an e-mail address.
+	Contact Reason = "contact"
+)
+
+// Check looks at text. checkContact also refuses phone numbers and e-mail
+// addresses (public notes and comments: anyone can read them).
+func Check(text string, checkContact bool) Reason {
+	if containsBlocked(text) {
+		return Blocked
+	}
+	if checkContact && (containsEmail(text) || containsPhone(text)) {
+		return Contact
+	}
+	return Allowed
+}
+
+// --- word list ---------------------------------------------------------------
+
+var (
+	blockedWords   map[string]struct{} // one normalized word
+	blockedPhrases []string            // several normalized words, " w1 w2 " form
+)
+
+func init() {
+	blockedWords = make(map[string]struct{})
+	for _, list := range [][]string{blockedFR, blockedNL, blockedEN} {
+		for _, entry := range list {
+			words := tokens(entry)
+			switch len(words) {
+			case 0:
+			case 1:
+				blockedWords[words[0]] = struct{}{}
+			default:
+				blockedPhrases = append(blockedPhrases, " "+strings.Join(words, " ")+" ")
+			}
+		}
+	}
+}
+
+func containsBlocked(text string) bool {
+	for _, w := range tokens(text) {
+		if _, ok := blockedWords[w]; ok {
+			return true
+		}
+	}
+	// Expressions are looked for inside one sentence part only, so that
+	// « mon jean est sale, noir de boue » does not read « sale noir ».
+	for _, part := range strings.FieldsFunc(text, isClauseBreak) {
+		words := tokens(part)
+		if len(words) < 2 {
+			continue
+		}
+		joined := " " + strings.Join(words, " ") + " "
+		for _, p := range blockedPhrases {
+			if strings.Contains(joined, p) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func isClauseBreak(r rune) bool {
+	switch r {
+	case '.', ',', ';', ':', '!', '?', '\n', '\r', '…':
+		return true
+	}
+	return false
+}
+
+// tokens lowercases text, removes accents, undoes the common digit/symbol
+// swaps (c0nnard, $alope), turns a letter stretched 3 times or more back into
+// one (connaaaard = connard; a double letter like « nn » stays) and splits on
+// everything that is not a letter. Apostrophes split too: « t'es » gives
+// « t », « es ».
+func tokens(text string) []string {
+	var out []string
+	var word []rune
+	flush := func() {
+		if len(word) > 0 {
+			out = append(out, string(squeeze(word)))
+			word = word[:0]
+		}
+	}
+	for _, r := range strings.ToLower(text) {
+		r = fold(r)
+		if !unicode.IsLetter(r) {
+			flush()
+			continue
+		}
+		word = append(word, r)
+	}
+	flush()
+	return out
+}
+
+// squeeze replaces each run of 3 or more identical letters by one letter.
+func squeeze(w []rune) []rune {
+	out := make([]rune, 0, len(w))
+	for i := 0; i < len(w); {
+		j := i
+		for j < len(w) && w[j] == w[i] {
+			j++
+		}
+		if j-i >= 3 {
+			out = append(out, w[i])
+		} else {
+			out = append(out, w[i:j]...)
+		}
+		i = j
+	}
+	return out
+}
+
+// fold maps an accented letter to its base letter and a look-alike symbol to
+// the letter it hides. Other runes are returned unchanged.
+func fold(r rune) rune {
+	switch r {
+	case 'à', 'á', 'â', 'ä', 'ã', 'å', '@', '4':
+		return 'a'
+	case 'ç':
+		return 'c'
+	case 'é', 'è', 'ê', 'ë', '3':
+		return 'e'
+	case 'î', 'ï', 'í', 'ì', '1':
+		return 'i'
+	case 'ô', 'ö', 'ó', 'ò', 'õ', '0':
+		return 'o'
+	case 'û', 'ü', 'ú', 'ù':
+		return 'u'
+	case 'ÿ', 'ý':
+		return 'y'
+	case 'ñ':
+		return 'n'
+	case '$', '5':
+		return 's'
+	case '7':
+		return 't'
+	}
+	return r
+}
+
+// --- contact details ---------------------------------------------------------
+
+// Plain address, or one written « nom (at) site.be » / « nom [at] site.be ».
+var emailRe = regexp.MustCompile(`(?i)[a-z0-9._%+\-]+(?:@|\s*\(at\)\s*|\s*\[at\]\s*)[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,}`)
+
+func containsEmail(text string) bool {
+	if !strings.Contains(text, "@") && !strings.Contains(strings.ToLower(text), "at)") && !strings.Contains(strings.ToLower(text), "at]") {
+		return false // skip the regexp for the usual text
+	}
+	return emailRe.MatchString(text)
+}
+
+// containsPhone finds a phone number: a first group of at least 2 digits
+// starting with 0 (or right after « + »), then groups of at least 2 digits,
+// 9 digits in all. Groups are separated by spaces or by one of . - / (with
+// spaces around it or not); « (0) » as in « +32 (0)470 » is ignored.
+// Belgian numbers have 9 (02 123 45 67) or 10 (0470 12 34 56) digits and are
+// written 0470/12.34.56 or 02/123.45.67: the punctuation may change once.
+// Once punctuation is used, a plain space ends the number, so dates
+// (01/02/2026 03/02/2026), hours (08.30-12.00 13.00-17.00), scores (0-1 2-0)
+// and prices (0.50 0.80) do not match.
+func containsPhone(text string) bool {
+	rs := []rune(strings.ReplaceAll(text, "(0)", " "))
+	n := len(rs)
+	digitsAt := func(j int) int { // length of the digit run starting at j
+		k := j
+		for k < n && isDigit(rs[k]) {
+			k++
+		}
+		return k - j
+	}
+	for i := 0; i < n; i++ {
+		start := i
+		if rs[i] == '+' {
+			start = i + 1
+		} else if rs[i] != '0' {
+			continue
+		}
+		if i > 0 && (isDigit(rs[i-1]) || rs[i-1] == '+') {
+			continue // not the beginning of a number
+		}
+		first := digitsAt(start)
+		if first < 2 {
+			continue
+		}
+		digits := first
+		j := start + first
+		var punct rune // last punctuation separator used, 0 = none yet
+		changes := 0
+		for digits < 9 && j < n {
+			// separator: spaces, at most one punctuation mark, spaces
+			k := j
+			for k < n && isSpace(rs[k]) {
+				k++
+			}
+			var p rune
+			if k < n && (rs[k] == '.' || rs[k] == '-' || rs[k] == '/') {
+				p = rs[k]
+				k++
+				for k < n && isSpace(rs[k]) {
+					k++
+				}
+			}
+			if k == j {
+				break // no separator
+			}
+			if p == 0 && punct != 0 {
+				break // a plain space after punctuation: end of the number
+			}
+			if p != 0 {
+				if punct != 0 && p != punct {
+					changes++
+					if changes > 1 {
+						break
+					}
+				}
+				punct = p
+			}
+			g := digitsAt(k)
+			if g < 2 {
+				break
+			}
+			digits += g
+			j = k + g
+		}
+		if digits >= 9 {
+			return true
+		}
+	}
+	return false
+}
+
+func isDigit(r rune) bool { return r >= '0' && r <= '9' }
+
+func isSpace(r rune) bool { return r == ' ' || r == '\u00a0' || r == '\t' }

@@ -61,6 +61,10 @@ void main() {
       expect(apiErrorMessage(en, const ApiException('x', statusCode: 400, code: 'VALIDATION_ERROR')),
           en.errorInvalidRequest);
       expect(apiErrorMessage(nl, const ApiException('x', statusCode: 404, code: 'NOT_FOUND')), nl.errorNoteGone);
+      expect(apiErrorMessage(fr, const ApiException('x', statusCode: 422, code: 'CONTENT_NOT_ALLOWED')),
+          fr.errorContentNotAllowed);
+      expect(apiErrorMessage(nl, const ApiException('x', statusCode: 422, code: 'CONTACT_NOT_ALLOWED')),
+          nl.errorContactNotAllowed);
       expect(apiErrorMessage(fr, const ApiException('x', statusCode: 401, code: 'AUTH_INVALID')),
           fr.errorSessionExpired);
       expect(apiErrorMessage(fr, const ApiException('x', statusCode: 404, code: 'USER_NOT_FOUND')),
