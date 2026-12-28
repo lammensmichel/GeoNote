@@ -73,7 +73,7 @@ mobile/
 - `GET /api/v1/auth/me`
 - `GET /api/v1/me/profile` — streak + badges
 - `DELETE /api/v1/me` — delete own account + all data (body `{"password"}`, or `{"id_token"}` for an account without password: Firebase token whose `sub` = the account's `firebase_uid`, Google sign-in < 5 min old; GDPR). Users expose `auth_provider` (`email` / `google.com`): the app picks the confirmation from it
-- `POST /api/v1/messages` — create (AntiSpam: 30s cooldown). Refused with 422 before any DB call (`internal/moderation`, #88): `CONTENT_NOT_ALLOWED` (insult/threat/hate, FR/NL/EN list in `moderation/words.go`, whole words or word sequences after lowercase, accents, look-alike digits and stretched letters are undone) or `CONTACT_NOT_ALLOWED` (phone number or e-mail, public notes only); the answer never names what matched
+- `POST /api/v1/messages` — create (AntiSpam: `postCooldown`, a refused note uses it up too, which slows trying words one by one). Refused with 422 before any DB call (`internal/moderation`, #88): `CONTENT_NOT_ALLOWED` (insult/threat/hate, FR/NL/EN list in `moderation/words.go`, whole words or word sequences after lowercase, accents, look-alike digits and stretched letters are undone) or `CONTACT_NOT_ALLOWED` (phone number or e-mail, public notes only); the answer never names what matched
 - `DELETE /api/v1/messages/{id}`
 - `POST /api/v1/messages/{id}/unlock` — mystery unlock (sends lat/lng)
 - `POST /api/v1/messages/{id}/like`

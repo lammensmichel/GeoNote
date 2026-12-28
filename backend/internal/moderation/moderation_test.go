@@ -20,6 +20,10 @@ func TestCheckBlocked(t *testing.T) {
 		"vuile jood",
 		"klootzak!",
 		"#connard",
+		"j'vais te tuer",
+		"Je vais vous tuer",
+		"I am going to kill you",
+		"ik maak jou dood",
 	}
 	for _, s := range refused {
 		if got := Check(s, false); got != Blocked {
@@ -42,6 +46,22 @@ func TestCheckAllowed(t *testing.T) {
 		"Connardise n'est pas un mot",
 		"Le pain bâtard de cette boulangerie est top",
 		"Cool spot, see you at 8",
+		"Je suis en retard, le train a du retard",
+		"On fait la bamboula ce soir",
+		"Concert de NTM à Forest National",
+		"Ik snap er geen flikker van",
+		"Bum a fag? Life's a bitch",
+		"T'es mort de rire",
+		"Je vais te planter là si tu traînes",
+		"Je vais te défoncer à Mario Kart",
+		"Mom's gonna kill you",
+		"Mon jean est sale, noir de boue",
+		"Ouvert 08.30-12.00 13.00-17.00",
+		"Ouvert 08.30 - 12.00 / 13.00 - 17.00",
+		"Dates: 01/02/2026 03/02/2026",
+		"Scores: 0-1 2-0 1-1 3-2 1-0",
+		"Prix 0.50 0.80 1.20 1.50",
+		"Concert @ Flagey.Venez nombreux",
 		"",
 	}
 	for _, s := range ok {
@@ -62,6 +82,10 @@ func TestCheckContact(t *testing.T) {
 		"écris à jean.dupont@example.be",
 		"jean (at) example.be",
 		"JEAN@EXAMPLE.COM",
+		"0470/12.34.56",
+		"0470 12 34 56 7 8 9 1 2 3",
+		"0470 - 12 - 34 - 56",
+		"02 123 45 67",
 	}
 	for _, s := range refused {
 		if got := Check(s, true); got != Contact {
@@ -100,4 +124,13 @@ func BenchmarkCheck500(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		Check(s, true)
 	}
+}
+
+func FuzzCheck(f *testing.F) {
+	for _, s := range []string{"0470 12 34 56", "+32 (0)470", "+", "0", "0 -", "a@b.be", "connard"} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, s string) {
+		Check(s, true) // must never panic
+	})
 }

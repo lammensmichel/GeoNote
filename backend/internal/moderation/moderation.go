@@ -3,8 +3,9 @@
 // words.go), and phone numbers or e-mail addresses in what everyone can read.
 //
 // The check is pure (no database, no network) and costs some tens of microseconds
-// for a 500-character note. The answer never says which word matched, so the
-// list cannot be probed one word at a time.
+// for a 500-character note. The answer never says which word matched (the
+// list is in this public repository anyway: the point is not to teach the
+// author how to get around it in the moment).
 package moderation
 
 import (
@@ -61,20 +62,32 @@ func init() {
 }
 
 func containsBlocked(text string) bool {
-	words := tokens(text)
-	for _, w := range words {
+	for _, w := range tokens(text) {
 		if _, ok := blockedWords[w]; ok {
 			return true
 		}
 	}
-	if len(blockedPhrases) == 0 || len(words) < 2 {
-		return false
-	}
-	joined := " " + strings.Join(words, " ") + " "
-	for _, p := range blockedPhrases {
-		if strings.Contains(joined, p) {
-			return true
+	// Expressions are looked for inside one sentence part only, so that
+	// « mon jean est sale, noir de boue » does not read « sale noir ».
+	for _, part := range strings.FieldsFunc(text, isClauseBreak) {
+		words := tokens(part)
+		if len(words) < 2 {
+			continue
 		}
+		joined := " " + strings.Join(words, " ") + " "
+		for _, p := range blockedPhrases {
+			if strings.Contains(joined, p) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func isClauseBreak(r rune) bool {
+	switch r {
+	case '.', ',', ';', ':', '!', '?', '\n', '\r', '…':
+		return true
 	}
 	return false
 }
@@ -154,7 +167,7 @@ func fold(r rune) rune {
 // --- contact details ---------------------------------------------------------
 
 // Plain address, or one written « nom (at) site.be » / « nom [at] site.be ».
-var emailRe = regexp.MustCompile(`(?i)[a-z0-9._%+\-]+\s*(?:@|\(at\)|\[at\])\s*[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,}`)
+var emailRe = regexp.MustCompile(`(?i)[a-z0-9._%+\-]+(?:@|\s*\(at\)\s*|\s*\[at\]\s*)[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,}`)
 
 func containsEmail(text string) bool {
 	if !strings.Contains(text, "@") && !strings.Contains(strings.ToLower(text), "at)") && !strings.Contains(strings.ToLower(text), "at]") {
@@ -163,54 +176,80 @@ func containsEmail(text string) bool {
 	return emailRe.MatchString(text)
 }
 
-// containsPhone finds a phone number: a group of digits starting with 0, or
-// one right after « + », followed by more digits for 9 to 15 digits in all,
-// groups separated by one space, dot, dash, slash or parenthesis.
-// Belgian numbers have 9 (02 123 45 67) or 10 (0470 12 34 56) digits.
-// Dates (28/12/2026), years (1990 2000) and prices (1 500) do not match.
+// containsPhone finds a phone number: a first group of at least 2 digits
+// starting with 0 (or right after « + »), then groups of at least 2 digits,
+// 9 digits in all. Groups are separated by spaces or by one of . - / (with
+// spaces around it or not); « (0) » as in « +32 (0)470 » is ignored.
+// Belgian numbers have 9 (02 123 45 67) or 10 (0470 12 34 56) digits and are
+// written 0470/12.34.56 or 02/123.45.67: the punctuation may change once.
+// Once punctuation is used, a plain space ends the number, so dates
+// (01/02/2026 03/02/2026), hours (08.30-12.00 13.00-17.00), scores (0-1 2-0)
+// and prices (0.50 0.80) do not match.
 func containsPhone(text string) bool {
-	rs := []rune(text)
+	rs := []rune(strings.ReplaceAll(text, "(0)", " "))
 	n := len(rs)
+	digitsAt := func(j int) int { // length of the digit run starting at j
+		k := j
+		for k < n && isDigit(rs[k]) {
+			k++
+		}
+		return k - j
+	}
 	for i := 0; i < n; i++ {
 		start := i
-		plus := false
 		if rs[i] == '+' {
-			plus = true
 			start = i + 1
-		}
-		if start >= n || !isDigit(rs[start]) {
+		} else if rs[i] != '0' {
 			continue
 		}
-		if start > 0 && !plus && isDigit(rs[start-1]) {
-			continue // not the beginning of a group
+		if i > 0 && (isDigit(rs[i-1]) || rs[i-1] == '+') {
+			continue // not the beginning of a number
 		}
-		if !plus && rs[start] != '0' {
+		first := digitsAt(start)
+		if first < 2 {
 			continue
 		}
-		if plus && i > 0 && isDigit(rs[i-1]) {
-			continue
-		}
-		digits := 0
-		j := start
-		for j < n {
-			if isDigit(rs[j]) {
-				digits++
-				j++
-				continue
-			}
-			// one separator between two digits (a parenthesis may follow a space: « +32 (0)470 »)
+		digits := first
+		j := start + first
+		var punct rune // last punctuation separator used, 0 = none yet
+		changes := 0
+		for digits < 9 && j < n {
+			// separator: spaces, at most one punctuation mark, spaces
 			k := j
-			seps := 0
-			for k < n && isPhoneSep(rs[k]) && seps < 2 {
+			for k < n && isSpace(rs[k]) {
 				k++
-				seps++
 			}
-			if seps == 0 || k >= n || !isDigit(rs[k]) {
+			var p rune
+			if k < n && (rs[k] == '.' || rs[k] == '-' || rs[k] == '/') {
+				p = rs[k]
+				k++
+				for k < n && isSpace(rs[k]) {
+					k++
+				}
+			}
+			if k == j {
+				break // no separator
+			}
+			if p == 0 && punct != 0 {
+				break // a plain space after punctuation: end of the number
+			}
+			if p != 0 {
+				if punct != 0 && p != punct {
+					changes++
+					if changes > 1 {
+						break
+					}
+				}
+				punct = p
+			}
+			g := digitsAt(k)
+			if g < 2 {
 				break
 			}
-			j = k
+			digits += g
+			j = k + g
 		}
-		if digits >= 9 && digits <= 15 {
+		if digits >= 9 {
 			return true
 		}
 	}
@@ -219,10 +258,4 @@ func containsPhone(text string) bool {
 
 func isDigit(r rune) bool { return r >= '0' && r <= '9' }
 
-func isPhoneSep(r rune) bool {
-	switch r {
-	case ' ', '.', '-', '/', '(', ')', '\u00a0':
-		return true
-	}
-	return false
-}
+func isSpace(r rune) bool { return r == ' ' || r == '\u00a0' || r == '\t' }
