@@ -71,6 +71,12 @@ type Config struct {
 	// une preview Vercel si la variable vaut pour « All Environments » :
 	// ne jamais la poser a 1 sur Vercel, docs/migrations.md).
 	AutoMigrate bool
+	// AutoPurge : l'API efface elle-meme, au plus une fois par 24 h, les
+	// messages expires depuis plus de 30 jours (secours du workflow
+	// purge-expired-prod, #4 ; internal/service/retention.go). Meme regle
+	// que AutoMigrate : actif par defaut seulement en production, jamais
+	// sur une preview ; AUTO_PURGE=0 le coupe.
+	AutoPurge bool
 }
 
 func Load() *Config {
@@ -123,6 +129,7 @@ func Load() *Config {
 		FirebaseProjectID: strings.TrimSpace(getEnv("FIREBASE_PROJECT_ID", "")),
 		SiteEnabled:       siteEnabled(getEnv("SITE_ENABLED", ""), deployed),
 		AutoMigrate:       boolSetting(getEnv("AUTO_MIGRATE", ""), isProductionDeploy(deployed)),
+		AutoPurge:         boolSetting(getEnv("AUTO_PURGE", ""), isProductionDeploy(deployed)),
 	}
 }
 

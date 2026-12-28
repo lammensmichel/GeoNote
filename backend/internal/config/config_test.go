@@ -62,7 +62,7 @@ func TestRedisOptionsFastTimeouts(t *testing.T) {
 
 // clearEnv neutralise les variables lues par Load pour un test isole.
 func clearEnv(t *testing.T) {
-	for _, k := range []string{"VERCEL", "APP_ENV", "DATABASE_URL", "JWT_SECRET", "DB_MAX_CONNS", "CORS_ALLOWED_ORIGINS", "REDIS_URL", "KV_URL", "AUTO_MIGRATE", "VERCEL_ENV"} {
+	for _, k := range []string{"VERCEL", "APP_ENV", "DATABASE_URL", "JWT_SECRET", "DB_MAX_CONNS", "CORS_ALLOWED_ORIGINS", "REDIS_URL", "KV_URL", "AUTO_MIGRATE", "AUTO_PURGE", "VERCEL_ENV"} {
 		t.Setenv(k, "")
 	}
 }
@@ -303,6 +303,32 @@ func TestAutoMigrate(t *testing.T) {
 		}
 		if got := Load().AutoMigrate; got != c.want {
 			t.Errorf("%v : AutoMigrate = %v, attendu %v", c.env, got, c.want)
+		}
+	}
+}
+
+func TestAutoPurge(t *testing.T) {
+	cases := []struct {
+		env  map[string]string
+		want bool
+	}{
+		{map[string]string{}, false},
+		{map[string]string{"VERCEL": "1", "VERCEL_ENV": "production"}, true},
+		{map[string]string{"VERCEL": "1", "VERCEL_ENV": "preview"}, false},
+		{map[string]string{"VERCEL": "1"}, false},
+		{map[string]string{"APP_ENV": "production"}, true},
+		{map[string]string{"VERCEL": "1", "VERCEL_ENV": "production", "AUTO_PURGE": "0"}, false},
+		// Couper les migrations ne coupe pas l'effacement, et l'inverse.
+		{map[string]string{"VERCEL": "1", "VERCEL_ENV": "production", "AUTO_MIGRATE": "0"}, true},
+		{map[string]string{"AUTO_PURGE": "1"}, true},
+	}
+	for _, c := range cases {
+		clearEnv(t)
+		for k, v := range c.env {
+			t.Setenv(k, v)
+		}
+		if got := Load().AutoPurge; got != c.want {
+			t.Errorf("%v : AutoPurge = %v, attendu %v", c.env, got, c.want)
 		}
 	}
 }
