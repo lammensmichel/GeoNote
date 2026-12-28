@@ -201,7 +201,10 @@ notre base de données, avec sa position, 30 jours après son expiration ».
      ou `APP_ENV=production` hors Vercel), jamais sur une preview ;
      `AUTO_PURGE=0` dans Vercel la coupe. Sur Vercel, une instance endormie
      ne compte pas les heures : le passage a lieu à la première vérification
-     d'une instance réveillée après les 24 h.
+     d'une instance réveillée après les 24 h. Si Vercel gèle l'instance
+  pendant un passage, il peut finir en `timeout` (les lots déjà faits
+  restent effacés, `last_count` peut être plus bas que la réalité) : il est
+  repris environ 1 h plus tard.
   Les deux voies peuvent tourner le même jour : la seconde ne trouve
   simplement plus rien à effacer.
 - **Ce qui est effacé** : les messages dont `expires_at` est passé depuis plus

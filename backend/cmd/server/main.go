@@ -216,8 +216,9 @@ func main() {
 	// purge-expired-prod, #4) : en fond, au plus une fois par 24 h ----
 	jobsCtx, stopJobs := context.WithCancel(context.Background())
 	defer stopJobs()
+	var jobsDone <-chan struct{}
 	if cfg.AutoPurge {
-		service.NewRetentionJob(pool, poolCfg, log.Printf).Start(jobsCtx)
+		jobsDone = service.NewRetentionJob(pool, poolCfg, log.Printf).Start(jobsCtx)
 	}
 
 	quit := make(chan os.Signal, 1)
@@ -225,6 +226,13 @@ func main() {
 	<-quit
 	log.Println("arret en cours...")
 	stopJobs()
+	if jobsDone != nil {
+		// Laisser un passage en cours noter sa fin avant pool.Close().
+		select {
+		case <-jobsDone:
+		case <-time.After(12 * time.Second):
+		}
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

@@ -73,9 +73,13 @@ func NewRetentionJob(pool *pgxpool.Pool, poolCfg *pgxpool.Config, logf func(stri
 	return j
 }
 
-// Start lance la tache en fond jusqu'a l'annulation de ctx.
-func (j *RetentionJob) Start(ctx context.Context) {
+// Start lance la tache en fond jusqu'a l'annulation de ctx. Le canal
+// renvoye se ferme quand la goroutine est finie (attendre a l'arret pour
+// que la fin du passage soit notee avant la fermeture du pool).
+func (j *RetentionJob) Start(ctx context.Context) <-chan struct{} {
+	done := make(chan struct{})
 	go func() {
+		defer close(done)
 		timer := time.NewTimer(j.FirstDelay)
 		defer timer.Stop()
 		for {
@@ -84,10 +88,14 @@ func (j *RetentionJob) Start(ctx context.Context) {
 				return
 			case <-timer.C:
 			}
+			if ctx.Err() != nil {
+				return
+			}
 			j.RunOnce(ctx)
 			timer.Reset(j.Check)
 		}
 	}()
+	return done
 }
 
 // RunOnce fait un passage s'il est du. Elle ne panique jamais et ne renvoie

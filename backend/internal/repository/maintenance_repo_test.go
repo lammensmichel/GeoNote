@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"strings"
 	"testing"
@@ -24,6 +25,8 @@ func TestErrorCodeAndPublicError(t *testing.T) {
 		{context.DeadlineExceeded, "timeout", "delai"},
 		{context.Canceled, "canceled", "interrompu"},
 		{errors.New("days = 3 : au moins 30 jours"), "other", "erreur inattendue"},
+		{fmt.Errorf("x: %w", &pgconn.ConnectError{}), "connect", "connexion a la base impossible"},
+		{&net.OpError{Op: "read", Err: errors.New("reset by 10.0.0.1")}, "network", "connexion a la base perdue"},
 	} {
 		if got := ErrorCode(c.err); got != c.code {
 			t.Errorf("ErrorCode(%v) = %q, attendu %q", c.err, got, c.code)

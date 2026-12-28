@@ -127,7 +127,7 @@ func TestRetentionStartStops(t *testing.T) {
 	j := f.job()
 	j.Check = 5 * time.Millisecond
 	ctx, cancel := context.WithCancel(context.Background())
-	j.Start(ctx)
+	done := j.Start(ctx)
 	deadline := time.Now().Add(2 * time.Second)
 	for {
 		f.mu.Lock()
@@ -142,7 +142,11 @@ func TestRetentionStartStops(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	cancel()
-	time.Sleep(20 * time.Millisecond)
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("la goroutine ne s'arrete pas")
+	}
 	f.mu.Lock()
 	n := f.purges
 	f.mu.Unlock()
