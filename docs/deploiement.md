@@ -110,6 +110,7 @@ Projet `geo-note` (API) :
 | `REDIS_URL` ou `KV_URL` | posée par Upstash |
 | `CORS_ALLOWED_ORIGINS` | adresse(s) exacte(s) de l'appli web (`https://…`), séparées par des virgules |
 | `DB_MAX_CONNS` | facultatif (5 par défaut en production) |
+| `AUTO_PURGE` | facultatif : `0` coupe l'effacement des messages expirés lancé par l'API (actif par défaut en production seulement, jamais sur une preview, §6). Ne jamais poser `1` sur *All Environments* (même raison que `AUTO_MIGRATE`) |
 | `AUTO_MIGRATE` | facultatif : `0` coupe les migrations au démarrage (actives par défaut en production seulement, jamais sur une preview). **Ne jamais poser `1`** : sur *All Environments*, il les activerait aussi sur les previews, avec du code pas encore relu, sur la base de production |
 | `SITE_ENABLED` | `1` pour servir la page d'accueil publique sur `/` (absent = désactivée en production). **À ne mettre qu'une fois la politique de confidentialité et les CGU publiées en ligne** (#4, #48) : la page collecte des e-mails et renvoie vers `/{fr,nl,en}/privacy` et `/{fr,nl,en}/terms`, routes encore à ajouter dans `backend/internal/site`. |
 
@@ -180,12 +181,29 @@ Doc Neon : https://neon.com/docs/postgres/backup-restore/backups
 La politique de confidentialité promet : « un message expiré est effacé de
 notre base de données, avec sa position, 30 jours après son expiration ».
 
-- **Qui le fait** : le workflow GitHub `purge-expired-prod`
-  (`.github/workflows/purge-expired-prod.yml`), **une fois par jour à 03:17
-  UTC**. Il lance `go run ./cmd/purgeexpired` avec le secret
-  `PROD_DATABASE_URL` déjà utilisé par `migrate-prod` (environnement
-  `production`). Rien à configurer sur Vercel, aucune dépense (minutes
-  GitHub Actions gratuites pour un dépôt public), aucune charge sur l'API.
+- **Qui le fait** : deux voies, la même fonction
+  (`repository.PurgeExpiredMessages`) et les mêmes garde-fous.
+  1. Le workflow GitHub `purge-expired-prod`
+     (`.github/workflows/purge-expired-prod.yml`), **une fois par jour à 03:17
+     UTC**, avec `go run ./cmd/purgeexpired`. **Il ne fait rien tant que le
+     secret `PROD_DATABASE_URL` manque dans l'environnement GitHub
+     `production`** (journal : « Secret absent : rien n'est fait ») ; c'est le
+     même secret que `migrate-prod` (étapes dans le ticket #56, réservé au
+     propriétaire).
+  2. **Voie de secours : l'API de production elle-même** (`internal/service/retention.go`,
+     #4). Une fois par heure, chaque instance regarde si le dernier passage a
+     plus de 24 h (table `maintenance_runs`, migration 017, sous un verrou
+     consultatif propre à la maintenance) ; une seule le réserve et efface,
+     dans une goroutine, avec **sa propre connexion** (jamais une du pool des
+     requêtes), au plus 3 minutes. Une requête n'attend jamais l'effacement et
+     ne peut pas échouer à cause de lui. Un échec est retenté environ 1 h plus
+     tard. Active par défaut seulement en production (`VERCEL_ENV=production`
+     ou `APP_ENV=production` hors Vercel), jamais sur une preview ;
+     `AUTO_PURGE=0` dans Vercel la coupe. Sur Vercel, une instance endormie
+     ne compte pas les heures : le passage a lieu à la première vérification
+     d'une instance réveillée après les 24 h.
+  Les deux voies peuvent tourner le même jour : la seconde ne trouve
+  simplement plus rien à effacer.
 - **Ce qui est effacé** : les messages dont `expires_at` est passé depuis plus
   de 30 jours, avec leurs commentaires, j'aime, réactions, ouvertures de
   mystère et signalements (`ON DELETE CASCADE`). Une note sponsorisée
@@ -196,9 +214,16 @@ notre base de données, avec sa position, 30 jours après son expiration ».
 - **Ce qui est gardé** : les notes sans expiration (`expires_at` vide :
   contenu de départ du compte officiel, mystères). Le compteur de zones
   explorées (`total_zones`) ne baisse pas quand de vieux messages partent.
-- **Vérifier** : GitHub → *Actions* → *Purge expired messages (production)* :
-  le journal donne seulement un nombre (« N message(s) … efface(s) ») ou un
-  code SQLSTATE, jamais la base ni un message.
+- **Vérifier** :
+  - workflow : GitHub → *Actions* → *Purge expired messages (production)* :
+    le journal donne seulement un nombre (« N message(s) … efface(s) ») ou un
+    code SQLSTATE, jamais la base ni un message ;
+  - API : journaux Vercel, lignes `[retention]` (nombre de messages effacés,
+    ou un code court) ; ou, dans la console Neon (propriétaire),
+    `SELECT * FROM maintenance_runs;` : date du dernier passage
+    (`started_at`, `finished_at`), nombre effacé (`last_count`) et code du
+    dernier échec (`last_error`, SQLSTATE ou `timeout`). Aucune donnée
+    personnelle dans cette table.
 - **Lancer à la main** : même page → *Run workflow* (depuis `main`). Cocher
   « Compter seulement » pour voir combien de messages seraient effacés sans
   rien effacer.

@@ -21,7 +21,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/mimi6060/GeoNote/backend/internal/repository"
@@ -85,14 +84,8 @@ func run(days, batch, maxBatches int, dryRun bool) error {
 }
 
 // safe keeps only what may appear in a public log: the SQLSTATE code of a
-// database error, never its text (it may quote data or name the server).
+// database error or a category, never its text (it may quote data or name
+// the server). See repository.PublicError.
 func safe(err error) error {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		return fmt.Errorf("erreur de la base (SQLSTATE %s)", pgErr.Code)
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return errors.New("delai depasse")
-	}
-	return errors.New("connexion a la base perdue")
+	return repository.PublicError(err)
 }

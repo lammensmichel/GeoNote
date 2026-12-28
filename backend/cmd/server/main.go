@@ -212,10 +212,19 @@ func main() {
 		}
 	}()
 
+	// ---- Effacement des messages expires depuis 30 jours (secours de
+	// purge-expired-prod, #4) : en fond, au plus une fois par 24 h ----
+	jobsCtx, stopJobs := context.WithCancel(context.Background())
+	defer stopJobs()
+	if cfg.AutoPurge {
+		service.NewRetentionJob(pool, poolCfg, log.Printf).Start(jobsCtx)
+	}
+
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
 	log.Println("arret en cours...")
+	stopJobs()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
