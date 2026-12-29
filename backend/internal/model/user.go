@@ -19,13 +19,29 @@ type User struct {
 	// AuthProvider : "email" (mot de passe) ou le fournisseur Firebase
 	// ("google.com"...). Un compte non "email" n'a pas de mot de passe :
 	// l'appli confirme alors la suppression par une reconnexion Google.
-	AuthProvider string    `json:"auth_provider"`
-	CreatedAt    time.Time `json:"created_at"`
+	AuthProvider string `json:"auth_provider"`
+	// RulesAccepted : la personne a accepté la version en cours des « Règles
+	// de GeoNote » (RulesVersion). Sinon l'appli les montre avant de publier.
+	RulesAccepted bool      `json:"rules_accepted"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 // TermsVersion identifie la version des conditions acceptees a l'inscription.
 // A changer quand les CGU ou la politique de confidentialite changent.
 const TermsVersion = "2026-12"
+
+// RulesVersion identifie la version des « Règles de GeoNote » (ticket #88),
+// dont le texte est dans l'appli (fichiers ARB, rulesItem*) : à changer en
+// même temps que kRulesVersion (mobile/lib/widgets/rules_dialog.dart) quand
+// les règles changent ; chacun doit alors les accepter à nouveau.
+// Lettres, chiffres et tirets seulement (utilisé tel quel dans le SQL).
+const RulesVersion = "2026-12"
+
+// AcceptRulesRequest : POST /api/v1/me/rules. Version = celle que l'appli a
+// montrée ; une autre que RulesVersion est refusée (409 RULES_OUTDATED).
+type AcceptRulesRequest struct {
+	Version string `json:"version"`
+}
 
 // MinimumAge : age minimum pour s'inscrire (RGPD en Belgique : 13 ans, mais
 // GeoNote partage une position ; choix du ticket #4 : 16 ans).

@@ -134,6 +134,24 @@ class AuthProvider extends ChangeNotifier {
     await logout();
   }
 
+  /// Vrai si la version en cours des « Règles de GeoNote » est acceptée.
+  bool get rulesAccepted => _user?.rulesAccepted ?? false;
+
+  /// Enregistre l'acceptation des règles ([version] = celle montrée).
+  Future<void> acceptRules(String version) async {
+    await _api.acceptRules(version);
+    if (_user != null) _user = _user!.copyWith(rulesAccepted: true);
+    notifyListeners();
+  }
+
+  /// Le serveur a répondu RULES_NOT_ACCEPTED (règles changées depuis la
+  /// connexion) : elles seront montrées au prochain essai.
+  void markRulesNotAccepted() {
+    if (_user == null || !_user!.rulesAccepted) return;
+    _user = _user!.copyWith(rulesAccepted: false);
+    notifyListeners();
+  }
+
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('token');

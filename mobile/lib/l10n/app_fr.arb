@@ -430,5 +430,27 @@
   "shareCapsule": "Une capsule temporelle s'ouvre bientôt sur GeoNote.\n{link}",
   "@shareCapsule": {"description": "link = adresse de la note.", "placeholders": {"link": {"type": "String"}}},
   "shareNote": "{content}\n\nDécouvrez cette note sur GeoNote : {link}",
-  "@shareNote": {"description": "Texte envoyé par « Partager » ; content = texte de la note, link = son adresse.", "placeholders": {"content": {"type": "String"}, "link": {"type": "String"}}}
+  "@shareNote": {"description": "Texte envoyé par « Partager » ; content = texte de la note, link = son adresse.", "placeholders": {"content": {"type": "String"}, "link": {"type": "String"}}},
+
+  "rulesTitle": "Les règles de GeoNote",
+  "@rulesTitle": {"description": "Titre de l'écran des règles, montré une fois avant la première note ou le premier commentaire (#88), et dans Réglages."},
+  "rulesIntro": "Avant de publier, lisez ces 5 règles. Elles protègent tout le monde.",
+  "rulesItemRespect": "Respectez les autres : pas d'insulte, de menace, de harcèlement ni de haine.",
+  "rulesItemPrivacy": "Protégez la vie privée : pas d'adresse, de téléphone ni d'e-mail de quelqu'un sans son accord.",
+  "rulesItemSafety": "Rien de violent, de sexuel ou d'illégal, rien qui met quelqu'un en danger.",
+  "rulesItemSpam": "Pas de spam, d'arnaque ni de publicité cachée.",
+  "rulesItemPlace": "Restez prudent sur place : respectez le code de la route et les lieux privés.",
+  "rulesAutomatic": "Avant la publication, un filtre automatique refuse les textes avec des insultes, des menaces, des propos haineux, un numéro de téléphone ou une adresse e-mail. Vous pouvez signaler une note. Nous pouvons retirer un contenu ou suspendre un compte qui ne respecte pas ces règles.",
+  "@rulesAutomatic": {"description": "Information obligatoire (DSA art. 14) : les textes sont contrôlés automatiquement avant publication."},
+  "rulesContact": "Une question, une décision à contester : {email}",
+  "@rulesContact": {"description": "email = adresse de contact de GeoNote.", "placeholders": {"email": {"type": "String"}}},
+  "rulesAccept": "J'accepte les règles",
+  "rulesLater": "Plus tard",
+  "rulesClose": "Fermer",
+  "rulesAcceptFailed": "L'accord n'a pas pu être enregistré. Réessayez.",
+  "errorRulesNotAccepted": "Acceptez d'abord les règles de GeoNote, puis réessayez.",
+  "settingsRules": "Règles de GeoNote",
+  "settingsContact": "Nous contacter",
+  "contactCopied": "Adresse copiée : {email}",
+  "@contactCopied": {"description": "Message après un appui sur « Nous contacter » : l'adresse est copiée.", "placeholders": {"email": {"type": "String"}}}
 }

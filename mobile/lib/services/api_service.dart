@@ -121,6 +121,17 @@ class ApiService {
     return User.fromJson(body['data'] as Map<String, dynamic>);
   }
 
+  /// Enregistre l'acceptation des « Règles de GeoNote » ([version] = celle
+  /// montrée ; une autre que celle du serveur donne 409 RULES_OUTDATED).
+  Future<void> acceptRules(String version) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/me/rules'),
+      headers: _headers,
+      body: jsonEncode({'version': version}),
+    );
+    _checkError(response);
+  }
+
   // ---- Messages ----
 
   /// Notes autour d'un point. Avec [widen], le serveur cherche plus loin (5 km,

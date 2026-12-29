@@ -70,6 +70,9 @@ String apiErrorMessage(AppLocalizations t, ApiException e) {
       return t.errorContentNotAllowed;
     case 'CONTACT_NOT_ALLOWED':
       return t.errorContactNotAllowed;
+    case 'RULES_NOT_ACCEPTED':
+    case 'RULES_OUTDATED':
+      return t.errorRulesNotAccepted;
     case 'AUTH_REQUIRED':
     case 'AUTH_INVALID':
     case 'USER_NOT_FOUND':

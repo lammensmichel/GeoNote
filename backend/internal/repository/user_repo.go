@@ -36,10 +36,10 @@ func (r *UserRepo) Create(ctx context.Context, user *model.User) error {
 func (r *UserRepo) GetByEmail(ctx context.Context, email string) (*model.User, error) {
 	u := &model.User{}
 	err := r.pool.QueryRow(ctx,
-		`SELECT id, username, email, password_hash, avatar_url, is_anonymous, auth_provider, created_at
+		`SELECT id, username, email, password_hash, avatar_url, is_anonymous, auth_provider, `+rulesAcceptedSQL+`, created_at
 		 FROM users WHERE email = $1`,
 		email,
-	).Scan(&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.AvatarURL, &u.IsAnonymous, &u.AuthProvider, &u.CreatedAt)
+	).Scan(&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.AvatarURL, &u.IsAnonymous, &u.AuthProvider, &u.RulesAccepted, &u.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -49,14 +49,45 @@ func (r *UserRepo) GetByEmail(ctx context.Context, email string) (*model.User, e
 func (r *UserRepo) GetByID(ctx context.Context, id string) (*model.User, error) {
 	u := &model.User{}
 	err := r.pool.QueryRow(ctx,
-		`SELECT id, username, email, avatar_url, is_anonymous, auth_provider, created_at
-		 FROM users WHERE id = $1`,
+		`SELECT `+userColumns+` FROM users WHERE id = $1`,
 		id,
-	).Scan(&u.ID, &u.Username, &u.Email, &u.AvatarURL, &u.IsAnonymous, &u.AuthProvider, &u.CreatedAt)
+	).Scan(&u.ID, &u.Username, &u.Email, &u.AvatarURL, &u.IsAnonymous, &u.AuthProvider, &u.RulesAccepted, &u.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
 	return u, nil
+}
+
+// AcceptRules records that the user accepted the current « Règles de
+// GeoNote » (#88). Idempotent: accepting the same version again keeps the
+// first date. Returns ErrNotFound if the user does not exist.
+func (r *UserRepo) AcceptRules(ctx context.Context, id string) error {
+	tag, err := r.pool.Exec(ctx,
+		`UPDATE users
+		 SET rules_accepted_at = CASE WHEN rules_version IS NOT DISTINCT FROM $2
+		                              THEN COALESCE(rules_accepted_at, NOW()) ELSE NOW() END,
+		     rules_version = $2
+		 WHERE id = $1`,
+		id, model.RulesVersion)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// HasAcceptedRules reports whether the user accepted the current rules
+// (one primary-key read). An unknown user is false, not an error.
+func (r *UserRepo) HasAcceptedRules(ctx context.Context, id string) (bool, error) {
+	var ok bool
+	err := r.pool.QueryRow(ctx,
+		`SELECT `+rulesAcceptedSQL+` FROM users WHERE id = $1`, id).Scan(&ok)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return ok, err
 }
 
 // GetPasswordHash returns the bcrypt hash of a user's password.
@@ -120,11 +151,16 @@ func (r *UserRepo) Delete(ctx context.Context, id string) error {
 	return tx.Commit(ctx)
 }
 
-const userColumns = `id, username, email, avatar_url, is_anonymous, auth_provider, created_at`
+// rulesAcceptedSQL : vrai si la version en cours des règles est acceptée.
+// model.RulesVersion est une constante du code (lettres, chiffres, tirets),
+// jamais une saisie : elle peut être écrite dans la requête.
+const rulesAcceptedSQL = `COALESCE(rules_version = '` + model.RulesVersion + `', false)`
+
+const userColumns = `id, username, email, avatar_url, is_anonymous, auth_provider, ` + rulesAcceptedSQL + `, created_at`
 
 func scanUser(row pgx.Row) (*model.User, error) {
 	u := &model.User{}
-	err := row.Scan(&u.ID, &u.Username, &u.Email, &u.AvatarURL, &u.IsAnonymous, &u.AuthProvider, &u.CreatedAt)
+	err := row.Scan(&u.ID, &u.Username, &u.Email, &u.AvatarURL, &u.IsAnonymous, &u.AuthProvider, &u.RulesAccepted, &u.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}

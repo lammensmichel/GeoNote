@@ -50,5 +50,25 @@ void main() {
       expect(restored.id, user.id);
       expect(restored.username, user.username);
     });
+
+    test('règles acceptées (#88)', () {
+      final old = User.fromJson({'id': 'r1', 'username': 'rita', 'created_at': '2026-12-29T10:00:00Z'});
+      expect(old.rulesAccepted, isFalse, reason: 'ancienne API : règles à montrer');
+
+      final user = User.fromJson({
+        'id': 'r1',
+        'username': 'rita',
+        'auth_provider': 'google.com',
+        'rules_accepted': true,
+        'created_at': '2026-12-29T10:00:00Z',
+      });
+      expect(user.rulesAccepted, isTrue);
+      expect(User.fromJson(user.toJson()).rulesAccepted, isTrue);
+
+      final changed = user.copyWith(rulesAccepted: false);
+      expect(changed.rulesAccepted, isFalse);
+      expect(changed.authProvider, 'google.com');
+      expect(changed.id, 'r1');
+    });
   });
 }
