@@ -55,7 +55,15 @@ Reponse 201 : `{ "token": "...", "user": { ... } }`
 Reponse 200 : `{ "token": "...", "user": { ... } }`
 
 #### GET /auth/me (Auth)
-Reponse 200 : `{ "id": "...", "username": "...", ... }`
+Reponse 200 : `{ "id": "...", "username": "...", "rules_accepted": false, ... }`
+
+Chaque utilisateur renvoye (inscription, connexion, `/auth/me`) porte `rules_accepted` : vrai si la version en cours des « Regles de GeoNote » (`model.RulesVersion`) est acceptee.
+
+#### POST /me/rules (Auth)
+```json
+{ "version": "2026-12" }
+```
+Enregistre l'acceptation des « Regles de GeoNote » (#88) : date et version dans `users` (migration 018). `version` = celle que l'appli a montree. Reponse 200 : `{ "rules_accepted": true, "rules_version": "2026-12" }`. Une autre version : 409 `RULES_OUTDATED` (l'appli doit montrer les nouvelles regles). Accepter deux fois la meme version garde la premiere date.
 
 ### Messages
 
@@ -82,6 +90,8 @@ Reponse 200 :
 ```
 Reponse 201 : le message cree
 
+Reponse 403 `RULES_NOT_ACCEPTED` : les « Regles de GeoNote » ne sont pas acceptees (`POST /me/rules`). Ce controle passe avant le delai entre deux notes : un refus ne l'use pas.
+
 Reponse 422 (regles de GeoNote, #88 ; le texte de l'erreur ne dit jamais quel mot ou numero a bloque) :
 - `CONTENT_NOT_ALLOWED` : insulte, menace ou haine (liste FR/NL/EN dans `backend/internal/moderation/words.go`), quelle que soit la visibilite
 - `CONTACT_NOT_ALLOWED` : numero de telephone ou adresse e-mail dans une note publique
@@ -103,7 +113,7 @@ Reponse 200 : `{ "comments": [ ... ], "count": 3 }`
 ```
 Reponse 201 : le commentaire cree
 
-Reponse 422 : memes codes que `POST /messages` ; un commentaire est toujours controle pour les numeros et adresses e-mail (tous ceux qui voient la note le lisent).
+Reponse 403 `RULES_NOT_ACCEPTED` et 422 : memes codes que `POST /messages` ; un commentaire est toujours controle pour les numeros et adresses e-mail (tous ceux qui voient la note le lisent).
 
 ### Users
 

@@ -320,5 +320,23 @@
   "noteGoneSeeMap": "Go to the map",
   "shareMystery": "A mystery note is waiting for you on GeoNote: go there to read it!\n{link}",
   "shareCapsule": "A time capsule opens soon on GeoNote.\n{link}",
-  "shareNote": "{content}\n\nDiscover this note on GeoNote: {link}"
+  "shareNote": "{content}\n\nDiscover this note on GeoNote: {link}",
+
+  "rulesTitle": "GeoNote's rules",
+  "rulesIntro": "Before posting, read these 5 rules. They protect everyone.",
+  "rulesItemRespect": "Respect others: no insults, threats, harassment or hate.",
+  "rulesItemPrivacy": "Protect privacy: never post someone's address, phone number or e-mail without their consent.",
+  "rulesItemSafety": "Nothing violent, sexual or illegal, nothing that puts someone in danger.",
+  "rulesItemSpam": "No spam, scams or hidden advertising.",
+  "rulesItemPlace": "Be careful when you go there: follow traffic rules and respect private places.",
+  "rulesAutomatic": "Before posting, an automatic filter refuses texts with insults, threats or hate speech, and phone numbers or e-mail addresses in a public note or a comment. You can report a note. We may remove content or suspend an account that breaks these rules.",
+  "rulesContact": "A question, or a decision to challenge: {email}",
+  "rulesAccept": "I accept the rules",
+  "rulesLater": "Later",
+  "rulesClose": "Close",
+  "rulesAcceptFailed": "Your agreement could not be saved. Try again.",
+  "errorRulesNotAccepted": "First accept GeoNote's rules, then try again.",
+  "settingsRules": "GeoNote's rules",
+  "settingsContact": "Contact us",
+  "contactCopied": "Address copied: {email}"
 }

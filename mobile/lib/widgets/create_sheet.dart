@@ -12,6 +12,7 @@ import '../providers/messages_provider.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
 import 'auth_buttons.dart';
+import 'rules_sheet.dart';
 import 'ui.dart';
 
 /// Limite du serveur : 500 octets (UTF-8). On compte donc les octets pour ne
@@ -25,6 +26,8 @@ Future<void> openComposer(BuildContext context, {LatLng? position, VoidCallback?
     await showSignInSheet(context, reason: SignInReason.publish);
     return;
   }
+  // « Règles de GeoNote » acceptées une fois, avant la première note (#88).
+  if (!await ensureRulesAccepted(context) || !context.mounted) return;
   final messages = context.read<MessagesProvider>();
   final where = position ?? LocationService.lastKnownOrDefault;
   await showCreateSheet(
@@ -183,6 +186,8 @@ class _CreateSheetState extends State<CreateSheet> {
     } on ApiException catch (e) {
       // SPAM_LIMIT ici = delai entre deux notes (anti-spam du serveur).
       final text = e.code == 'SPAM_LIMIT' ? t.errorPostCooldown : apiErrorMessage(t, e);
+      // Regles changees depuis la connexion : montrees au prochain essai.
+      if (mounted && e.code == 'RULES_NOT_ACCEPTED') context.read<AuthProvider>().markRulesNotAccepted();
       if (mounted) setState(() => _error = text);
     } catch (_) {
       if (mounted) setState(() => _error = t.createFailedNetwork);

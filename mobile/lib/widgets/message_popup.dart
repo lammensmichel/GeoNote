@@ -14,6 +14,7 @@ import '../services/share_link.dart';
 import 'auth_buttons.dart';
 import 'block_actions.dart';
 import 'report_dialog.dart';
+import 'rules_sheet.dart';
 import 'ui.dart';
 
 /// Ouvre le detail d'une note (reactions, commentaires, signalement…).
@@ -159,6 +160,8 @@ class _MessagePopupState extends State<MessagePopup> {
   Future<void> _addComment() async {
     final content = _commentController.text.trim();
     if (content.isEmpty || _sendingComment) return;
+    // « Règles de GeoNote » acceptées une fois, avant le premier commentaire (#88).
+    if (!await ensureRulesAccepted(context) || !mounted) return;
     final t = AppLocalizations.of(context);
     final failed = t.noteCommentSendFailed;
     setState(() => _sendingComment = true);
@@ -169,7 +172,10 @@ class _MessagePopupState extends State<MessagePopup> {
       widget.onRefresh?.call();
     } on ApiException catch (e) {
       // Refused by the rules (#88): say why and keep the text so it can be fixed.
-      final refused = e.code == 'CONTENT_NOT_ALLOWED' || e.code == 'CONTACT_NOT_ALLOWED';
+      final refused = e.code == 'CONTENT_NOT_ALLOWED' ||
+          e.code == 'CONTACT_NOT_ALLOWED' ||
+          e.code == 'RULES_NOT_ACCEPTED';
+      if (mounted && e.code == 'RULES_NOT_ACCEPTED') context.read<AuthProvider>().markRulesNotAccepted();
       if (mounted) setState(() => _notice = refused ? apiErrorMessage(t, e) : failed);
     } catch (_) {
       if (mounted) setState(() => _notice = failed);

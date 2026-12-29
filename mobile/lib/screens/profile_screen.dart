@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../config/contact.dart';
 import '../config/theme.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/error_messages.dart';
@@ -12,6 +14,7 @@ import '../widgets/language_sheet.dart';
 import '../services/external_sign_in.dart';
 import '../widgets/auth_buttons.dart';
 import '../widgets/message_popup.dart';
+import '../widgets/rules_sheet.dart';
 import '../widgets/ui.dart';
 import 'legal_screen.dart';
 
@@ -102,6 +105,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onTap: () {
                     Navigator.pop(sheetContext);
                     openLegal(context);
+                  },
+                ),
+                _GroupRow(
+                  icon: Icons.gavel_rounded,
+                  label: t.settingsRules,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    showRulesSheet(context);
+                  },
+                ),
+                _GroupRow(
+                  icon: Icons.mail_outline_rounded,
+                  label: t.settingsContact,
+                  subtitle: kContactEmail,
+                  onTap: () async {
+                    // Pas d'appli de messagerie a ouvrir sur le web : on copie
+                    // l'adresse (visible ici et dans les regles, exigence Apple).
+                    final copied = t.contactCopied(kContactEmail);
+                    Navigator.pop(sheetContext);
+                    await Clipboard.setData(const ClipboardData(text: kContactEmail));
+                    if (mounted) showToast(context, copied);
                   },
                 ),
                 _GroupRow(
@@ -614,12 +638,16 @@ class _GroupRow extends StatelessWidget {
   /// Valeur actuelle, a droite (ex. la langue).
   final String? value;
 
+  /// Petite ligne sous le libelle (ex. l'adresse de contact).
+  final String? subtitle;
+
   const _GroupRow({
     required this.icon,
     required this.label,
     required this.onTap,
     this.destructive = false,
     this.value,
+    this.subtitle,
   });
 
   @override
@@ -635,7 +663,16 @@ class _GroupRow extends StatelessWidget {
             children: [
               Icon(icon, size: 22, color: color),
               const SizedBox(width: 12),
-              Expanded(child: Text(label, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: color))),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: color)),
+                    if (subtitle != null)
+                      Text(subtitle!, style: const TextStyle(fontSize: 14, color: GeoNoteTheme.textSecondary)),
+                  ],
+                ),
+              ),
               if (value != null)
                 Text(value!, style: const TextStyle(fontSize: 16, color: GeoNoteTheme.textSecondary)),
               if (!destructive) const Icon(Icons.chevron_right_rounded, size: 22, color: GeoNoteTheme.chevron),

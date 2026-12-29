@@ -109,6 +109,10 @@ func main() {
 	searchH := handler.NewSearchHandler(searchSvc)
 	blockH := handler.NewBlockHandler(blockSvc)
 	waitlistH := handler.NewWaitlistHandler(waitlistRepo)
+	rulesH := handler.NewRulesHandler(userRepo)
+	// « Règles de GeoNote » acceptées avant de publier (#88). Avant AntiSpam :
+	// un refus n'use pas le délai entre deux notes.
+	requireRules := handler.RequireRules(userRepo)
 
 	// ---- Router ----
 	r := chi.NewRouter()
@@ -179,16 +183,17 @@ func main() {
 			r.Get("/me/profile", gamH.GetMyProfile)
 			r.Delete("/me", authH.DeleteAccount)
 			r.Get("/me/blocks", blockH.List)
+			r.Post("/me/rules", rulesH.Accept)
 			r.Post("/users/{id}/block", blockH.Block)
 			r.Delete("/users/{id}/block", blockH.Unblock)
 
-			r.With(middleware.AntiSpam(postLimiter)).Post("/messages", messageH.Create)
+			r.With(requireRules, middleware.AntiSpam(postLimiter)).Post("/messages", messageH.Create)
 			r.Delete("/messages/{id}", messageH.Delete)
 			r.Post("/messages/{id}/unlock", messageH.UnlockMystery)
 
 			r.Post("/messages/{id}/like", interactionH.ToggleLike)
 			r.Post("/messages/{id}/react", interactionH.ToggleReaction)
-			r.Post("/messages/{id}/comments", interactionH.AddComment)
+			r.With(requireRules).Post("/messages/{id}/comments", interactionH.AddComment)
 			r.Post("/messages/{id}/report", interactionH.ReportMessage)
 			r.Delete("/comments/{commentId}", interactionH.DeleteComment)
 		})

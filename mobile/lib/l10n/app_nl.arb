@@ -320,5 +320,23 @@
   "noteGoneSeeMap": "Naar de kaart",
   "shareMystery": "Op GeoNote wacht een mysterienotitie op je: ga erheen om ze te lezen!\n{link}",
   "shareCapsule": "Binnenkort gaat er een tijdcapsule open op GeoNote.\n{link}",
-  "shareNote": "{content}\n\nOntdek deze notitie op GeoNote: {link}"
+  "shareNote": "{content}\n\nOntdek deze notitie op GeoNote: {link}",
+
+  "rulesTitle": "De regels van GeoNote",
+  "rulesIntro": "Lees deze 5 regels voor je iets plaatst. Ze beschermen iedereen.",
+  "rulesItemRespect": "Respecteer anderen: geen beledigingen, bedreigingen, pesterijen of haat.",
+  "rulesItemPrivacy": "Bescherm de privacy: geen adres, telefoonnummer of e-mail van iemand zonder diens toestemming.",
+  "rulesItemSafety": "Niets gewelddadigs, seksueels of illegaals, niets wat iemand in gevaar brengt.",
+  "rulesItemSpam": "Geen spam, oplichting of verborgen reclame.",
+  "rulesItemPlace": "Wees voorzichtig ter plaatse: volg de verkeersregels en respecteer privéterrein.",
+  "rulesAutomatic": "Voor het plaatsen weigert een automatische filter teksten met beledigingen, bedreigingen of haatdragende taal, en telefoonnummers of e-mailadressen in een openbare notitie of een reactie. Je kunt een notitie melden. We kunnen inhoud verwijderen of een account schorsen die deze regels niet volgt.",
+  "rulesContact": "Een vraag, of een beslissing die je wilt betwisten: {email}",
+  "rulesAccept": "Ik aanvaard de regels",
+  "rulesLater": "Later",
+  "rulesClose": "Sluiten",
+  "rulesAcceptFailed": "Je akkoord kon niet worden opgeslagen. Probeer opnieuw.",
+  "errorRulesNotAccepted": "Aanvaard eerst de regels van GeoNote en probeer dan opnieuw.",
+  "settingsRules": "Regels van GeoNote",
+  "settingsContact": "Contact",
+  "contactCopied": "Adres gekopieerd: {email}"
 }
