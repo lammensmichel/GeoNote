@@ -132,16 +132,24 @@ void main() {
   test('la question du systeme a son propre delai, plus long', () async {
     LocationService.permissionTimeout = const Duration(milliseconds: 20);
     LocationService.requestPermission = () => Completer<LocationPermission>().future;
-    expect(
+    await expectLater(
       LocationService.getCurrentLocation(timeout: const Duration(seconds: 5)),
       throwsA(isA<TimeoutException>()),
     );
   });
 
+  test('apres une question ignoree, la suivante repart de zero', () async {
+    LocationService.permissionTimeout = const Duration(milliseconds: 20);
+    LocationService.requestPermission = () => Completer<LocationPermission>().future;
+    await expectLater(LocationService.getCurrentLocation(), throwsA(isA<TimeoutException>()));
+    LocationService.requestPermission = () async => LocationPermission.whileInUse;
+    expect(await LocationService.getCurrentLocation(userAction: true), here);
+  });
+
   test('une mesure qui ne vient pas reste bornee par le delai', () async {
     permission = LocationPermission.whileInUse;
     LocationService.readPosition = () => Completer<LatLng>().future;
-    expect(
+    await expectLater(
       LocationService.getCurrentLocation(timeout: const Duration(milliseconds: 20)),
       throwsA(isA<TimeoutException>()),
     );

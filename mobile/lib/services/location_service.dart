@@ -31,7 +31,7 @@ class LocationService {
     if (permission == LocationPermission.denied) {
       if (!prompt) return null;
       if (!await LocationConsent.mayAskSystem(userAction: userAction)) return null;
-      final answer = await _request().timeout(permissionTimeout);
+      final answer = await _request();
       if (answer == LocationPermission.denied || answer == LocationPermission.deniedForever) {
         // Refus dans la question du systeme : on ne redemande plus au
         // chargement, seulement apres une action de la personne.
@@ -55,9 +55,11 @@ class LocationService {
   }
 
   /// Une seule question du systeme a la fois (Android refuse la deuxieme).
+  /// Le delai est dans la question partagee : apres une bulle ignoree, la
+  /// question suivante repart de zero au lieu d'attendre l'ancienne.
   static Future<LocationPermission>? _requesting;
-  static Future<LocationPermission> _request() =>
-      _requesting ??= requestPermission().whenComplete(() => _requesting = null);
+  static Future<LocationPermission> _request() => _requesting ??=
+      requestPermission().timeout(permissionTimeout).whenComplete(() => _requesting = null);
 
   static Future<LatLng> _readPosition() async {
     final position = await Geolocator.getCurrentPosition(
