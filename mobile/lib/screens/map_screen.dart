@@ -125,7 +125,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   Future<void> _initLocation({bool recenter = false}) async {
     LatLng? location;
     try {
-      location = await LocationService.getCurrentLocation().timeout(const Duration(seconds: 10));
+      location = await LocationService.getCurrentLocation(userAction: recenter);
     } catch (_) {
       location = null;
     }

@@ -12,8 +12,10 @@ import 'providers/locale_provider.dart';
 import 'providers/messages_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/welcome_screen.dart';
+import 'services/location_consent.dart';
 import 'services/share_link.dart';
 import 'widgets/document_language.dart';
+import 'widgets/location_consent_sheet.dart';
 import 'widgets/ui.dart';
 
 Future<void> main() async {
@@ -34,7 +36,19 @@ Future<void> main() async {
   // visible au demarrage (#3).
   final language = LocaleProvider();
   await language.init();
+  // Volet « Votre position » avant la question du systeme (#4).
+  LocationConsent.prompt = _showLocationConsent;
   runApp(GeoNoteApp(language: language));
+}
+
+/// Navigateur de l'appli : le volet « Votre position » s'ouvre au-dessus de
+/// l'ecran affiche, quel qu'il soit.
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
+Future<bool?> _showLocationConsent() async {
+  final context = appNavigatorKey.currentState?.overlay?.context;
+  if (context == null || !context.mounted) return null;
+  return showLocationConsentSheet(context);
 }
 
 class GeoNoteApp extends StatelessWidget {
@@ -54,6 +68,7 @@ class GeoNoteApp extends StatelessWidget {
       child: Consumer<LocaleProvider>(
         builder: (context, language, _) => MaterialApp(
           title: 'GeoNote',
+          navigatorKey: appNavigatorKey,
           debugShowCheckedModeBanner: false,
           theme: GeoNoteTheme.light,
           // Le theme sombre existe encore (GeoNoteTheme.dark) mais l'appli
