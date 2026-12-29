@@ -329,7 +329,7 @@
   "rulesItemSafety": "Niets gewelddadigs, seksueels of illegaals, niets wat iemand in gevaar brengt.",
   "rulesItemSpam": "Geen spam, oplichting of verborgen reclame.",
   "rulesItemPlace": "Wees voorzichtig ter plaatse: volg de verkeersregels en respecteer privéterrein.",
-  "rulesAutomatic": "Voor het plaatsen weigert een automatische filter teksten met beledigingen, bedreigingen, haatdragende taal, een telefoonnummer of een e-mailadres. Je kunt een notitie melden. We kunnen inhoud verwijderen of een account schorsen dat deze regels niet volgt.",
+  "rulesAutomatic": "Voor het plaatsen weigert een automatische filter teksten met beledigingen, bedreigingen of haatdragende taal, en telefoonnummers of e-mailadressen in een openbare notitie of een reactie. Je kunt een notitie melden. We kunnen inhoud verwijderen of een account schorsen die deze regels niet volgt.",
   "rulesContact": "Een vraag, of een beslissing die je wilt betwisten: {email}",
   "rulesAccept": "Ik aanvaard de regels",
   "rulesLater": "Later",

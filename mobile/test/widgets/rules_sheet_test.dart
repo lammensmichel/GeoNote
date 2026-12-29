@@ -45,6 +45,12 @@ void main() {
     expect(kRulesVersion, match!.group(1));
   });
 
+  test('adresse de contact = celle des textes légaux', () {
+    for (final lang in ['fr', 'nl', 'en']) {
+      expect(File('assets/legal/terms.$lang.md').readAsStringSync(), contains(kContactEmail), reason: lang);
+    }
+  });
+
   testWidgets("J'accepte : l'accord est enregistré puis le volet renvoie vrai", (tester) async {
     var calls = 0;
     bool? result;

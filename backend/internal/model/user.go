@@ -32,7 +32,7 @@ const TermsVersion = "2026-12"
 
 // RulesVersion identifie la version des « Règles de GeoNote » (ticket #88),
 // dont le texte est dans l'appli (fichiers ARB, rulesItem*) : à changer en
-// même temps que kRulesVersion (mobile/lib/widgets/rules_dialog.dart) quand
+// même temps que kRulesVersion (mobile/lib/widgets/rules_sheet.dart) quand
 // les règles changent ; chacun doit alors les accepter à nouveau.
 // Lettres, chiffres et tirets seulement (utilisé tel quel dans le SQL).
 const RulesVersion = "2026-12"
