@@ -452,5 +452,16 @@
   "settingsRules": "Règles de GeoNote",
   "settingsContact": "Nous contacter",
   "contactCopied": "Adresse copiée : {email}",
-  "@contactCopied": {"description": "Message après un appui sur « Nous contacter » : l'adresse est copiée.", "placeholders": {"email": {"type": "String"}}}
+  "@contactCopied": {"description": "Message après un appui sur « Nous contacter » : l'adresse est copiée.", "placeholders": {"email": {"type": "String"}}},
+
+  "locationConsentTitle": "Votre position",
+  "@locationConsentTitle": {"description": "Volet montré avant la première demande de position du téléphone ou du navigateur (#4)."},
+  "locationConsentIntro": "GeoNote utilise votre position pour afficher les notes autour de vous, ouvrir les notes mystère et déposer vos notes là où vous êtes.",
+  "locationConsentForeground": "Seulement quand l'appli est ouverte : pas de suivi en arrière-plan, nous ne gardons pas d'historique de vos déplacements dans notre base.",
+  "locationConsentNote": "Une note garde l'endroit où vous l'avez déposée.",
+  "locationConsentWithdraw": "Vous pouvez retirer l'autorisation à tout moment dans les réglages de votre téléphone ou de votre navigateur.",
+  "locationConsentAllow": "Autoriser la position",
+  "@locationConsentAllow": {"description": "Ensuite, le téléphone ou le navigateur pose sa propre question."},
+  "locationConsentLater": "Pas maintenant",
+  "locationConsentLaterHint": "Sans position, la carte s'ouvre sur Bruxelles."
 }

@@ -338,5 +338,14 @@
   "errorRulesNotAccepted": "First accept GeoNote's rules, then try again.",
   "settingsRules": "GeoNote's rules",
   "settingsContact": "Contact us",
-  "contactCopied": "Address copied: {email}"
+  "contactCopied": "Address copied: {email}",
+
+  "locationConsentTitle": "Your location",
+  "locationConsentIntro": "GeoNote uses your location to show the notes around you, open mystery notes and drop your notes where you are.",
+  "locationConsentForeground": "Only while the app is open: no background tracking, we keep no history of where you go in our database.",
+  "locationConsentNote": "A note keeps the place where you dropped it.",
+  "locationConsentWithdraw": "You can withdraw permission at any time in your phone or browser settings.",
+  "locationConsentAllow": "Allow location",
+  "locationConsentLater": "Not now",
+  "locationConsentLaterHint": "Without your location, the map opens centered on Brussels."
 }

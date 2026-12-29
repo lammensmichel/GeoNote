@@ -130,7 +130,7 @@ class _MessagePopupState extends State<MessagePopup> {
     final t = AppLocalizations.of(context);
     final tooFar = t.mysteryTooFar(m.mysteryRadius);
     try {
-      final location = await LocationService.getCurrentLocation().timeout(const Duration(seconds: 10));
+      final location = await LocationService.getCurrentLocation(userAction: true);
       if (location == null) {
         if (mounted) setState(() => _notice = t.mysteryNeedLocation);
         return;
