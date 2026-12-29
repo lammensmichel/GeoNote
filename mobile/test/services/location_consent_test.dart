@@ -37,6 +37,7 @@ void main() {
       return afterRequest;
     };
     LocationService.readPosition = () async => here;
+    LocationService.permissionTimeout = const Duration(seconds: 60);
   });
 
   test('le volet passe avant la question du systeme', () async {
@@ -128,11 +129,61 @@ void main() {
     expect(await result, here);
   });
 
-  test('le systeme qui ne repond pas reste borne par le delai', () async {
+  test('la question du systeme a son propre delai, plus long', () async {
+    LocationService.permissionTimeout = const Duration(milliseconds: 20);
     LocationService.requestPermission = () => Completer<LocationPermission>().future;
+    expect(
+      LocationService.getCurrentLocation(timeout: const Duration(seconds: 5)),
+      throwsA(isA<TimeoutException>()),
+    );
+  });
+
+  test('une mesure qui ne vient pas reste bornee par le delai', () async {
+    permission = LocationPermission.whileInUse;
+    LocationService.readPosition = () => Completer<LatLng>().future;
     expect(
       LocationService.getCurrentLocation(timeout: const Duration(milliseconds: 20)),
       throwsA(isA<TimeoutException>()),
     );
+  });
+
+  test('refus dans la question du systeme : plus de question au lancement suivant', () async {
+    afterRequest = LocationPermission.denied;
+    expect(await LocationService.getCurrentLocation(), isNull);
+    expect(calls, ['volet', 'systeme']);
+    expect(LocationConsent.declined, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(LocationConsent.prefsKey), 'declined');
+
+    LocationConsent.resetForTest();
+    LocationConsent.prompt = () async {
+      calls.add('volet');
+      return true;
+    };
+    expect(await LocationService.getCurrentLocation(), isNull);
+    expect(calls, ['volet', 'systeme']);
+  });
+
+  test('prompt faux : jamais de volet, seulement une position deja autorisee', () async {
+    expect(await LocationService.getCurrentLocation(prompt: false), isNull);
+    expect(calls, isEmpty);
+    permission = LocationPermission.whileInUse;
+    expect(await LocationService.getCurrentLocation(prompt: false), here);
+  });
+
+  test('une seule question du systeme pour plusieurs ecrans', () async {
+    final pending = Completer<LocationPermission>();
+    var requests = 0;
+    LocationService.requestPermission = () {
+      requests++;
+      return pending.future;
+    };
+    final a = LocationService.getCurrentLocation();
+    final b = LocationService.getCurrentLocation();
+    await Future<void>.delayed(Duration.zero);
+    pending.complete(LocationPermission.whileInUse);
+    expect(await a, here);
+    expect(await b, here);
+    expect(requests, 1);
   });
 }

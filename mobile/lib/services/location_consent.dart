@@ -39,6 +39,22 @@ class LocationConsent {
     return _asking ??= _ask().whenComplete(() => _asking = null);
   }
 
+  /// Vrai si la personne a choisi « Pas maintenant » (ou refuse dans la
+  /// question du systeme) : la carte n'affiche pas « Position indisponible ».
+  static bool get declined => _choice == LocationChoice.declined;
+
+  /// Refus dans la question du systeme apres « Autoriser la position » :
+  /// enregistre comme « Pas maintenant », pour ne pas redemander au
+  /// lancement suivant sans action de la personne.
+  static Future<void> systemRefused() async {
+    _choice = LocationChoice.declined;
+    try {
+      await save(LocationChoice.declined);
+    } catch (_) {
+      // Pas enregistré : valable jusqu'au prochain lancement.
+    }
+  }
+
   static Future<bool> _ask() async {
     final show = prompt;
     if (show == null) return false;

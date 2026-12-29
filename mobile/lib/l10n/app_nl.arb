@@ -342,7 +342,7 @@
 
   "locationConsentTitle": "Je locatie",
   "locationConsentIntro": "GeoNote gebruikt je locatie om de notities in je buurt te tonen, mysterienotities te openen en je notities te plaatsen waar je bent.",
-  "locationConsentForeground": "Alleen als de app open is: geen tracking op de achtergrond, geen geschiedenis van je verplaatsingen.",
+  "locationConsentForeground": "Alleen als de app open is: geen tracking op de achtergrond, we bewaren geen geschiedenis van je verplaatsingen in onze database.",
   "locationConsentNote": "Een notitie bewaart de plek waar je ze hebt achtergelaten.",
   "locationConsentWithdraw": "Je kunt de toestemming altijd intrekken in de instellingen van je telefoon of browser.",
   "locationConsentAllow": "Locatie toestaan",

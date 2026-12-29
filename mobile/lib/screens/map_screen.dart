@@ -14,6 +14,7 @@ import '../providers/auth_provider.dart';
 import '../providers/events_provider.dart';
 import '../providers/messages_provider.dart';
 import '../services/api_service.dart';
+import '../services/location_consent.dart';
 import '../services/location_service.dart';
 import '../services/share_link.dart';
 import '../services/zone_watcher.dart';
@@ -125,7 +126,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   Future<void> _initLocation({bool recenter = false}) async {
     LatLng? location;
     try {
-      location = await LocationService.getCurrentLocation(userAction: recenter);
+      // Sous la fiche d'une note partagee, pas de volet « Votre position » :
+      // il reviendra avec « Ma position ».
+      location = await LocationService.getCurrentLocation(
+        userAction: recenter,
+        prompt: recenter || !_followShared,
+      );
     } catch (_) {
       location = null;
     }
@@ -142,7 +148,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         _myLocation = location;
       });
       _mapController.move(location, 15);
-    } else if (_myLocation == null && !stayOnShared) {
+    } else if (_myLocation == null && !stayOnShared && (recenter || !LocationConsent.declined)) {
       showToast(context, AppLocalizations.of(context).mapLocationUnavailable);
     }
     final first = _firstLoad;
