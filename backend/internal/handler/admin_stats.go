@@ -28,7 +28,7 @@ type AdminStatsHandler struct {
 // route (404 pour tout le monde, jamais de chiffres).
 func NewAdminStatsHandler(store StatsStore, token string, minLen int) *AdminStatsHandler {
 	h := &AdminStatsHandler{store: store}
-	if len(token) >= minLen && token != "" {
+	if token != "" && len(token) >= minLen {
 		sum := sha256.Sum256([]byte(token))
 		h.tokenSum = sum[:]
 	}
@@ -38,14 +38,16 @@ func NewAdminStatsHandler(store StatsStore, token string, minLen int) *AdminStat
 // Enabled dit si un jeton valable est configure.
 func (h *AdminStatsHandler) Enabled() bool { return h.tokenSum != nil }
 
-// Get attend « Authorization: Bearer <jeton> ». Sans jeton configure, jeton
-// absent ou faux : la meme reponse 404 (on ne revele pas que la route existe).
+// Get attend « GET » et « Authorization: Bearer <jeton> ». Autre methode,
+// sans jeton configure, jeton absent ou faux : le 404 en texte brut de chi
+// pour un chemin inconnu (la route est enregistree pour toutes les methodes,
+// donc pas de 405 non plus : rien ne revele qu'elle existe).
 // Les deux empreintes ont la meme longueur : la comparaison prend le meme
 // temps quel que soit le jeton envoye.
 func (h *AdminStatsHandler) Get(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if !h.authorized(r) {
-		WriteError(w, http.StatusNotFound, "NOT_FOUND", "Introuvable")
+	if r.Method != http.MethodGet || !h.authorized(r) {
+		http.NotFound(w, r)
 		return
 	}
 	stats, err := h.store.AdminStats(r.Context())

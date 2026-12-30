@@ -26,7 +26,11 @@ func (f *fakeStats) AdminStats(context.Context) (model.AdminStats, error) {
 const testStatsToken = "0123456789abcdef0123456789abcdef"
 
 func callStats(h *AdminStatsHandler, auth string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/stats", nil)
+	return callStatsMethod(h, http.MethodGet, auth)
+}
+
+func callStatsMethod(h *AdminStatsHandler, method, auth string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, "/api/v1/admin/stats", nil)
 	if auth != "" {
 		req.Header.Set("Authorization", auth)
 	}
@@ -70,6 +74,15 @@ func TestAdminStatsRejectsWrongToken(t *testing.T) {
 		}
 		if strings.Contains(rec.Body.String(), "inscrits") {
 			t.Fatalf("auth %q : des chiffres dans la reponse", auth)
+		}
+		// Meme reponse qu'un chemin inconnu (texte brut de http.NotFound).
+		if strings.TrimSpace(rec.Body.String()) != "404 page not found" {
+			t.Fatalf("auth %q : corps %q", auth, rec.Body.String())
+		}
+	}
+	for _, m := range []string{http.MethodPost, http.MethodHead, http.MethodDelete} {
+		if rec := callStatsMethod(h, m, "Bearer "+testStatsToken); rec.Code != http.StatusNotFound {
+			t.Fatalf("methode %s : code %d", m, rec.Code)
 		}
 	}
 	if store.calls != 0 {

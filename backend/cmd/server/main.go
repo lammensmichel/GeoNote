@@ -150,7 +150,9 @@ func main() {
 		// Health
 		r.Get("/health", handler.HealthCheck(pool, schemaChecker))
 		// Statistiques internes (#34) : jeton ADMIN_STATS_TOKEN, sinon 404.
-		r.Get("/admin/stats", adminStatsH.Get)
+		// Toutes les methodes : le handler repond 404 a tout sauf un GET
+		// autorise (pas de 405 qui revelerait la route).
+		r.HandleFunc("/admin/stats", adminStatsH.Get)
 
 		// Auth (public)
 		r.Post("/auth/register", authH.Register)

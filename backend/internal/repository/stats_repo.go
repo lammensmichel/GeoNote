@@ -23,9 +23,14 @@ func NewStatsRepo(pool *pgxpool.Pool) *StatsRepo {
 	return &StatsRepo{db: pool}
 }
 
-// adminStatsSQL : une seule requete, uniquement des COUNT. Les tables sont
-// petites (retention de 30 jours sur les notes) ; les filtres sur 7 jours
-// utilisent idx_messages_created_at. Pas de cache : appel manuel, rare.
+// adminStatsSQL : une seule requete, uniquement des COUNT. Les notes sont
+// gardees au plus 30 jours apres expiration et leur filtre sur 7 jours utilise
+// idx_messages_created_at ; interactions, reactions et message_unlocks n'ont
+// pas d'index sur la date et sont parcourues en entier : acceptable tant
+// qu'elles restent petites (appel manuel et rare, pas de cache). Si elles
+// grossissent : index additif sur created_at / unlocked_at.
+// Les notes comptees le sont quelle que soit leur visibilite (publique,
+// amis, privee) : ce sont toutes des notes reelles.
 const adminStatsSQL = `
 WITH official AS (
     SELECT id FROM users WHERE role = 'official'
