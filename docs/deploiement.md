@@ -62,6 +62,18 @@ curl "https://geo-note-pi.vercel.app/api/v1/zone/version?lat=50.8467&lng=4.3525"
   `docs/migrations.md`).
 - `zone/version` doit renvoyer `{"success":true,"data":{"version":<nombre>}}`.
 
+Statistiques internes (#34), si `ADMIN_STATS_TOKEN` est posé (§3) :
+
+```bash
+curl -H "Authorization: Bearer $ADMIN_STATS_TOKEN" https://geo-note-pi.vercel.app/api/v1/admin/stats
+```
+
+Réponse : `inscrits` (sans le compte officiel), `actifs_7j` (note,
+commentaire, like, réaction ou mystère ouvert sur 7 jours), `messages_visibles`
+(visibles maintenant), `messages_7j` (publiées sur 7 jours, les notes expirant
+en 24 h), `messages_officiels`, `liste_attente`. Aucun annonceur ni montant.
+Sans jeton, ou jeton faux : 404. Une seule requête `COUNT`, pas de cache.
+
 Dans Vercel → `geo-note` → *Logs*, au démarrage :
 
 | Message | Sens |
@@ -112,6 +124,7 @@ Projet `geo-note` (API) :
 | `DB_MAX_CONNS` | facultatif (5 par défaut en production) |
 | `AUTO_PURGE` | facultatif : `0` coupe l'effacement des messages expirés lancé par l'API (actif par défaut en production seulement, jamais sur une preview, §6). Ne jamais poser `1` sur *All Environments* (même raison que `AUTO_MIGRATE`) |
 | `AUTO_MIGRATE` | facultatif : `0` coupe les migrations au démarrage (actives par défaut en production seulement, jamais sur une preview). **Ne jamais poser `1`** : sur *All Environments*, il les activerait aussi sur les previews, avec du code pas encore relu, sur la base de production |
+| `ADMIN_STATS_TOKEN` | facultatif : jeton des statistiques internes (`GET /api/v1/admin/stats`, #34), au moins 32 caractères (`openssl rand -hex 32`), environnement *Production* seulement. Absent ou trop court = la route répond 404. Ne jamais le copier dans le dépôt, un ticket ou un commentaire |
 | `SITE_ENABLED` | `1` pour servir la page d'accueil publique sur `/` (absent = désactivée en production). **À ne mettre qu'une fois la politique de confidentialité et les CGU publiées en ligne** (#4, #48) : la page collecte des e-mails et renvoie vers `/{fr,nl,en}/privacy` et `/{fr,nl,en}/terms`, routes encore à ajouter dans `backend/internal/site`. |
 
 Projet `geonote-web` (appli) : `API_URL` = adresse de l'API suivie de

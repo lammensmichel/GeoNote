@@ -77,7 +77,14 @@ type Config struct {
 	// que AutoMigrate : actif par defaut seulement en production, jamais
 	// sur une preview ; AUTO_PURGE=0 le coupe.
 	AutoPurge bool
+	// AdminStatsToken : jeton de GET /api/v1/admin/stats (ADMIN_STATS_TOKEN,
+	// pose dans Vercel, jamais dans le depot). Vide ou trop court (moins de
+	// MinAdminStatsTokenLen caracteres) = route inexistante (404).
+	AdminStatsToken string
 }
+
+// MinAdminStatsTokenLen : un jeton plus court est ignore (trop facile a deviner).
+const MinAdminStatsTokenLen = 32
 
 func Load() *Config {
 	_ = godotenv.Load()
@@ -130,6 +137,7 @@ func Load() *Config {
 		SiteEnabled:       siteEnabled(getEnv("SITE_ENABLED", ""), deployed),
 		AutoMigrate:       boolSetting(getEnv("AUTO_MIGRATE", ""), isProductionDeploy(deployed)),
 		AutoPurge:         boolSetting(getEnv("AUTO_PURGE", ""), isProductionDeploy(deployed)),
+		AdminStatsToken:   strings.TrimSpace(getEnv("ADMIN_STATS_TOKEN", "")),
 	}
 }
 

@@ -332,3 +332,14 @@ func TestAutoPurge(t *testing.T) {
 		}
 	}
 }
+
+func TestAdminStatsTokenTrimmed(t *testing.T) {
+	t.Setenv("ADMIN_STATS_TOKEN", "  0123456789abcdef0123456789abcdef \n")
+	if got := Load().AdminStatsToken; got != "0123456789abcdef0123456789abcdef" {
+		t.Fatalf("jeton %q", got)
+	}
+	t.Setenv("ADMIN_STATS_TOKEN", "")
+	if got := Load().AdminStatsToken; got != "" {
+		t.Fatalf("jeton vide attendu, %q", got)
+	}
+}

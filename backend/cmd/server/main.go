@@ -110,6 +110,13 @@ func main() {
 	blockH := handler.NewBlockHandler(blockSvc)
 	waitlistH := handler.NewWaitlistHandler(waitlistRepo)
 	rulesH := handler.NewRulesHandler(userRepo)
+	adminStatsH := handler.NewAdminStatsHandler(repository.NewStatsRepo(pool), cfg.AdminStatsToken, config.MinAdminStatsTokenLen)
+	switch {
+	case adminStatsH.Enabled():
+		log.Printf("statistiques internes actives (/api/v1/admin/stats)")
+	case cfg.AdminStatsToken != "":
+		log.Printf("ADMIN_STATS_TOKEN trop court (min %d caracteres) : statistiques internes desactivees", config.MinAdminStatsTokenLen)
+	}
 	// « Règles de GeoNote » acceptées avant de publier (#88). Avant AntiSpam :
 	// un refus n'use pas le délai entre deux notes.
 	requireRules := handler.RequireRules(userRepo)
@@ -142,6 +149,10 @@ func main() {
 	r.Route("/api/v1", func(r chi.Router) {
 		// Health
 		r.Get("/health", handler.HealthCheck(pool, schemaChecker))
+		// Statistiques internes (#34) : jeton ADMIN_STATS_TOKEN, sinon 404.
+		// Toutes les methodes : le handler repond 404 a tout sauf un GET
+		// autorise (pas de 405 qui revelerait la route).
+		r.HandleFunc("/admin/stats", adminStatsH.Get)
 
 		// Auth (public)
 		r.Post("/auth/register", authH.Register)
