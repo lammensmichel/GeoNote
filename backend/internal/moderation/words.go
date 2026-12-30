@@ -13,25 +13,38 @@ package moderation
 // bitch »): a false refusal annoys more than a missed insult, which
 // can still be reported. Never add the name of a real person.
 // Test cases: moderation_test.go.
+//
+// Threats to kill go into the threat* lists, not the blocked* ones: there
+// « je vais te tuer à FIFA » or « I'll kill you at chess » is allowed, because
+// the threat is followed by « à / au / aux / en / at / in / met / bij … », maybe
+// an article, then a game or a sport from gameWords. « Je vais te tuer à la
+// sortie » stays refused (« sortie » is not a game).
 
 var blockedFR = []string{
 	// insultes
 	"connard", "connards", "connasse", "connasses", "conasse",
-	"salope", "salopes", "salaud", "salauds", "pute", "putes",
+	"salope", "salopes",
+	// « salaud » and « pute » alone are too often friendly or about things
+	// (« le salaud, il a gagné ») : only aimed at someone
+	"espèce de salaud", "sale salaud", "gros salaud", "bande de salauds",
+	"sale pute", "sales putes", "espèce de pute", "grosse pute", "t es une pute", "tu es une pute",
 	"enculé", "enculés", "enculée",
-	"fdp", "fils de pute", "nique ta mère", "nique ta race",
+	// « fdp » alone is also « frais de port »
+	"fils de pute", "sale fdp", "espèce de fdp", "gros fdp", "bande de fdp", "t es un fdp",
+	"nique ta mère", "nique ta race",
 	"trou du cul", "sous merde",
 	// haine
 	"pédé", "pédés", "gouine", "gouines", "bougnoule", "bougnoules",
 	"bicot", "youpin", "youpins", "négro", "négros", "chintok",
-	"sale nègre", "sale arabe", "sale arabes", "sale noir", "sale noire", "sale juif", "sale juive",
-	"sale pd", "sale race", "sale musulman", "sale gitan", "sale bicot",
+	// « sale noir » alone can be a colour (« un pull sale noir ») and « sale
+	// race » an animal (« sale race de moustiques »)
+	"sale nègre", "sale arabe", "sale arabes", "sale juif", "sale juive",
+	"espèce de sale noir", "espèce de sale noire", "sale noir de merde", "sale noire de merde",
+	"sale race de merde",
+	"sale pd", "sale musulman", "sale gitan", "sale bicot",
 	"mort aux juifs", "mort aux arabes", "mort aux noirs", "mort aux musulmans",
 	"heil hitler", "sieg heil",
-	// menaces
-	"vais te tuer", "vais vous tuer", "vais te buter", "vais vous buter",
-	"vais te égorger", "vais t égorger", "vais te crever", "je te tue", "je te bute",
-	"on va te tuer", "on va te buter",
+	// incitation au suicide
 	"suicide toi", "va te suicider", "va te pendre", "tue toi",
 }
 
@@ -45,9 +58,8 @@ var blockedNL = []string{
 	"vuile jood", "vuile joden", "vuile neger", "vuile marokkaan", "vuile turk",
 	"vuile moslim", "vuile homo",
 	"dood aan de joden", "dood aan de moslims",
-	// bedreigingen
-	"maak je dood", "maak jou dood", "ik vermoord je", "ik vermoord jou", "ik ga je vermoorden", "ik steek je neer",
-	"ik schiet je neer", "je bent dood", "pleeg zelfmoord", "hang jezelf op",
+	// aanzetten tot zelfmoord (« je bent dood » alone is also a game or a joke)
+	"pleeg zelfmoord", "hang jezelf op",
 }
 
 var blockedEN = []string{
@@ -58,8 +70,43 @@ var blockedEN = []string{
 	"faggot", "faggots", "nigger", "niggers", "nigga", "niggas",
 	"kike", "kikes", "wetback", "tranny", "trannies",
 	"white power", "gas the jews", "death to jews", "death to muslims",
-	// threats
-	"kill yourself", "kys", "i will kill you", "i ll kill you",
+	// incitement to suicide (« kys » alone is also « keep yourself safe »)
+	"kill yourself", "go kys", "just kys", "pls kys", "please kys",
+}
+
+// Threats: blocked unless a game follows (see the top of this file).
+var threatFR = []string{
+	"vais te tuer", "vais vous tuer", "vais te buter", "vais vous buter",
+	"vais te égorger", "vais t égorger", "vais te crever", "je te tue", "je te bute",
+	"on va te tuer", "on va te buter",
+}
+
+var threatNL = []string{
+	"maak je dood", "maak jou dood", "ik vermoord je", "ik vermoord jou", "ik ga je vermoorden", "ik steek je neer",
+	"ik schiet je neer",
+}
+
+var threatEN = []string{
+	"i will kill you", "i ll kill you",
 	"m going to kill you", "im going to kill you", "am going to kill you", "i m gonna kill you",
 	"i will find you and kill you", "i will hurt you",
+}
+
+// Words between a threat and a game: a preposition first, then maybe an article.
+var gamePrepositions = []string{"à", "au", "aux", "en", "at", "in", "on", "with", "met", "bij", "op", "tijdens"}
+var gameArticles = []string{"la", "le", "les", "l", "un", "une", "the", "a", "de", "het", "een"}
+
+// Games and sports, as people write them (one entry may have several words).
+var gameWords = []string{
+	"jeu", "jeux", "console", "fifa", "pes", "mario kart", "mariokart", "smash", "smash bros",
+	"fortnite", "call of duty", "cod", "warzone", "lol", "league of legends", "valorant",
+	"minecraft", "among us", "rocket league", "apex", "overwatch", "counter strike", "csgo",
+	"tekken", "street fighter", "mortal kombat", "playstation", "xbox", "switch",
+	"ping pong", "pingpong", "tennis de table", "tafeltennis", "tennis", "badminton", "squash", "padel",
+	"échecs", "chess", "schaken", "schaak", "dames", "dammen", "belote", "poker", "uno", "monopoly",
+	"scrabble", "cartes", "cards", "kaarten", "pétanque", "bowling", "billard", "billiards", "pool", "biljart",
+	"babyfoot", "baby foot", "kicker", "flechettes", "fléchettes", "darts", "laser game", "lasergame",
+	"paintball", "airsoft", "foot", "football", "soccer", "voetbal", "basket", "basketball",
+	"volley", "hockey", "golf", "mini golf", "minigolf", "course", "sprint", "quiz", "blind test",
+	"karaoké", "karaoke", "bras de fer", "armworstelen", "arm wrestling",
 }

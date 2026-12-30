@@ -13,7 +13,7 @@ func TestCheckBlocked(t *testing.T) {
 		"Je vais te tuer demain",
 		"je  vais  TE   tuer",
 		"Va te suicider",
-		"kys",
+		"just kys",
 		"You are a cunt",
 		"I'm going to kill you",
 		"Ik maak je dood",
@@ -24,6 +24,24 @@ func TestCheckBlocked(t *testing.T) {
 		"Je vais vous tuer",
 		"I am going to kill you",
 		"ik maak jou dood",
+		// still refused after the false refusals of #112 were fixed
+		"Je vais te tuer à la sortie de l'école",
+		"je vais te tuer, à FIFA t'es nul", // the game is in another sentence part
+		"Je te tue au couteau",
+		"je te tue au ping pong et après je vais te tuer pour de vrai",
+		"I will kill you at your house",
+		"Ik maak je dood met een mes",
+		"Espèce de salaud",
+		"Sale pute",
+		"t'es une pute",
+		"fils de pute",
+		"t'es un fdp",
+		"sale fdp va",
+		"Espèce de sale noir",
+		"sale race de merde",
+		"go kys",
+		"pls kys loser",
+		"kill yourself",
 	}
 	for _, s := range refused {
 		if got := Check(s, false); got != Blocked {
@@ -62,6 +80,26 @@ func TestCheckAllowed(t *testing.T) {
 		"Scores: 0-1 2-0 1-1 3-2 1-0",
 		"Prix 0.50 0.80 1.20 1.50",
 		"Concert @ Flagey.Venez nombreux",
+		// false refusals listed by the directeur in #112
+		"Je vais te tuer à FIFA ce soir",
+		"je te tue au ping-pong",
+		"Je vais te tuer aux échecs",
+		"On va te buter à la belote",
+		"I'll kill you at chess",
+		"I'm going to kill you in Fortnite",
+		"Ik maak je dood met FIFA",
+		"Livraison gratuite, fdp offerts dès 30 €",
+		"Ha, je bent dood in het spel!",
+		"kys = keep yourself safe",
+		"Le salaud, il a encore gagné au quiz",
+		"Quels salauds ces voleurs de vélo",
+		"Maison de pute ? Non, maison de passe, vieux film",
+		"Mon pull est sale noir de boue",
+		"Sale race de moustiques ce soir au bord du lac",
+		"Commande n° 0123456789012",
+		"Réf. 000123456789",
+		"Colis 00340434161234567890",
+		"TVA BE0123456789",
 		"",
 	}
 	for _, s := range ok {
@@ -86,6 +124,11 @@ func TestCheckContact(t *testing.T) {
 		"0470 12 34 56 7 8 9 1 2 3",
 		"0470 - 12 - 34 - 56",
 		"02 123 45 67",
+		"0470123456 12",
+		"0470 12 34 56 78",
+		"tel:0470123456",
+		"+32470123456",
+		"0032470123456",
 	}
 	for _, s := range refused {
 		if got := Check(s, true); got != Contact {
@@ -112,6 +155,30 @@ func TestListEntriesAreUsable(t *testing.T) {
 			if Check(e, false) != Blocked {
 				t.Errorf("entry %q does not block itself", e)
 			}
+		}
+	}
+}
+
+func TestThreatEntriesAndGames(t *testing.T) {
+	for _, list := range [][]string{threatFR, threatNL, threatEN} {
+		for _, e := range list {
+			if Check(e, false) != Blocked {
+				t.Errorf("threat %q does not block itself", e)
+			}
+			if Check(e+" demain", false) != Blocked {
+				t.Errorf("threat %q + « demain » not blocked", e)
+			}
+			if got := Check(e+" à FIFA", false); got != Allowed {
+				t.Errorf("threat %q + « à FIFA » = %q, want allowed", e, got)
+			}
+		}
+	}
+	for _, g := range gameWords {
+		if len(tokens(g)) == 0 {
+			t.Errorf("game %q has no letters", g)
+		}
+		if got := Check("je vais te tuer au "+g, false); got != Allowed {
+			t.Errorf("game %q not recognized after a threat", g)
 		}
 	}
 }

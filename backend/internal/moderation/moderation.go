@@ -43,7 +43,21 @@ func Check(text string, checkContact bool) Reason {
 var (
 	blockedWords   map[string]struct{} // one normalized word
 	blockedPhrases []string            // several normalized words, " w1 w2 " form
+	threatPhrases  []string            // " w1 w2 " form, allowed when a game follows
+	gameStarts     map[string]struct{} // normalized prepositions before a game
+	gameSkips      map[string]struct{} // normalized articles between it and the game
+	games          [][]string          // normalized games, as word sequences
 )
+
+func wordSet(list []string) map[string]struct{} {
+	m := make(map[string]struct{})
+	for _, e := range list {
+		for _, w := range tokens(e) {
+			m[w] = struct{}{}
+		}
+	}
+	return m
+}
 
 func init() {
 	blockedWords = make(map[string]struct{})
@@ -57,6 +71,20 @@ func init() {
 			default:
 				blockedPhrases = append(blockedPhrases, " "+strings.Join(words, " ")+" ")
 			}
+		}
+	}
+	for _, list := range [][]string{threatFR, threatNL, threatEN} {
+		for _, entry := range list {
+			if words := tokens(entry); len(words) > 0 {
+				threatPhrases = append(threatPhrases, " "+strings.Join(words, " ")+" ")
+			}
+		}
+	}
+	gameStarts = wordSet(gamePrepositions)
+	gameSkips = wordSet(gameArticles)
+	for _, g := range gameWords {
+		if words := tokens(g); len(words) > 0 {
+			games = append(games, words)
 		}
 	}
 }
@@ -79,6 +107,68 @@ func containsBlocked(text string) bool {
 			if strings.Contains(joined, p) {
 				return true
 			}
+		}
+		for _, p := range threatPhrases {
+			if containsThreat(joined, p) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// containsThreat says whether threat p occurs in joined (both in " w1 w2 "
+// form) at least once without a game right after it.
+func containsThreat(joined, p string) bool {
+	for from := 0; ; {
+		i := strings.Index(joined[from:], p)
+		if i < 0 {
+			return false
+		}
+		end := from + i + len(p) // just after the trailing space of p
+		if !gameFollows(strings.Fields(joined[end:])) {
+			return true
+		}
+		from = end - 1 // keep the space: the next match may start there
+	}
+}
+
+// gameFollows: words start with a preposition, maybe articles (2 at most), then
+// a game: « à FIFA », « au ping pong », « aux échecs », « at the pool ».
+func gameFollows(words []string) bool {
+	if len(words) == 0 {
+		return false
+	}
+	if _, ok := gameStarts[words[0]]; !ok {
+		return false
+	}
+	words = words[1:]
+	for n := 0; n < 2 && len(words) > 0; n++ {
+		if _, ok := gameSkips[words[0]]; !ok {
+			break
+		}
+		if isGameAt(words) {
+			return true // « de » can also start a game: « dames »… keep simple
+		}
+		words = words[1:]
+	}
+	return isGameAt(words)
+}
+
+func isGameAt(words []string) bool {
+	for _, g := range games {
+		if len(words) < len(g) {
+			continue
+		}
+		match := true
+		for k := range g {
+			if words[k] != g[k] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return true
 		}
 	}
 	return false
@@ -178,7 +268,11 @@ func containsEmail(text string) bool {
 
 // containsPhone finds a phone number: a first group of at least 2 digits
 // starting with 0 (or right after « + »), then groups of at least 2 digits,
-// 9 digits in all. Groups are separated by spaces or by one of . - / (with
+// with, at the end of one of the groups, 9 or 10 digits in all after « 0 »,
+// 11 to 15 after « 00 » and 9 to 15 after « + » (longest number in the
+// world: 15 digits). Longer runs of digits (an order or parcel reference
+// « 0123456789012 », « 000123456789 ») and numbers glued to a letter (VAT
+// « BE0123456789 », « réf0123… ») are not phone numbers. Groups are separated by spaces or by one of . - / (with
 // spaces around it or not); « (0) » as in « +32 (0)470 » is ignored.
 // Belgian numbers have 9 (02 123 45 67) or 10 (0470 12 34 56) digits and are
 // written 0470/12.34.56 or 02/123.45.67: the punctuation may change once.
@@ -202,18 +296,31 @@ func containsPhone(text string) bool {
 		} else if rs[i] != '0' {
 			continue
 		}
-		if i > 0 && (isDigit(rs[i-1]) || rs[i-1] == '+') {
+		if i > 0 && (isDigit(rs[i-1]) || rs[i-1] == '+' || unicode.IsLetter(rs[i-1])) {
 			continue // not the beginning of a number
 		}
 		first := digitsAt(start)
 		if first < 2 {
 			continue
 		}
+		minDigits, maxDigits := 9, 15 // after « + »
+		if rs[i] == '0' {
+			minDigits, maxDigits = 9, 10
+			if rs[i+1] == '0' { // « 00 » international prefix
+				if first < 3 || rs[i+2] == '0' {
+					continue // no country code starts with 0
+				}
+				minDigits, maxDigits = 11, 15
+			}
+		}
 		digits := first
+		if digits >= minDigits && digits <= maxDigits {
+			return true
+		}
 		j := start + first
 		var punct rune // last punctuation separator used, 0 = none yet
 		changes := 0
-		for digits < 9 && j < n {
+		for digits < maxDigits && j < n {
 			// separator: spaces, at most one punctuation mark, spaces
 			k := j
 			for k < n && isSpace(rs[k]) {
@@ -248,9 +355,9 @@ func containsPhone(text string) bool {
 			}
 			digits += g
 			j = k + g
-		}
-		if digits >= 9 {
-			return true
+			if digits >= minDigits && digits <= maxDigits {
+				return true
+			}
 		}
 	}
 	return false
