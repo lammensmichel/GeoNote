@@ -93,7 +93,7 @@ Reponse 201 : le message cree
 Reponse 403 `RULES_NOT_ACCEPTED` : les « Regles de GeoNote » ne sont pas acceptees (`POST /me/rules`). Ce controle passe avant le delai entre deux notes : un refus ne l'use pas.
 
 Reponse 422 (regles de GeoNote, #88 ; le texte de l'erreur ne dit jamais quel mot ou numero a bloque) :
-- `CONTENT_NOT_ALLOWED` : insulte, menace ou haine (liste FR/NL/EN dans `backend/internal/moderation/words.go`), quelle que soit la visibilite
+- `CONTENT_NOT_ALLOWED` : insulte, menace ou haine (liste FR/NL/EN dans `backend/internal/moderation/words.go`), quelle que soit la visibilite ; une menace suivie d'un jeu ou d'un sport (« je vais te tuer a FIFA ») passe, sauf si une arme, un lieu ou « puis » suit dans la meme partie de phrase
 - `CONTACT_NOT_ALLOWED` : numero de telephone ou adresse e-mail dans une note publique
 
 #### DELETE /messages/:id (Auth, owner)

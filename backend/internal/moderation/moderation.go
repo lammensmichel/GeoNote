@@ -46,6 +46,7 @@ var (
 	threatPhrases  []string            // " w1 w2 " form, allowed when a game follows
 	gameStarts     map[string]struct{} // normalized prepositions before a game
 	gameSkips      map[string]struct{} // normalized articles between it and the game
+	threatStill    map[string]struct{} // normalized words that keep a game threat refused
 	games          [][]string          // normalized games, as word sequences
 )
 
@@ -81,6 +82,7 @@ func init() {
 		}
 	}
 	gameStarts = wordSet(gamePrepositions)
+	threatStill = wordSet(threatStillWords)
 	gameSkips = wordSet(gameArticles)
 	for _, g := range gameWords {
 		if words := tokens(g); len(words) > 0 {
@@ -118,7 +120,9 @@ func containsBlocked(text string) bool {
 }
 
 // containsThreat says whether threat p occurs in joined (both in " w1 w2 "
-// form) at least once without a game right after it.
+// form) at least once without a game right after it. A game does not excuse
+// the threat when the rest of the sentence part has a word of threatStillWords
+// (« au foot ce soir avec un couteau », « au billard puis chez toi »).
 func containsThreat(joined, p string) bool {
 	for from := 0; ; {
 		i := strings.Index(joined[from:], p)
@@ -126,15 +130,21 @@ func containsThreat(joined, p string) bool {
 			return false
 		}
 		end := from + i + len(p) // just after the trailing space of p
-		if !gameFollows(strings.Fields(joined[end:])) {
+		rest := strings.Fields(joined[end:])
+		if !gameFollows(rest) {
 			return true
+		}
+		for _, w := range rest {
+			if _, ok := threatStill[w]; ok {
+				return true
+			}
 		}
 		from = end - 1 // keep the space: the next match may start there
 	}
 }
 
 // gameFollows: words start with a preposition, maybe articles (2 at most), then
-// a game: « à FIFA », « au ping pong », « aux échecs », « at the pool ».
+// a game: « à FIFA », « au ping pong », « aux échecs », « at chess ».
 func gameFollows(words []string) bool {
 	if len(words) == 0 {
 		return false
@@ -271,8 +281,8 @@ func containsEmail(text string) bool {
 // with, at the end of one of the groups, 9 or 10 digits in all after « 0 »,
 // 11 to 15 after « 00 » and 9 to 15 after « + » (longest number in the
 // world: 15 digits). Longer runs of digits (an order or parcel reference
-// « 0123456789012 », « 000123456789 ») and numbers glued to a letter (VAT
-// « BE0123456789 », « réf0123… ») are not phone numbers. Groups are separated by spaces or by one of . - / (with
+// « 0123456789012 », « 000123456789 ») and a number glued to « BE » (VAT
+// « BE0123456789 ») are not phone numbers; « gsm0470123456 » still is. Groups are separated by spaces or by one of . - / (with
 // spaces around it or not); « (0) » as in « +32 (0)470 » is ignored.
 // Belgian numbers have 9 (02 123 45 67) or 10 (0470 12 34 56) digits and are
 // written 0470/12.34.56 or 02/123.45.67: the punctuation may change once.
@@ -296,8 +306,11 @@ func containsPhone(text string) bool {
 		} else if rs[i] != '0' {
 			continue
 		}
-		if i > 0 && (isDigit(rs[i-1]) || rs[i-1] == '+' || unicode.IsLetter(rs[i-1])) {
+		if i > 0 && (isDigit(rs[i-1]) || rs[i-1] == '+') {
 			continue // not the beginning of a number
+		}
+		if afterVATPrefix(rs, i) {
+			continue // « BE0123456789 »: a company number, not a phone
 		}
 		first := digitsAt(start)
 		if first < 2 {
@@ -307,8 +320,8 @@ func containsPhone(text string) bool {
 		if rs[i] == '0' {
 			minDigits, maxDigits = 9, 10
 			if rs[i+1] == '0' { // « 00 » international prefix
-				if first < 3 || rs[i+2] == '0' {
-					continue // no country code starts with 0
+				if first >= 3 && rs[i+2] == '0' {
+					continue // « 000… »: no country code starts with 0
 				}
 				minDigits, maxDigits = 11, 15
 			}
@@ -361,6 +374,15 @@ func containsPhone(text string) bool {
 		}
 	}
 	return false
+}
+
+// afterVATPrefix: rs[i] comes right after the 2 letters « BE » (any case),
+// themselves not glued to another letter.
+func afterVATPrefix(rs []rune, i int) bool {
+	if i < 2 || unicode.ToLower(rs[i-2]) != 'b' || unicode.ToLower(rs[i-1]) != 'e' {
+		return false
+	}
+	return i == 2 || !unicode.IsLetter(rs[i-3])
 }
 
 func isDigit(r rune) bool { return r >= '0' && r <= '9' }

@@ -28,6 +28,7 @@ var blockedFR = []string{
 	// (« le salaud, il a gagné ») : only aimed at someone
 	"espèce de salaud", "sale salaud", "gros salaud", "bande de salauds",
 	"sale pute", "sales putes", "espèce de pute", "grosse pute", "t es une pute", "tu es une pute",
+	"bande de putes", "ta mère la pute", "t es un salaud", "tu es un salaud",
 	"enculé", "enculés", "enculée",
 	// « fdp » alone is also « frais de port »
 	"fils de pute", "sale fdp", "espèce de fdp", "gros fdp", "bande de fdp", "t es un fdp",
@@ -40,6 +41,7 @@ var blockedFR = []string{
 	// race » an animal (« sale race de moustiques »)
 	"sale nègre", "sale arabe", "sale arabes", "sale juif", "sale juive",
 	"espèce de sale noir", "espèce de sale noire", "sale noir de merde", "sale noire de merde",
+	"dégage sale noir", "dégage sale noire", "casse toi sale noir", "casse toi sale noire",
 	"sale race de merde",
 	"sale pd", "sale musulman", "sale gitan", "sale bicot",
 	"mort aux juifs", "mort aux arabes", "mort aux noirs", "mort aux musulmans",
@@ -93,20 +95,35 @@ var threatEN = []string{
 }
 
 // Words between a threat and a game: a preposition first, then maybe an article.
-var gamePrepositions = []string{"à", "au", "aux", "en", "at", "in", "on", "with", "met", "bij", "op", "tijdens"}
+var gamePrepositions = []string{"à", "au", "aux", "en", "at", "in", "on", "with", "met", "bij", "op"}
 var gameArticles = []string{"la", "le", "les", "l", "un", "une", "the", "a", "de", "het", "een"}
 
+// A threat followed by a game stays refused when one of these words comes
+// later in the same sentence part: a weapon, a place, « for real », « then ».
+var threatStillWords = []string{
+	"couteau", "flingue", "arme", "pistolet", "fusil", "batte", "barre",
+	"knife", "gun", "weapon", "bat",
+	"mes", "pistool", "wapen", "geweer",
+	"chez", "maison", "sortie", "école", "rue", "parking", "dehors",
+	"house", "home", "outside", "street", "alley", "school",
+	"huis", "buiten", "straat",
+	"vrai", "réel", "real", "really", "echt",
+	"puis", "après", "ensuite", "then", "after", "daarna", "dan", "nadien",
+}
+
 // Games and sports, as people write them (one entry may have several words).
+// No word that is also a place or a common word (« pool », « course »,
+// « switch », « golf », « bowling », « jeu »): see threatStillWords too.
 var gameWords = []string{
-	"jeu", "jeux", "console", "fifa", "pes", "mario kart", "mariokart", "smash", "smash bros",
+	"console", "fifa", "pes", "mario kart", "mariokart", "smash", "smash bros",
 	"fortnite", "call of duty", "cod", "warzone", "lol", "league of legends", "valorant",
 	"minecraft", "among us", "rocket league", "apex", "overwatch", "counter strike", "csgo",
-	"tekken", "street fighter", "mortal kombat", "playstation", "xbox", "switch",
+	"tekken", "mortal kombat", "playstation", "xbox", "nintendo switch",
 	"ping pong", "pingpong", "tennis de table", "tafeltennis", "tennis", "badminton", "squash", "padel",
 	"échecs", "chess", "schaken", "schaak", "dames", "dammen", "belote", "poker", "uno", "monopoly",
-	"scrabble", "cartes", "cards", "kaarten", "pétanque", "bowling", "billard", "billiards", "pool", "biljart",
+	"scrabble", "cartes", "cards", "kaarten", "pétanque", "billard", "billiards", "biljart",
 	"babyfoot", "baby foot", "kicker", "flechettes", "fléchettes", "darts", "laser game", "lasergame",
 	"paintball", "airsoft", "foot", "football", "soccer", "voetbal", "basket", "basketball",
-	"volley", "hockey", "golf", "mini golf", "minigolf", "course", "sprint", "quiz", "blind test",
+	"volley", "hockey", "mini golf", "minigolf", "quiz", "blind test",
 	"karaoké", "karaoke", "bras de fer", "armworstelen", "arm wrestling",
 }
