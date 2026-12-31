@@ -117,6 +117,10 @@ func main() {
 	case cfg.AdminStatsToken != "":
 		log.Printf("ADMIN_STATS_TOKEN trop court (min %d caracteres) : statistiques internes desactivees", config.MinAdminStatsTokenLen)
 	}
+	// Outil de modération (#89) : même jeton que les statistiques.
+	adminReportsH := handler.NewAdminReportsHandler(
+		service.NewAdminModerationService(repository.NewModerationRepo(pool), redisCache, zones),
+		cfg.AdminStatsToken, config.MinAdminStatsTokenLen)
 	// « Règles de GeoNote » acceptées avant de publier (#88). Avant AntiSpam :
 	// un refus n'use pas le délai entre deux notes.
 	requireRules := handler.RequireRules(userRepo)
@@ -153,6 +157,9 @@ func main() {
 		// Toutes les methodes : le handler repond 404 a tout sauf un GET
 		// autorise (pas de 405 qui revelerait la route).
 		r.HandleFunc("/admin/stats", adminStatsH.Get)
+		// Signalements à traiter et décisions (#89) : même jeton, même 404.
+		r.HandleFunc("/admin/reports", adminReportsH.List)
+		r.HandleFunc("/admin/reports/{id}", adminReportsH.Moderate)
 
 		// Auth (public)
 		r.Post("/auth/register", authH.Register)
