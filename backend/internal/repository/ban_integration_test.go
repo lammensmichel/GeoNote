@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -124,5 +125,85 @@ func TestBanAuthor(t *testing.T) {
 	}
 	if ok, banned, err := users.PublishState(ctx, "f0000000-0000-0000-0000-000000000000"); err != nil || ok || banned {
 		t.Fatalf("unknown user: %v %v %v", ok, banned, err)
+	}
+}
+
+// TestBanRaces (#89): a note, a comment or a « keep » that runs while a ban is
+// being written waits for it and then sees it, instead of slipping through.
+func TestBanRaces(t *testing.T) {
+	url := os.Getenv("GEONOTE_POSTGIS_TEST_URL")
+	if url == "" {
+		t.Skip("GEONOTE_POSTGIS_TEST_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	const (
+		author = "d0000000-0000-0000-0000-0000000b8911"
+		note   = "e0000000-0000-0000-0000-0000000b8911"
+	)
+	defer pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, author) //nolint:errcheck
+	if _, err := pool.Exec(ctx, `INSERT INTO users (id, username, email) VALUES ($1, 'race_author', 'race_author@example.invalid')`, author); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO messages (id, user_id, content, location, is_hidden)
+		VALUES ($1, $2, 'race', ST_SetSRID(ST_MakePoint(4.35, 50.85), 4326), true)`, note, author); err != nil {
+		t.Fatal(err)
+	}
+
+	// A ban in progress: the author's row locked and banned, not committed yet.
+	ban, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ban.Rollback(ctx) //nolint:errcheck
+	if _, err := ban.Exec(ctx, `SELECT 1 FROM users WHERE id = $1 FOR UPDATE`, author); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ban.Exec(ctx, `UPDATE users SET banned_at = NOW() WHERE id = $1`, author); err != nil {
+		t.Fatal(err)
+	}
+
+	type result struct {
+		name string
+		err  error
+	}
+	done := make(chan result, 3)
+	go func() {
+		_, err := NewMessageRepo(pool).Create(ctx, author, model.CreateMessageRequest{Content: "pendant le ban", Latitude: 50.85, Longitude: 4.35})
+		done <- result{"note", err}
+	}()
+	go func() {
+		_, err := NewInteractionRepo(pool).AddComment(ctx, note, author, "pendant le ban")
+		done <- result{"comment", err}
+	}()
+	go func() {
+		_, err := NewModerationRepo(pool).Moderate(ctx, note, model.ModerationKeep)
+		done <- result{"keep", err}
+	}()
+	time.Sleep(300 * time.Millisecond) // let the three wait for the lock
+	if err := ban.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		r := <-done
+		want := ErrBanned
+		if r.name == "keep" {
+			want = ErrAuthorBanned
+		}
+		if !errors.Is(r.err, want) {
+			t.Errorf("%s during the ban: %v, want %v", r.name, r.err, want)
+		}
+	}
+	var visible, comments int
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM messages WHERE user_id = $1 AND NOT is_hidden`, author).Scan(&visible); err != nil || visible != 0 {
+		t.Fatalf("visible notes of the banned author: %d (%v)", visible, err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM interactions WHERE user_id = $1`, author).Scan(&comments); err != nil || comments != 0 {
+		t.Fatalf("comments of the banned author: %d (%v)", comments, err)
 	}
 }

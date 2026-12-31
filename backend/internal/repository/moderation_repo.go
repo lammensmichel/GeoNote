@@ -104,11 +104,24 @@ func (r *ModerationRepo) Moderate(ctx context.Context, messageID, action string)
 	var sql string
 	switch action {
 	case model.ModerationKeep:
-		// Never shown again while its author is banned.
-		sql = `UPDATE messages m SET is_hidden = false
-		       WHERE m.id = $1::uuid
-		         AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = m.user_id AND u.banned_at IS NOT NULL)
-		       RETURNING ST_Y(m.location), ST_X(m.location), m.visibility, m.scheduled_at`
+		// Never shown again while its author is banned. The author's row is
+		// read under a lock, so a ban in progress (BanAuthor, FOR UPDATE) is
+		// waited for and then seen.
+		var banned bool
+		err := tx.QueryRow(ctx,
+			`SELECT u.banned_at IS NOT NULL FROM messages m JOIN users u ON u.id = m.user_id
+			 WHERE m.id = $1::uuid FOR SHARE OF u`, messageID).Scan(&banned)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		if err != nil {
+			return nil, err
+		}
+		if banned {
+			return nil, ErrAuthorBanned
+		}
+		sql = `UPDATE messages SET is_hidden = false WHERE id = $1::uuid
+		       RETURNING ST_Y(location), ST_X(location), visibility, scheduled_at`
 	case model.ModerationHide:
 		sql = `UPDATE messages SET is_hidden = true WHERE id = $1::uuid
 		       RETURNING ST_Y(location), ST_X(location), visibility, scheduled_at`
@@ -132,16 +145,6 @@ func (r *ModerationRepo) Moderate(ctx context.Context, messageID, action string)
 	var p MessagePlace
 	err = tx.QueryRow(ctx, sql, messageID).Scan(&p.Latitude, &p.Longitude, &p.Visibility, &p.ScheduledAt)
 	if errors.Is(err, pgx.ErrNoRows) {
-		if action == model.ModerationKeep {
-			var exists bool
-			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM messages WHERE id = $1::uuid)`,
-				messageID).Scan(&exists); err != nil {
-				return nil, err
-			}
-			if exists {
-				return nil, ErrAuthorBanned
-			}
-		}
 		return nil, ErrNotFound
 	}
 	if err != nil {
@@ -172,8 +175,9 @@ func (r *ModerationRepo) BanAuthor(ctx context.Context, messageID string) ([]Mes
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 
-	// Lock the author's row: a note being written by them waits, then is
-	// refused by RequireRules (it reads banned_at) or hidden below.
+	// Lock the author's row: a note or comment being inserted by them (it
+	// reads banned_at FOR SHARE) and a « keep » of one of their notes wait for
+	// this transaction, then see the ban.
 	var authorID, role string
 	err = tx.QueryRow(ctx,
 		`SELECT u.id, u.role FROM messages m JOIN users u ON u.id = m.user_id

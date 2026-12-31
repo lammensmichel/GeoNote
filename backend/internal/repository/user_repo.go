@@ -198,10 +198,13 @@ func (r *UserRepo) GetByFirebaseUID(ctx context.Context, uid string) (*model.Use
 // accounts, so the account may have been created by someone else with the
 // victim's address, waiting for the victim to sign in with Google. Erasing
 // it cuts that person off; the owner keeps signing in with the provider.
+// A banned account is never linked (#89): its password stays, in case the ban
+// is lifted; the caller then gets EMAIL_IN_USE, and the password sign-in
+// ACCOUNT_BANNED.
 func (r *UserRepo) LinkFirebaseByEmail(ctx context.Context, email, uid, provider string) (*model.User, error) {
 	return scanUser(r.pool.QueryRow(ctx,
 		`UPDATE users SET firebase_uid = $2, password_hash = '', auth_provider = $3
-		 WHERE lower(email) = lower($1) AND firebase_uid IS NULL
+		 WHERE lower(email) = lower($1) AND firebase_uid IS NULL AND banned_at IS NULL
 		 RETURNING `+userColumns, email, uid, provider))
 }
 

@@ -83,6 +83,10 @@ func (h *InteractionHandler) AddComment(w http.ResponseWriter, r *http.Request) 
 	if writeNotVisible(w, err) {
 		return
 	}
+	if errors.Is(err, repository.ErrBanned) {
+		writeBanned(w)
+		return
+	}
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "COMMENT_ERROR", "Erreur serveur")
 		return
