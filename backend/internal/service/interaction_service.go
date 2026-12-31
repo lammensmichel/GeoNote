@@ -116,7 +116,7 @@ func (s *InteractionService) ReportMessage(ctx context.Context, messageID, userI
 	}
 	if count >= 3 {
 		// Le message disparait : les cartes proches doivent se recharger.
-		if p, err := s.repo.HideMessage(ctx, messageID); err == nil && p != nil {
+		if p, err := s.repo.HideIfReported(ctx, messageID, 3); err == nil && p != nil {
 			bumpZone(ctx, s.zones, p.Visibility, p.ScheduledAt, p.Latitude, p.Longitude)
 		}
 	}

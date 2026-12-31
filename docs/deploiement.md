@@ -74,6 +74,19 @@ commentaire, like, réaction ou mystère ouvert sur 7 jours), `messages_visibles
 en 24 h), `messages_officiels`, `liste_attente`. Aucun annonceur ni montant.
 Sans jeton, ou jeton faux : 404. Une seule requête `COUNT`, pas de cache.
 
+Signalements à traiter (#89), même jeton :
+
+```bash
+curl -H "Authorization: Bearer $ADMIN_STATS_TOKEN" https://geo-note-pi.vercel.app/api/v1/admin/reports
+curl -X POST -H "Authorization: Bearer $ADMIN_STATS_TOKEN" -d '{"action":"hide"}' \
+  https://geo-note-pi.vercel.app/api/v1/admin/reports/<id de la note>
+```
+
+La liste montre les notes avec des signalements non traités, les urgentes en
+tête (« harassment », ou texte que le filtre de mots refuse). `action` :
+`keep` (la note revient, signalements traités), `hide` (masquée, signalements
+traités) ou `delete` (effacée avec ses interactions et signalements ; refusé, 409, pour une note sponsorisée : la masquer).
+
 Dans Vercel → `geo-note` → *Logs*, au démarrage :
 
 | Message | Sens |

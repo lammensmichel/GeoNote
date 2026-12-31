@@ -131,11 +131,12 @@ func (r *InteractionRepo) ReportMessage(ctx context.Context, messageID, userID, 
 	return err
 }
 
-// GetReportCount returns the number of reports for a given message.
+// GetReportCount returns the number of open (not yet handled) reports of a
+// message: a note a moderator kept is hidden again only after 3 new reports.
 func (r *InteractionRepo) GetReportCount(ctx context.Context, messageID string) (int, error) {
 	var count int
 	err := r.pool.QueryRow(ctx,
-		`SELECT COUNT(*) FROM content_reports WHERE message_id = $1`,
+		`SELECT COUNT(*) FROM content_reports WHERE message_id = $1 AND resolved_at IS NULL`,
 		messageID,
 	).Scan(&count)
 	return count, err
@@ -149,6 +150,26 @@ func (r *InteractionRepo) HideMessage(ctx context.Context, messageID string) (*M
 		`UPDATE messages SET is_hidden = true WHERE id = $1 AND NOT is_hidden
 		 RETURNING ST_Y(location), ST_X(location), visibility, scheduled_at`,
 		messageID).Scan(&p.Latitude, &p.Longitude, &p.Visibility, &p.ScheduledAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+// HideIfReported hides a message only if it still has at least min open
+// reports, in the same statement: a moderator's « keep » (#89) between the
+// count and the hiding is not undone. nil, nil = nothing hidden.
+func (r *InteractionRepo) HideIfReported(ctx context.Context, messageID string, min int) (*MessagePlace, error) {
+	var p MessagePlace
+	err := r.pool.QueryRow(ctx,
+		`UPDATE messages SET is_hidden = true
+		 WHERE id = $1 AND NOT is_hidden
+		   AND (SELECT COUNT(*) FROM content_reports WHERE message_id = $1 AND resolved_at IS NULL) >= $2
+		 RETURNING ST_Y(location), ST_X(location), visibility, scheduled_at`,
+		messageID, min).Scan(&p.Latitude, &p.Longitude, &p.Visibility, &p.ScheduledAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
