@@ -89,3 +89,18 @@ func TestModerateNotFound(t *testing.T) {
 		t.Fatalf("err=%v bumps=%d", err, zones.bumps)
 	}
 }
+
+func TestOpenReportsKeepsUrgentBeyondTheLimit(t *testing.T) {
+	store := &fakeModStore{}
+	for i := 0; i < MaxAdminReports+20; i++ {
+		store.reports = append(store.reports, model.AdminReport{MessageID: "n", Content: "rien", Reasons: map[string]int{"other": 1}})
+	}
+	store.reports = append(store.reports, model.AdminReport{MessageID: "old", Content: "connard", Reasons: map[string]int{"other": 1}})
+	got, err := NewAdminModerationService(store, nil, nil).OpenReports(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != MaxAdminReports || got[0].MessageID != "old" {
+		t.Fatalf("len=%d first=%s", len(got), got[0].MessageID)
+	}
+}

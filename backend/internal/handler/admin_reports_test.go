@@ -50,6 +50,13 @@ func callReports(h *AdminReportsHandler, method, path, auth, body string) *httpt
 	return rec
 }
 
+// unknownPath: what chi answers for a path nobody registered.
+func unknownPath() *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	chi.NewRouter().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/xyz", nil))
+	return rec
+}
+
 func TestAdminReportsHiddenWithoutGoodToken(t *testing.T) {
 	for _, tok := range []string{"", "trop-court", testStatsToken} {
 		svc := &fakeModeration{}
@@ -63,8 +70,8 @@ func TestAdminReportsHiddenWithoutGoodToken(t *testing.T) {
 				if rec.Code != http.StatusNotFound || strings.TrimSpace(rec.Body.String()) != "404 page not found" {
 					t.Fatalf("token %q auth %q %s: %d %q", tok, auth, c.path, rec.Code, rec.Body.String())
 				}
-				if rec.Header().Get("Cache-Control") != "no-store" {
-					t.Fatal("Cache-Control no-store missing")
+				if len(rec.Header()) != len(unknownPath().Header()) || rec.Header().Get("Cache-Control") != "" {
+					t.Fatalf("headers %v differ from an unknown path %v", rec.Header(), unknownPath().Header())
 				}
 			}
 		}
@@ -93,8 +100,8 @@ func TestAdminReportsList(t *testing.T) {
 	svc := &fakeModeration{reports: []model.AdminReport{{MessageID: testNoteID, Content: "x", Reports: 2, Urgent: true}}}
 	h := NewAdminReportsHandler(svc, testStatsToken, 32)
 	rec := callReports(h, http.MethodGet, "/api/v1/admin/reports", "Bearer "+testStatsToken, "")
-	if rec.Code != http.StatusOK {
-		t.Fatalf("code %d", rec.Code)
+	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("code %d, headers %v", rec.Code, rec.Header())
 	}
 	var body struct {
 		Data struct {
@@ -136,6 +143,7 @@ func TestAdminReportsModerate(t *testing.T) {
 		{"bad json", path, `{`, nil, http.StatusBadRequest, false},
 		{"too big", path, `{"action":"keep","x":"` + strings.Repeat("a", 2000) + `"}`, nil, http.StatusBadRequest, false},
 		{"bad id", "/api/v1/admin/reports/not-a-uuid", `{"action":"keep"}`, nil, http.StatusNotFound, false},
+		{"sponsored", path, `{"action":"delete"}`, repository.ErrHasCampaign, http.StatusConflict, true},
 		{"gone", path, `{"action":"hide"}`, repository.ErrNotFound, http.StatusNotFound, true},
 		{"db error", path, `{"action":"hide"}`, errors.New("boom"), http.StatusInternalServerError, true},
 	}

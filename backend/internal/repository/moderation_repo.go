@@ -12,6 +12,10 @@ import (
 	"github.com/mimi6060/GeoNote/backend/internal/model"
 )
 
+// ErrHasCampaign: the note belongs to a sponsored campaign; deleting it would
+// erase the campaign row (ON DELETE CASCADE), so only keep or hide are allowed.
+var ErrHasCampaign = errors.New("moderation: note of a sponsored campaign")
+
 // ModerationRepo reads the reports to handle and applies the moderators'
 // decisions (#89).
 type ModerationRepo struct {
@@ -99,8 +103,17 @@ func (r *ModerationRepo) Moderate(ctx context.Context, messageID, action string)
 		sql = `UPDATE messages SET is_hidden = true WHERE id = $1::uuid
 		       RETURNING ST_Y(location), ST_X(location), visibility, scheduled_at`
 	case model.ModerationDelete:
-		// Interactions, reactions, reports and a campaign row go with it
-		// (ON DELETE CASCADE).
+		// Interactions, reactions and reports go with it (ON DELETE CASCADE).
+		// A campaign row would too: refused, the note can be hidden instead.
+		var campaign bool
+		if err := tx.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM sponsored_campaigns WHERE message_id = $1::uuid)`,
+			messageID).Scan(&campaign); err != nil {
+			return nil, err
+		}
+		if campaign {
+			return nil, ErrHasCampaign
+		}
 		sql = `DELETE FROM messages WHERE id = $1::uuid
 		       RETURNING ST_Y(location), ST_X(location), visibility, scheduled_at`
 	default:

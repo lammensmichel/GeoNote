@@ -11,8 +11,13 @@ import (
 	"github.com/mimi6060/GeoNote/backend/internal/zonewatch"
 )
 
-// MaxAdminReports: notes listed by GET /api/v1/admin/reports.
-const MaxAdminReports = 100
+// MaxAdminReports: notes listed by GET /api/v1/admin/reports. The database is
+// asked for adminReportsScan rows so that an old note the word filter now
+// refuses is not cut before it is sorted among the urgent ones.
+const (
+	MaxAdminReports  = 100
+	adminReportsScan = 500
+)
 
 // ModerationStore is what the moderation tool needs from the database
 // (repository.ModerationRepo).
@@ -36,7 +41,7 @@ func NewAdminModerationService(store ModerationStore, c *cache.RedisCache, zones
 // report, or a text the word filter refuses today), then the most recently
 // reported.
 func (s *AdminModerationService) OpenReports(ctx context.Context) ([]model.AdminReport, error) {
-	reports, err := s.store.OpenReports(ctx, MaxAdminReports)
+	reports, err := s.store.OpenReports(ctx, adminReportsScan)
 	if err != nil {
 		return nil, err
 	}
@@ -45,6 +50,9 @@ func (s *AdminModerationService) OpenReports(ctx context.Context) ([]model.Admin
 		a.Urgent = a.Reasons["harassment"] > 0 || moderation.Check(a.Content, false) == moderation.Blocked
 	}
 	sort.SliceStable(reports, func(i, j int) bool { return reports[i].Urgent && !reports[j].Urgent })
+	if len(reports) > MaxAdminReports {
+		reports = reports[:MaxAdminReports]
+	}
 	return reports, nil
 }
 

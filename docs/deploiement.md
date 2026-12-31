@@ -85,7 +85,7 @@ curl -X POST -H "Authorization: Bearer $ADMIN_STATS_TOKEN" -d '{"action":"hide"}
 La liste montre les notes avec des signalements non traités, les urgentes en
 tête (« harassment », ou texte que le filtre de mots refuse). `action` :
 `keep` (la note revient, signalements traités), `hide` (masquée, signalements
-traités) ou `delete` (effacée avec ses interactions et signalements).
+traités) ou `delete` (effacée avec ses interactions et signalements ; refusé, 409, pour une note sponsorisée : la masquer).
 
 Dans Vercel → `geo-note` → *Logs*, au démarrage :
 

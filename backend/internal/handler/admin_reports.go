@@ -40,11 +40,11 @@ var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[
 // configured, token missing or wrong: chi's plain 404 of an unknown path,
 // as for /admin/stats.
 func (h *AdminReportsHandler) List(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
 	if r.Method != http.MethodGet || !h.token.authorized(r) {
-		http.NotFound(w, r)
+		http.NotFound(w, r) // same headers as an unknown path
 		return
 	}
+	w.Header().Set("Cache-Control", "no-store")
 	reports, err := h.svc.OpenReports(r.Context())
 	if err != nil {
 		log.Printf("admin reports: %v", err)
@@ -56,12 +56,14 @@ func (h *AdminReportsHandler) List(w http.ResponseWriter, r *http.Request) {
 
 // Moderate answers POST {"action": "keep" | "hide" | "delete"} for the note
 // {id}. Unknown note: 404 NOT_FOUND (in JSON: the caller has the token).
+// delete of a sponsored note: 409 CAMPAIGN_EXISTS (hide it instead: erasing
+// it would erase the campaign row, a paid one maybe).
 func (h *AdminReportsHandler) Moderate(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
 	if r.Method != http.MethodPost || !h.token.authorized(r) {
-		http.NotFound(w, r)
+		http.NotFound(w, r) // same headers as an unknown path
 		return
 	}
+	w.Header().Set("Cache-Control", "no-store")
 	messageID := chi.URLParam(r, "id")
 	if !uuidRe.MatchString(messageID) {
 		WriteError(w, http.StatusNotFound, "NOT_FOUND", "Note introuvable")
@@ -80,6 +82,10 @@ func (h *AdminReportsHandler) Moderate(w http.ResponseWriter, r *http.Request) {
 	err := h.svc.Moderate(r.Context(), messageID, req.Action)
 	if errors.Is(err, repository.ErrNotFound) {
 		WriteError(w, http.StatusNotFound, "NOT_FOUND", "Note introuvable")
+		return
+	}
+	if errors.Is(err, repository.ErrHasCampaign) {
+		WriteError(w, http.StatusConflict, "CAMPAIGN_EXISTS", "Note sponsorisée : masquez-la (hide), l'effacer supprimerait la campagne")
 		return
 	}
 	if err != nil {

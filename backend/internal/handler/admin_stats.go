@@ -34,11 +34,11 @@ func (h *AdminStatsHandler) Enabled() bool { return h.token.enabled() }
 // pour un chemin inconnu (la route est enregistree pour toutes les methodes,
 // donc pas de 405 non plus : rien ne revele qu'elle existe).
 func (h *AdminStatsHandler) Get(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
 	if r.Method != http.MethodGet || !h.token.authorized(r) {
-		http.NotFound(w, r)
+		http.NotFound(w, r) // same headers as an unknown path
 		return
 	}
+	w.Header().Set("Cache-Control", "no-store")
 	stats, err := h.store.AdminStats(r.Context())
 	if err != nil {
 		log.Printf("admin stats: %v", err)

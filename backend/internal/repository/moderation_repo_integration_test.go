@@ -93,7 +93,6 @@ func TestModerationRepo(t *testing.T) {
 		t.Fatalf("spam note: %+v", s)
 	}
 
-
 	// keep: shown again, its reports handled, no longer listed
 	if _, err := repo.Moderate(ctx, spam, model.ModerationKeep); err != nil {
 		t.Fatal(err)
@@ -122,6 +121,17 @@ func TestModerationRepo(t *testing.T) {
 		t.Fatal("handled notes still listed")
 	}
 
+	// delete refused for a note of a sponsored campaign
+	mustExec(`INSERT INTO advertisers (id, name, contact_email) VALUES ('f1000000-0000-0000-0000-0000000a8901', 'mr shop', 'shop@example.invalid')`)
+	mustExec(`INSERT INTO sponsored_campaigns (advertiser_id, message_id, radius_meters, starts_at, ends_at, status, amount_cents)
+		VALUES ('f1000000-0000-0000-0000-0000000a8901', $1, 500, NOW(), NOW() + INTERVAL '7 days', 'active', 1000)`, clean)
+	if _, err := repo.Moderate(ctx, clean, model.ModerationDelete); !errors.Is(err, ErrHasCampaign) {
+		t.Fatalf("sponsored delete: err = %v, want ErrHasCampaign", err)
+	}
+	if _, err := repo.Moderate(ctx, clean, model.ModerationHide); err != nil {
+		t.Fatalf("sponsored hide: %v", err)
+	}
+
 	// delete: the note and all its reports are gone
 	if _, err := repo.Moderate(ctx, harass, model.ModerationDelete); err != nil {
 		t.Fatal(err)
@@ -135,5 +145,67 @@ func TestModerationRepo(t *testing.T) {
 	}
 	if _, err := repo.Moderate(ctx, "f0000000-0000-0000-0000-000000000000", model.ModerationKeep); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown note: err = %v", err)
+	}
+}
+
+// TestAutoHideAfterKeep: a note a moderator kept is hidden again only after 3
+// new open reports (GEONOTE_POSTGIS_TEST_URL, rows removed at the end).
+func TestAutoHideAfterKeep(t *testing.T) {
+	url := os.Getenv("GEONOTE_POSTGIS_TEST_URL")
+	if url == "" {
+		t.Skip("GEONOTE_POSTGIS_TEST_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	ids := []string{
+		"d0000000-0000-0000-0000-0000000a8911", "d0000000-0000-0000-0000-0000000a8912",
+		"d0000000-0000-0000-0000-0000000a8913", "d0000000-0000-0000-0000-0000000a8914",
+		"d0000000-0000-0000-0000-0000000a8915", "d0000000-0000-0000-0000-0000000a8916",
+		"d0000000-0000-0000-0000-0000000a8917",
+	}
+	const note = "e0000000-0000-0000-0000-0000000a8911"
+	defer pool.Exec(ctx, `DELETE FROM users WHERE id = ANY($1::uuid[])`, ids) //nolint:errcheck
+	for i, id := range ids {
+		if _, err := pool.Exec(ctx, `INSERT INTO users (id, username, email) VALUES ($1, $2, $3)`,
+			id, "ah_"+string(rune('a'+i)), "ah_"+string(rune('a'+i))+"@example.invalid"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO messages (id, user_id, content, location) VALUES ($1, $2, 'ah note', ST_SetSRID(ST_MakePoint(4.35, 50.85), 4326))`, note, ids[0]); err != nil {
+		t.Fatal(err)
+	}
+	ir := NewInteractionRepo(pool)
+	report := func(who string) {
+		t.Helper()
+		if err := ir.ReportMessage(ctx, note, who, "spam", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, who := range ids[1:4] {
+		report(who)
+	}
+	mod := NewModerationRepo(pool)
+	if _, err := mod.Moderate(ctx, note, model.ModerationKeep); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := ir.GetReportCount(ctx, note); err != nil || n != 0 {
+		t.Fatalf("open reports after keep: %d (%v)", n, err)
+	}
+	if p, err := ir.HideIfReported(ctx, note, 3); err != nil || p != nil {
+		t.Fatalf("kept note hidden again with no new report: %+v %v", p, err)
+	}
+	for _, who := range ids[4:6] {
+		report(who)
+	}
+	if p, _ := ir.HideIfReported(ctx, note, 3); p != nil {
+		t.Fatal("hidden after only 2 new reports")
+	}
+	report(ids[6])
+	if p, err := ir.HideIfReported(ctx, note, 3); err != nil || p == nil {
+		t.Fatalf("not hidden after 3 new reports: %v", err)
 	}
 }

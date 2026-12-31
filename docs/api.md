@@ -148,9 +148,9 @@ consentement). La suppression d'un compte efface la ligne de meme e-mail.
 |---|---|---|
 | GET | `/admin/stats` | Compteurs internes (#34) |
 | GET | `/admin/reports` | Notes signalées pas encore traitées (#89), au plus 100 : `message_id`, `content` (texte réel, même mystère), `message_type`, `visibility`, `hidden`, `created_at`, `expires_at`, `author_id`, `author_username`, `reports`, `reasons` (nombre par raison), `descriptions` (5 dernières), `last_report_at`, `urgent`. Urgentes en tête : un signalement `harassment` ou un texte que le filtre refuse. Jamais d'e-mail, de position ni de qui a signalé |
-| POST | `/admin/reports/{id}` | `{"action":"keep"\|"hide"\|"delete"}` : garder (la note revient), masquer, ou effacer. `keep` et `hide` marquent ses signalements traités. 404 `NOT_FOUND` si la note n'existe plus, 400 si l'action est inconnue |
+| POST | `/admin/reports/{id}` | `{"action":"keep"\|"hide"\|"delete"}` : garder (la note revient), masquer, ou effacer. `keep` et `hide` marquent ses signalements traités. 404 `NOT_FOUND` si la note n'existe plus, 400 si l'action est inconnue, 409 `CAMPAIGN_EXISTS` pour `delete` d'une note sponsorisée (l'effacer supprimerait la campagne : la masquer). Une note sponsorisée masquée peut encore être servie comme publicité jusqu'à 1 min (liste des campagnes en mémoire) |
 
-Le masquage automatique (3 signalements) ne compte que les signalements non traités : une note gardée n'est masquée à nouveau qu'après 3 nouveaux signalements.
+Le masquage automatique (3 signalements) ne compte que les signalements non traités : une note gardée n'est masquée à nouveau qu'après 3 nouveaux signalements, de personnes qui ne l'avaient pas encore signalée (un signalement par personne et par note).
 
 ### Health
 

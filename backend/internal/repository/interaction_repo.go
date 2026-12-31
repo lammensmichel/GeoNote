@@ -159,6 +159,26 @@ func (r *InteractionRepo) HideMessage(ctx context.Context, messageID string) (*M
 	return &p, nil
 }
 
+// HideIfReported hides a message only if it still has at least min open
+// reports, in the same statement: a moderator's « keep » (#89) between the
+// count and the hiding is not undone. nil, nil = nothing hidden.
+func (r *InteractionRepo) HideIfReported(ctx context.Context, messageID string, min int) (*MessagePlace, error) {
+	var p MessagePlace
+	err := r.pool.QueryRow(ctx,
+		`UPDATE messages SET is_hidden = true
+		 WHERE id = $1 AND NOT is_hidden
+		   AND (SELECT COUNT(*) FROM content_reports WHERE message_id = $1 AND resolved_at IS NULL) >= $2
+		 RETURNING ST_Y(location), ST_X(location), visibility, scheduled_at`,
+		messageID, min).Scan(&p.Latitude, &p.Longitude, &p.Visibility, &p.ScheduledAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
 // ToggleReaction adds or removes an emoji reaction. Returns true if the reaction was added.
 func (r *InteractionRepo) ToggleReaction(ctx context.Context, messageID, userID, emoji string) (bool, error) {
 	var existingID string
