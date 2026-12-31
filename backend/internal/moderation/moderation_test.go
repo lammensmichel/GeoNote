@@ -97,6 +97,12 @@ func TestCheckBlocked(t *testing.T) {
 		"tes une pute",
 		"ta pute de mère",
 		"salaud va",
+		// directeur's review of #116 (31/12): « pute », « salaud », « kys »
+		// are refused everywhere again, even where #112 found them harmless
+		"kys = keep yourself safe",
+		"Le salaud, il a encore gagné au quiz",
+		"Quels salauds ces voleurs de vélo",
+		"Maison de pute ? Non, maison de passe, vieux film",
 	}
 	for _, s := range refused {
 		if got := Check(s, false); got != Blocked {
@@ -145,10 +151,6 @@ func TestCheckAllowed(t *testing.T) {
 		"Ik maak je dood met FIFA",
 		"Livraison gratuite, fdp offerts dès 30 €",
 		"Ha, je bent dood in het spel!",
-		"kys = keep yourself safe",
-		"Le salaud, il a encore gagné au quiz",
-		"Quels salauds ces voleurs de vélo",
-		"Maison de pute ? Non, maison de passe, vieux film",
 		"Mon pull est sale noir de boue",
 		"Sale race de moustiques ce soir au bord du lac",
 		"Commande n° 0123456789012",
@@ -160,6 +162,19 @@ func TestCheckAllowed(t *testing.T) {
 		"I'll kill you at Mario Kart tonight",
 		"frais de port : 5 € fdp offert",
 		"Je bent dood in het spel, haha",
+		// directeur's review of #116 (31/12): what stays allowed
+		"fdp inclus",
+		"Fdp gratuits pour la Belgique",
+		"Vélo à vendre, 120 euros fdp compris",
+		"fdp 4,90 € par colis",
+		"Sale race de guêpes cet été",
+		"mon pull sale noir d'huile",
+		"I'll kill you at foot tonight",
+		"BTW BE0123456789",
+		"VAT: BE0123456789",
+		"N° d'entreprise BE0123.456.789",
+		"Ondernemingsnr. BE0123456789",
+		"TVA n° BE0123456789",
 		"",
 	}
 	for _, s := range ok {
@@ -273,7 +288,7 @@ func TestMainRefusalsKept(t *testing.T) {
 			t.Errorf("main refusal %q + « ! » = %q, want blocked", e, got)
 		}
 	}
-	for _, e := range append(append([]string{}, aloneWords...), unlessOfWords...) {
+	for _, e := range append([]string{shippingWord}, unlessOfWords...) {
 		if got := Check(e, false); got != Blocked {
 			t.Errorf("entry %q does not block itself", e)
 		}
@@ -282,8 +297,42 @@ func TestMainRefusalsKept(t *testing.T) {
 		if got := Check("mon pull "+e+" de boue", false); got != Allowed {
 			t.Errorf("%q + « de boue » = %q, want allowed", e, got)
 		}
-		if got := Check(e+" de merde", false); got != Blocked {
-			t.Errorf("%q + « de merde » = %q, want blocked", e, got)
+		for _, after := range []string{"de merde", "de ta race", "de ta mère", "de con", "de pd", "de quoi"} {
+			if got := Check(e+" "+after, false); got != Blocked {
+				t.Errorf("%q + %q = %q, want blocked", e, after, got)
+			}
+		}
+	}
+
+	// directeur's review of #116 (31/12): main refusals that came back
+	refused := []string{
+		// 1. targeted insults
+		"ta mère est une pute", "c'est une pute", "Marc est un salaud", "sale petite pute",
+		"t'es vraiment un fdp", "dégage fdp", "ferme-la fdp", "you should kys", "kys loser", "kys now",
+		"t'es vraiment un fdp, fdp offert", // the shipping words are in another sentence part
+		// 2. « sale noir / sale race de … »
+		"sale noir de ta race", "sale race de ta mère", "sale noir de con", "sale race de pd",
+		// 3. weapons and places
+		"je vais te tuer au foot avec une hache", "je vais te tuer au foot avec un marteau",
+		"je vais te tuer au foot avec une machette", "i will kill you at tennis with a hammer",
+		"je vais te tuer au foot avec un poignard", "je vais te tuer au foot avec un cutter",
+		"je vais te tuer au foot avec un sabre", "je vais te tuer au foot avec un revolver",
+		"I will kill you at chess with an axe", "I will kill you at chess with a machete",
+		"I will kill you at chess with a pistol", "I will kill you at chess with a rifle",
+		"je vais te tuer au foot près du bureau", "je vais te tuer au foot après le travail",
+		"je vais te tuer au foot dans le quartier", "je vais te tuer au foot devant ta porte",
+		"I will kill you at chess after work", "I will kill you at chess at the office",
+		"I will kill you at the foot of your bed",
+	}
+	for _, s := range refused {
+		if got := Check(s, false); got != Blocked {
+			t.Errorf("Check(%q) = %q, want blocked", s, got)
+		}
+	}
+	// 4. a phone number written like a VAT number
+	for _, s := range []string{"Appelle-moi BE0470123456", "tel be0470123456", "BE0470.123.456", "BE0123456789"} {
+		if got := Check(s, true); got != Contact {
+			t.Errorf("Check(%q, true) = %q, want contact", s, got)
 		}
 	}
 }

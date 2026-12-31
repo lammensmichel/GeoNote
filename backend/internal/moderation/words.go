@@ -23,19 +23,14 @@ package moderation
 var blockedFR = []string{
 	// insultes
 	"connard", "connards", "connasse", "connasses", "conasse",
-	"salope", "salopes",
-	// « salaud » and « pute » inside a sentence are too often friendly or about
-	// things (« le salaud, il a gagné »): see aloneWords, and these expressions
-	"espèce de salaud", "sale salaud", "gros salaud", "bande de salauds",
-	"sale pute", "sales putes", "espèce de pute", "grosse pute", "t es une pute", "tu es une pute",
-	"bande de putes", "ta mère la pute", "t es un salaud", "tu es un salaud",
-	"qu une pute", "qu un salaud",
+	"salope", "salopes", "salaud", "salauds", "pute", "putes",
 	"enculé", "enculés", "enculée",
-	// « fdp » inside a sentence is also « frais de port »: see aloneWords
+	// « fdp » is refused too, except next to « offert / inclus / gratuit /
+	// frais de port » or a price in its sentence part (see shippingWords);
+	// these expressions stay refused even there
 	"fils de pute", "sale fdp", "espèce de fdp", "gros fdp", "bande de fdp", "t es un fdp",
 	"qu un fdp", "ta gueule fdp", "fdp va", "va fdp", "tu es un fdp", "tes un fdp",
-	"fdp de merde", "kys fdp", "fdp kys", "ntm fdp", "ta gueule pute", "ta pute de mère",
-	"tes une pute", "tes un salaud", "salaud va", "pute va",
+	"fdp de merde", "kys fdp", "fdp kys", "ntm fdp",
 	"nique ta mère", "nique ta race",
 	"trou du cul", "sous merde",
 	// haine
@@ -72,27 +67,34 @@ var blockedEN = []string{
 	"faggot", "faggots", "nigger", "niggers", "nigga", "niggas",
 	"kike", "kikes", "wetback", "tranny", "trannies",
 	"white power", "gas the jews", "death to jews", "death to muslims",
-	// incitement to suicide (« kys » inside a sentence is also « keep
-	// yourself safe »: see aloneWords)
-	"kill yourself", "go kys", "just kys", "pls kys", "please kys",
+	// incitement to suicide
+	"kill yourself", "kys",
 }
 
-// Words refused only when they are alone in their sentence part (« fdp ! »,
-// « Salaud. », « kys »): inside a sentence they are too often something else
-// (« 5 € fdp offert », « kys = keep yourself safe », « le salaud, il a gagné »).
-var aloneWords = []string{"fdp", "kys", "pute", "putes", "salaud", "salauds"}
+// « fdp » (FR shorthand for « frais de port », shipping costs) is the one
+// insult with a harmless use: it passes only when its sentence part also has
+// one of these words (or « frais de port ») or a price (€, « eur », « euros »): « fdp offerts dès
+// 30 € ». Not for « pute », « salaud » or « kys » (directeur, 31/12).
+const shippingWord = "fdp"
 
-// Expressions refused unless « de » and a word other than ofStillWords follow
-// them: « un pull sale noir de boue » or « sale race de moustiques » pass,
-// « sale noir », « sales noirs », « sale race de merde » do not.
+var shippingWords = []string{
+	"offert", "offerts", "offerte", "offertes", "inclus", "incluse", "incluses",
+	"gratuit", "gratuits", "gratuite", "gratuites", "frais de port",
+	"eur", "euro", "euros",
+}
+
+// Expressions refused unless « de » (or « d' ») and a harmless word of
+// ofHarmlessWords follow them: « un pull sale noir de boue » or « sale race
+// de moustiques » pass; « sale noir », « sale noir de ta race », « sale race
+// de con » do not. Anything not in the short list stays refused.
 var unlessOfWords = []string{
 	"sale noir", "sale noire", "sale noirs", "sale noires", "sales noirs", "sales noires",
 	"sale race",
 }
-var ofStillWords = []string{
-	"merde", "merdes", "mrd", "m", "peau",
-	"singe", "singes", "chien", "chiens", "bâtard", "bâtards",
-	"juif", "juifs", "juive", "juives", "arabe", "arabes", "noir", "noirs", "nègre", "nègres",
+var ofHarmlessWords = []string{
+	"boue", "poussière", "terre", "suie", "peinture", "encre", "huile", "cambouis", "graisse", "charbon",
+	"moustiques", "moustique", "guêpes", "guêpe", "fourmis", "fourmi", "rats", "rat", "mouches", "moucherons",
+	"pigeons", "souris", "frelons", "tiques", "punaises",
 }
 
 // Threats: blocked unless a game follows (see the top of this file).
@@ -122,16 +124,21 @@ var gameArticles = []string{"la", "le", "les", "l", "un", "une", "the", "a", "de
 // place or an address, « for real », « then ».
 var threatStillWords = []string{
 	"couteau", "couteaux", "flingue", "flingues", "arme", "armes", "pistolet", "fusil", "batte", "barre",
-	"lame", "kalash", "kalachnikov",
+	"lame", "kalash", "kalachnikov", "hache", "marteau", "machette", "poignard", "cutter", "sabre", "revolver",
 	"knife", "knives", "gun", "guns", "weapon", "weapons", "bat", "blade",
+	"axe", "hammer", "machete", "pistol", "rifle",
 	"mes", "pistool", "wapen", "geweer",
 	"chez", "maison", "sortie", "école", "rue", "parking", "dehors", "habites", "habite", "vis", "adresse",
-	"devant", "lycée", "collège", "gare", "parc",
-	"house", "home", "outside", "street", "alley", "school", "live", "address",
+	"devant", "lycée", "collège", "gare", "parc", "bureau", "travail", "quartier", "porte",
+	"house", "home", "outside", "street", "alley", "school", "live", "address", "work", "office",
 	"huis", "buiten", "straat", "woont", "woon", "adres",
 	"vrai", "réel", "real", "really", "irl", "echt",
 	"puis", "après", "ensuite", "then", "after", "daarna", "dan", "nadien",
 }
+
+// A game word followed by one of these words is not the game: « at the foot
+// of your bed ».
+var notGameBefore = map[string][]string{"foot": {"of"}}
 
 // Games and sports, as people write them (one entry may have several words).
 // No word that is also a place or a common word (« pool », « course »,

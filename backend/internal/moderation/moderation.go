@@ -41,16 +41,18 @@ func Check(text string, checkContact bool) Reason {
 // --- word list ---------------------------------------------------------------
 
 var (
-	blockedWords   map[string]struct{} // one normalized word
-	blockedPhrases []string            // several normalized words, " w1 w2 " form
-	threatPhrases  []string            // " w1 w2 " form, allowed when a game follows
-	gameStarts     map[string]struct{} // normalized prepositions before a game
-	gameSkips      map[string]struct{} // normalized articles between it and the game
-	threatStill    map[string]struct{} // normalized words that keep a game threat refused
-	games          [][]string          // normalized games, as word sequences
-	aloneSet       map[string]struct{} // normalized words refused when alone in a sentence part
-	unlessOf       [][]string          // normalized expressions refused unless « de » + a word follow
-	ofStill        map[string]struct{} // words after « de » that keep unlessOf refused
+	blockedWords   map[string]struct{}            // one normalized word
+	blockedPhrases []string                       // several normalized words, " w1 w2 " form
+	threatPhrases  []string                       // " w1 w2 " form, allowed when a game follows
+	gameStarts     map[string]struct{}            // normalized prepositions before a game
+	gameSkips      map[string]struct{}            // normalized articles between it and the game
+	threatStill    map[string]struct{}            // normalized words that keep a game threat refused
+	games          [][]string                     // normalized games, as word sequences
+	shippingSet    map[string]struct{}            // one-word markers that make « fdp » mean shipping costs
+	shippingPhrase []string                       // several-word markers, " w1 w2 " form
+	unlessOf       [][]string                     // normalized expressions refused unless « de » + a harmless word follow
+	ofHarmless     map[string]struct{}            // harmless words after « de »
+	notGame        map[string]map[string]struct{} // game word → next words that mean it is not the game
 )
 
 func wordSet(list []string) map[string]struct{} {
@@ -84,8 +86,21 @@ func init() {
 			}
 		}
 	}
-	aloneSet = wordSet(aloneWords)
-	ofStill = wordSet(ofStillWords)
+	shippingSet = make(map[string]struct{})
+	for _, e := range shippingWords {
+		switch words := tokens(e); len(words) {
+		case 0:
+		case 1:
+			shippingSet[words[0]] = struct{}{}
+		default:
+			shippingPhrase = append(shippingPhrase, " "+strings.Join(words, " ")+" ")
+		}
+	}
+	ofHarmless = wordSet(ofHarmlessWords)
+	notGame = make(map[string]map[string]struct{})
+	for g, next := range notGameBefore {
+		notGame[tokens(g)[0]] = wordSet(next)
+	}
 	for _, e := range unlessOfWords {
 		if words := tokens(e); len(words) > 0 {
 			unlessOf = append(unlessOf, words)
@@ -119,13 +134,13 @@ func containsBlocked(text string) bool {
 	}
 	// Expressions are looked for inside one sentence part only, so that
 	// « mon jean est sale, noir de boue » does not read « sale noir ».
-	for _, part := range strings.FieldsFunc(text, isClauseBreak) {
+	for _, part := range clauses(text) {
 		words := tokens(part)
-		if len(words) == 1 {
-			if _, ok := aloneSet[words[0]]; ok {
-				return true // « fdp ! », « Salaud. », « kys »
-			}
+		if len(words) == 0 {
 			continue
+		}
+		if hasWord(words, shippingWord) && !isShipping(part, words) {
+			return true // « fdp », « dégage fdp »; not « fdp offerts dès 30 € »
 		}
 		if len(words) < 2 {
 			continue
@@ -150,9 +165,38 @@ func containsBlocked(text string) bool {
 	return false
 }
 
+func hasWord(words []string, w string) bool {
+	for _, x := range words {
+		if x == w {
+			return true
+		}
+	}
+	return false
+}
+
+// isShipping: the sentence part speaks of shipping costs or a price, so
+// « fdp » there means « frais de port ».
+func isShipping(part string, words []string) bool {
+	if strings.ContainsRune(part, '€') {
+		return true
+	}
+	for _, w := range words {
+		if _, ok := shippingSet[w]; ok {
+			return true
+		}
+	}
+	joined := " " + strings.Join(words, " ") + " "
+	for _, p := range shippingPhrase {
+		if strings.Contains(joined, p) {
+			return true
+		}
+	}
+	return false
+}
+
 // containsUnlessOf says whether expression e occurs in words at least once
-// not followed by « de » and a word outside ofStillWords (« sale noir de
-// boue » passes, « sale noir », « sale noir de merde » do not).
+// not followed by « de » (or « d' ») and a word of ofHarmlessWords (« sale
+// noir de boue » passes; « sale noir », « sale noir de ta race » do not).
 func containsUnlessOf(words, e []string) bool {
 	for i := 0; i+len(e) <= len(words); i++ {
 		match := true
@@ -166,8 +210,8 @@ func containsUnlessOf(words, e []string) bool {
 			continue
 		}
 		j := i + len(e)
-		if j+1 < len(words) && words[j] == "de" {
-			if _, still := ofStill[words[j+1]]; !still {
+		if j+1 < len(words) && (words[j] == "de" || words[j] == "d") {
+			if _, harmless := ofHarmless[words[j+1]]; harmless {
 				continue // « … de boue »: about a thing, not a person
 			}
 		}
@@ -229,10 +273,39 @@ func isGameAt(words []string) bool {
 			}
 		}
 		if match {
+			if len(g) == 1 && len(words) > 1 {
+				if _, no := notGame[g[0]][words[1]]; no {
+					continue // « at the foot of your bed »
+				}
+			}
 			return true
 		}
 	}
 	return false
+}
+
+// clauses splits text into sentence parts at isClauseBreak, except a « , » or
+// « . » between two digits (a price « 4,90 € », « 1.5 km »).
+func clauses(text string) []string {
+	rs := []rune(text)
+	var out []string
+	from := 0
+	for i, r := range rs {
+		if !isClauseBreak(r) {
+			continue
+		}
+		if (r == ',' || r == '.') && i > 0 && i+1 < len(rs) && isDigit(rs[i-1]) && isDigit(rs[i+1]) {
+			continue
+		}
+		if i > from {
+			out = append(out, string(rs[from:i]))
+		}
+		from = i + 1
+	}
+	if from < len(rs) {
+		out = append(out, string(rs[from:]))
+	}
+	return out
 }
 
 func isClauseBreak(r rune) bool {
@@ -428,14 +501,19 @@ func containsPhone(text string) bool {
 }
 
 // afterVATPrefix: rs[i] comes right after the 2 letters « BE » (any case),
-// themselves not glued to another letter, and starts a VAT number: 10 digits
-// glued (« BE0123456789 ») or written 0123.456.789, not followed by more
-// digits. « BE0470.12.34.56 » stays a phone number.
+// themselves not glued to another letter and written right after « TVA »,
+// « BTW », « VAT » or « n° d'entreprise / ondernemingsnr » (maybe « n° »),
+// and starts a VAT number: 10 digits glued (« BE0123456789 ») or written
+// 0123.456.789, not followed by more digits. « BE0470.12.34.56 » and
+// « appelle-moi BE0470123456 » stay phone numbers.
 func afterVATPrefix(rs []rune, i int) bool {
 	if i < 2 || unicode.ToLower(rs[i-2]) != 'b' || unicode.ToLower(rs[i-1]) != 'e' {
 		return false
 	}
 	if i > 2 && unicode.IsLetter(rs[i-3]) {
+		return false
+	}
+	if !afterVATWord(rs[max(0, i-2-vatLookBack) : i-2]) {
 		return false
 	}
 	k := i
@@ -458,6 +536,34 @@ func afterVATPrefix(rs []rune, i int) bool {
 		k++
 	}
 	return k >= len(rs) || !isDigit(rs[k])
+}
+
+// Words that announce a VAT or company number, and the « n° » that may follow.
+var (
+	vatWords   = map[string]struct{}{"tva": {}, "btw": {}, "vat": {}, "entreprise": {}, "ondernemingsnr": {}, "ondernemingsnummer": {}}
+	vatNumbers = map[string]struct{}{"n": {}, "no": {}, "nr": {}, "num": {}, "numero": {}, "nummer": {}}
+)
+
+const vatLookBack = 40 // runes read before « BE »
+
+// afterVATWord: before ends with a word of vatWords, maybe followed by « n° »,
+// with only spaces or punctuation after it (« TVA: », « N° d'entreprise »,
+// « BTW nr. »).
+func afterVATWord(before []rune) bool {
+	if len(before) > 0 && unicode.IsDigit(before[len(before)-1]) {
+		return false
+	}
+	words := tokens(string(before))
+	if n := len(words); n > 1 {
+		if _, ok := vatNumbers[words[n-1]]; ok {
+			words = words[:n-1]
+		}
+	}
+	if len(words) == 0 {
+		return false
+	}
+	_, ok := vatWords[words[len(words)-1]]
+	return ok
 }
 
 func isDigit(r rune) bool { return r >= '0' && r <= '9' }
