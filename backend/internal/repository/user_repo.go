@@ -36,10 +36,10 @@ func (r *UserRepo) Create(ctx context.Context, user *model.User) error {
 func (r *UserRepo) GetByEmail(ctx context.Context, email string) (*model.User, error) {
 	u := &model.User{}
 	err := r.pool.QueryRow(ctx,
-		`SELECT id, username, email, password_hash, avatar_url, is_anonymous, auth_provider, `+rulesAcceptedSQL+`, created_at
+		`SELECT id, username, email, password_hash, avatar_url, is_anonymous, auth_provider, `+rulesAcceptedSQL+`, created_at, banned_at IS NOT NULL
 		 FROM users WHERE email = $1`,
 		email,
-	).Scan(&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.AvatarURL, &u.IsAnonymous, &u.AuthProvider, &u.RulesAccepted, &u.CreatedAt)
+	).Scan(&u.ID, &u.Username, &u.Email, &u.PasswordHash, &u.AvatarURL, &u.IsAnonymous, &u.AuthProvider, &u.RulesAccepted, &u.CreatedAt, &u.Banned)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +51,7 @@ func (r *UserRepo) GetByID(ctx context.Context, id string) (*model.User, error) 
 	err := r.pool.QueryRow(ctx,
 		`SELECT `+userColumns+` FROM users WHERE id = $1`,
 		id,
-	).Scan(&u.ID, &u.Username, &u.Email, &u.AvatarURL, &u.IsAnonymous, &u.AuthProvider, &u.RulesAccepted, &u.CreatedAt)
+	).Scan(&u.ID, &u.Username, &u.Email, &u.AvatarURL, &u.IsAnonymous, &u.AuthProvider, &u.RulesAccepted, &u.CreatedAt, &u.Banned)
 	if err != nil {
 		return nil, err
 	}
@@ -88,6 +88,18 @@ func (r *UserRepo) HasAcceptedRules(ctx context.Context, id string) (bool, error
 		return false, nil
 	}
 	return ok, err
+}
+
+// PublishState reads, in one primary-key read, what RequireRules needs: has
+// the user accepted the current rules, is the account banned (#89). An
+// unknown user is (false, false), not an error.
+func (r *UserRepo) PublishState(ctx context.Context, id string) (accepted, banned bool, err error) {
+	err = r.pool.QueryRow(ctx,
+		`SELECT `+rulesAcceptedSQL+`, banned_at IS NOT NULL FROM users WHERE id = $1`, id).Scan(&accepted, &banned)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, false, nil
+	}
+	return accepted, banned, err
 }
 
 // GetPasswordHash returns the bcrypt hash of a user's password.
@@ -156,11 +168,11 @@ func (r *UserRepo) Delete(ctx context.Context, id string) error {
 // jamais une saisie : elle peut être écrite dans la requête.
 const rulesAcceptedSQL = `COALESCE(rules_version = '` + model.RulesVersion + `', false)`
 
-const userColumns = `id, username, email, avatar_url, is_anonymous, auth_provider, ` + rulesAcceptedSQL + `, created_at`
+const userColumns = `id, username, email, avatar_url, is_anonymous, auth_provider, ` + rulesAcceptedSQL + `, created_at, banned_at IS NOT NULL`
 
 func scanUser(row pgx.Row) (*model.User, error) {
 	u := &model.User{}
-	err := row.Scan(&u.ID, &u.Username, &u.Email, &u.AvatarURL, &u.IsAnonymous, &u.AuthProvider, &u.RulesAccepted, &u.CreatedAt)
+	err := row.Scan(&u.ID, &u.Username, &u.Email, &u.AvatarURL, &u.IsAnonymous, &u.AuthProvider, &u.RulesAccepted, &u.CreatedAt, &u.Banned)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -186,10 +198,13 @@ func (r *UserRepo) GetByFirebaseUID(ctx context.Context, uid string) (*model.Use
 // accounts, so the account may have been created by someone else with the
 // victim's address, waiting for the victim to sign in with Google. Erasing
 // it cuts that person off; the owner keeps signing in with the provider.
+// A banned account is never linked (#89): its password stays, in case the ban
+// is lifted; the caller then gets EMAIL_IN_USE, and the password sign-in
+// ACCOUNT_BANNED.
 func (r *UserRepo) LinkFirebaseByEmail(ctx context.Context, email, uid, provider string) (*model.User, error) {
 	return scanUser(r.pool.QueryRow(ctx,
 		`UPDATE users SET firebase_uid = $2, password_hash = '', auth_provider = $3
-		 WHERE lower(email) = lower($1) AND firebase_uid IS NULL
+		 WHERE lower(email) = lower($1) AND firebase_uid IS NULL AND banned_at IS NULL
 		 RETURNING `+userColumns, email, uid, provider))
 }
 

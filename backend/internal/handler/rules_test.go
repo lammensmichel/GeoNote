@@ -17,6 +17,7 @@ import (
 
 type fakeRules struct {
 	accepted  map[string]bool
+	banned    map[string]bool
 	acceptErr error
 	checkErr  error
 	checks    int
@@ -30,9 +31,9 @@ func (f *fakeRules) AcceptRules(_ context.Context, id string) error {
 	return nil
 }
 
-func (f *fakeRules) HasAcceptedRules(_ context.Context, id string) (bool, error) {
+func (f *fakeRules) PublishState(_ context.Context, id string) (bool, bool, error) {
 	f.checks++
-	return f.accepted[id], f.checkErr
+	return f.accepted[id], f.banned[id], f.checkErr
 }
 
 const rulesUser = "22222222-2222-2222-2222-222222222222"
@@ -102,18 +103,21 @@ func TestRequireRules(t *testing.T) {
 	cases := []struct {
 		name     string
 		accepted bool
+		banned   bool
 		err      error
 		wantCode int
 		wantErr  string
 		reached  bool
 	}{
-		{"regles acceptees", true, nil, http.StatusCreated, "", true},
-		{"regles pas acceptees", false, nil, http.StatusForbidden, "RULES_NOT_ACCEPTED", false},
-		{"panne", false, errors.New("db down"), http.StatusInternalServerError, "RULES_ERROR", false},
+		{"regles acceptees", true, false, nil, http.StatusCreated, "", true},
+		{"regles pas acceptees", false, false, nil, http.StatusForbidden, "RULES_NOT_ACCEPTED", false},
+		{"compte banni", true, true, nil, http.StatusForbidden, "ACCOUNT_BANNED", false},
+		{"banni sans regles", false, true, nil, http.StatusForbidden, "ACCOUNT_BANNED", false},
+		{"panne", false, false, errors.New("db down"), http.StatusInternalServerError, "RULES_ERROR", false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			store := &fakeRules{accepted: map[string]bool{rulesUser: c.accepted}, checkErr: c.err}
+			store := &fakeRules{accepted: map[string]bool{rulesUser: c.accepted}, banned: map[string]bool{rulesUser: c.banned}, checkErr: c.err}
 			reached := false
 			next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				reached = true

@@ -16,6 +16,13 @@ import (
 // erase the campaign row (ON DELETE CASCADE), so only keep or hide are allowed.
 var ErrHasCampaign = errors.New("moderation: note of a sponsored campaign")
 
+// ErrOfficialAccount: the GeoNote account (role official) is never banned.
+var ErrOfficialAccount = errors.New("moderation: official account")
+
+// ErrAuthorBanned: « keep » of a note whose author is banned; the note stays
+// hidden (lifting a ban is done in SQL).
+var ErrAuthorBanned = errors.New("moderation: author banned")
+
 // ModerationRepo reads the reports to handle and applies the moderators'
 // decisions (#89).
 type ModerationRepo struct {
@@ -97,6 +104,22 @@ func (r *ModerationRepo) Moderate(ctx context.Context, messageID, action string)
 	var sql string
 	switch action {
 	case model.ModerationKeep:
+		// Never shown again while its author is banned. The author's row is
+		// read under a lock, so a ban in progress (BanAuthor, FOR UPDATE) is
+		// waited for and then seen.
+		var banned bool
+		err := tx.QueryRow(ctx,
+			`SELECT u.banned_at IS NOT NULL FROM messages m JOIN users u ON u.id = m.user_id
+			 WHERE m.id = $1::uuid FOR SHARE OF u`, messageID).Scan(&banned)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		if err != nil {
+			return nil, err
+		}
+		if banned {
+			return nil, ErrAuthorBanned
+		}
 		sql = `UPDATE messages SET is_hidden = false WHERE id = $1::uuid
 		       RETURNING ST_Y(location), ST_X(location), visibility, scheduled_at`
 	case model.ModerationHide:
@@ -138,4 +161,68 @@ func (r *ModerationRepo) Moderate(ctx context.Context, messageID, action string)
 		return nil, err
 	}
 	return &p, nil
+}
+
+// BanAuthor bans the author of the note (users.banned_at, kept if already
+// set), hides all their notes and marks the open reports on them handled, in
+// one transaction. Returns where the notes it has just hidden were, for the
+// map refresh; ErrNotFound if the note does not exist, ErrOfficialAccount for
+// the GeoNote account. Nothing is erased: lifting a ban is done in SQL.
+func (r *ModerationRepo) BanAuthor(ctx context.Context, messageID string) ([]MessagePlace, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	// Lock the author's row: a note or comment being inserted by them (it
+	// reads banned_at FOR SHARE) and a « keep » of one of their notes wait for
+	// this transaction, then see the ban.
+	var authorID, role string
+	err = tx.QueryRow(ctx,
+		`SELECT u.id, u.role FROM messages m JOIN users u ON u.id = m.user_id
+		 WHERE m.id = $1::uuid FOR UPDATE OF u`, messageID).Scan(&authorID, &role)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if role == "official" {
+		return nil, ErrOfficialAccount
+	}
+	if _, err := tx.Exec(ctx,
+		`UPDATE users SET banned_at = COALESCE(banned_at, $2) WHERE id = $1`, authorID, time.Now()); err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx,
+		`UPDATE messages SET is_hidden = true WHERE user_id = $1 AND is_hidden = false
+		 RETURNING ST_Y(location), ST_X(location), visibility, scheduled_at`, authorID)
+	if err != nil {
+		return nil, err
+	}
+	places := []MessagePlace{}
+	for rows.Next() {
+		var p MessagePlace
+		if err := rows.Scan(&p.Latitude, &p.Longitude, &p.Visibility, &p.ScheduledAt); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		places = append(places, p)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx,
+		`UPDATE content_reports r SET resolved_at = $2
+		 FROM messages m
+		 WHERE m.id = r.message_id AND m.user_id = $1 AND r.resolved_at IS NULL`,
+		authorID, time.Now()); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return places, nil
 }

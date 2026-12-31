@@ -68,13 +68,18 @@ func (r *InteractionRepo) AddComment(ctx context.Context, messageID, userID, con
 	interaction := &model.Interaction{}
 	err := r.pool.QueryRow(ctx,
 		`INSERT INTO interactions (message_id, user_id, type, content)
-		 VALUES ($1, $2, 'comment', $3)
+		 SELECT $1, $2, 'comment', $3
+		 FROM users WHERE id = $2 AND banned_at IS NULL
+		 FOR SHARE -- waits for a ban in progress, then sees it (#89)
 		 RETURNING id, message_id, user_id, type, content, created_at`,
 		messageID, userID, content,
 	).Scan(
 		&interaction.ID, &interaction.MessageID, &interaction.UserID,
 		&interaction.Type, &interaction.Content, &interaction.CreatedAt,
 	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrBanned
+	}
 	if err != nil {
 		return nil, err
 	}

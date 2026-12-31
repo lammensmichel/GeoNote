@@ -24,6 +24,9 @@ type User struct {
 	// de GeoNote » (RulesVersion). Sinon l'appli les montre avant de publier.
 	RulesAccepted bool      `json:"rules_accepted"`
 	CreatedAt     time.Time `json:"created_at"`
+	// Banned : compte banni dans l'outil de modération (#89, users.banned_at).
+	// Jamais dans les réponses : la connexion est refusée (ACCOUNT_BANNED).
+	Banned bool `json:"-"`
 }
 
 // TermsVersion identifie la version des conditions acceptees a l'inscription.

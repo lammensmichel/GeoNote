@@ -86,6 +86,10 @@ func (h *MessageHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	msg, err := h.svc.Create(r.Context(), userID, req)
+	if errors.Is(err, repository.ErrBanned) {
+		writeBanned(w)
+		return
+	}
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "CREATE_ERROR", "Erreur lors de la creation")
 		return

@@ -12,6 +12,7 @@ import (
 type fakeModStore struct {
 	reports []model.AdminReport
 	place   *repository.MessagePlace
+	places  []repository.MessagePlace
 	err     error
 	actions []string
 }
@@ -23,6 +24,11 @@ func (f *fakeModStore) OpenReports(context.Context, int) ([]model.AdminReport, e
 func (f *fakeModStore) Moderate(_ context.Context, id, action string) (*repository.MessagePlace, error) {
 	f.actions = append(f.actions, id+":"+action)
 	return f.place, f.err
+}
+
+func (f *fakeModStore) BanAuthor(_ context.Context, id string) ([]repository.MessagePlace, error) {
+	f.actions = append(f.actions, id+":ban")
+	return f.places, f.err
 }
 
 type countZones struct{ bumps int }
