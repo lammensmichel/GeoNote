@@ -131,11 +131,12 @@ func (r *InteractionRepo) ReportMessage(ctx context.Context, messageID, userID, 
 	return err
 }
 
-// GetReportCount returns the number of reports for a given message.
+// GetReportCount returns the number of open (not yet handled) reports of a
+// message: a note a moderator kept is hidden again only after 3 new reports.
 func (r *InteractionRepo) GetReportCount(ctx context.Context, messageID string) (int, error) {
 	var count int
 	err := r.pool.QueryRow(ctx,
-		`SELECT COUNT(*) FROM content_reports WHERE message_id = $1`,
+		`SELECT COUNT(*) FROM content_reports WHERE message_id = $1 AND resolved_at IS NULL`,
 		messageID,
 	).Scan(&count)
 	return count, err
