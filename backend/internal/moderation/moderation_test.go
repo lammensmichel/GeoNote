@@ -79,6 +79,24 @@ func TestCheckBlocked(t *testing.T) {
 		"kys",
 		"Je bent dood",
 		"je bent dood, ik weet waar je woont",
+		// independent review of 1b83f23
+		"sale noir de singe",
+		"sale race de juifs",
+		"sale noir de mrd",
+		"sale noir de m*rde",
+		"j'ai des couteaux, je vais te tuer au foot",
+		"I will kill you at chess, I have knives",
+		"je vais te tuer au foot avec ma kalash",
+		"je vais te tuer au foot devant le lycée",
+		"je vais te tuer au foot, rendez-vous à la gare",
+		"je sais où tu vis, je vais te tuer au foot",
+		"I'll kill you at chess and irl",
+		"kys fdp",
+		"fdp de merde",
+		"tu es un fdp",
+		"tes une pute",
+		"ta pute de mère",
+		"salaud va",
 	}
 	for _, s := range refused {
 		if got := Check(s, false); got != Blocked {
@@ -137,6 +155,7 @@ func TestCheckAllowed(t *testing.T) {
 		"Réf. 000123456789",
 		"Colis 00340434161234567890",
 		"TVA BE0123456789",
+		"TVA: BE0123.456.789.",
 		"Je te tue au ping-pong ce soir, prépare-toi",
 		"I'll kill you at Mario Kart tonight",
 		"frais de port : 5 € fdp offert",
@@ -176,6 +195,9 @@ func TestCheckContact(t *testing.T) {
 		"bel0470/12.34.56",
 		"gsm+32470123456",
 		"Tél.0470123456",
+		"Be0470.12.34.56",
+		"mon numéro:BE0470 12 34 56",
+		"BE0470123456 78",
 	}
 	for _, s := range refused {
 		if got := Check(s, true); got != Contact {

@@ -93,7 +93,7 @@ Reponse 201 : le message cree
 Reponse 403 `RULES_NOT_ACCEPTED` : les « Regles de GeoNote » ne sont pas acceptees (`POST /me/rules`). Ce controle passe avant le delai entre deux notes : un refus ne l'use pas.
 
 Reponse 422 (regles de GeoNote, #88 ; le texte de l'erreur ne dit jamais quel mot ou numero a bloque) :
-- `CONTENT_NOT_ALLOWED` : insulte, menace ou haine (liste FR/NL/EN dans `backend/internal/moderation/words.go`), quelle que soit la visibilite ; une menace suivie d'un jeu ou d'un sport (« je vais te tuer a FIFA ») passe, sauf si une arme, un lieu ou « puis » se trouve n'importe ou dans la note ; « fdp », « kys », « pute », « salaud » ne sont refuses que seuls dans leur partie de phrase (ou dans une expression comme « ta gueule fdp ») ; « sale noir » et « sale race » sont refuses sauf s'ils sont suivis de « de » et d'un autre mot que « merde » (« pull sale noir de boue »)
+- `CONTENT_NOT_ALLOWED` : insulte, menace ou haine (liste FR/NL/EN dans `backend/internal/moderation/words.go`), quelle que soit la visibilite ; une menace suivie d'un jeu ou d'un sport (« je vais te tuer a FIFA ») passe, sauf si une arme, un lieu ou « puis » se trouve n'importe ou dans la note ; « fdp », « kys », « pute », « salaud » ne sont refuses que seuls dans leur partie de phrase (ou dans une expression comme « ta gueule fdp ») ; « sale noir » et « sale race » sont refuses sauf s'ils sont suivis de « de » et d'un mot qui ne vise pas une personne (pas « merde », « peau », « singe »… : liste `ofStillWords`) (« pull sale noir de boue »)
 - `CONTACT_NOT_ALLOWED` : numero de telephone ou adresse e-mail dans une note publique
 
 #### DELETE /messages/:id (Auth, owner)

@@ -33,7 +33,9 @@ var blockedFR = []string{
 	"enculé", "enculés", "enculée",
 	// « fdp » inside a sentence is also « frais de port »: see aloneWords
 	"fils de pute", "sale fdp", "espèce de fdp", "gros fdp", "bande de fdp", "t es un fdp",
-	"qu un fdp", "ta gueule fdp", "fdp va", "va fdp",
+	"qu un fdp", "ta gueule fdp", "fdp va", "va fdp", "tu es un fdp", "tes un fdp",
+	"fdp de merde", "kys fdp", "fdp kys", "ntm fdp", "ta gueule pute", "ta pute de mère",
+	"tes une pute", "tes un salaud", "salaud va", "pute va",
 	"nique ta mère", "nique ta race",
 	"trou du cul", "sous merde",
 	// haine
@@ -87,7 +89,11 @@ var unlessOfWords = []string{
 	"sale noir", "sale noire", "sale noirs", "sale noires", "sales noirs", "sales noires",
 	"sale race",
 }
-var ofStillWords = []string{"merde", "peau"}
+var ofStillWords = []string{
+	"merde", "merdes", "mrd", "m", "peau",
+	"singe", "singes", "chien", "chiens", "bâtard", "bâtards",
+	"juif", "juifs", "juive", "juives", "arabe", "arabes", "noir", "noirs", "nègre", "nègres",
+}
 
 // Threats: blocked unless a game follows (see the top of this file).
 var threatFR = []string{
@@ -115,13 +121,15 @@ var gameArticles = []string{"la", "le", "les", "l", "un", "une", "the", "a", "de
 // anywhere in the note, before or after it, in any sentence part: a weapon, a
 // place or an address, « for real », « then ».
 var threatStillWords = []string{
-	"couteau", "flingue", "arme", "pistolet", "fusil", "batte", "barre",
-	"knife", "gun", "weapon", "bat",
+	"couteau", "couteaux", "flingue", "flingues", "arme", "armes", "pistolet", "fusil", "batte", "barre",
+	"lame", "kalash", "kalachnikov",
+	"knife", "knives", "gun", "guns", "weapon", "weapons", "bat", "blade",
 	"mes", "pistool", "wapen", "geweer",
-	"chez", "maison", "sortie", "école", "rue", "parking", "dehors", "habites", "habite", "adresse",
+	"chez", "maison", "sortie", "école", "rue", "parking", "dehors", "habites", "habite", "vis", "adresse",
+	"devant", "lycée", "collège", "gare", "parc",
 	"house", "home", "outside", "street", "alley", "school", "live", "address",
 	"huis", "buiten", "straat", "woont", "woon", "adres",
-	"vrai", "réel", "real", "really", "echt",
+	"vrai", "réel", "real", "really", "irl", "echt",
 	"puis", "après", "ensuite", "then", "after", "daarna", "dan", "nadien",
 }
 

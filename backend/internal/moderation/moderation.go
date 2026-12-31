@@ -428,12 +428,36 @@ func containsPhone(text string) bool {
 }
 
 // afterVATPrefix: rs[i] comes right after the 2 letters « BE » (any case),
-// themselves not glued to another letter.
+// themselves not glued to another letter, and starts a VAT number: 10 digits
+// glued (« BE0123456789 ») or written 0123.456.789, not followed by more
+// digits. « BE0470.12.34.56 » stays a phone number.
 func afterVATPrefix(rs []rune, i int) bool {
 	if i < 2 || unicode.ToLower(rs[i-2]) != 'b' || unicode.ToLower(rs[i-1]) != 'e' {
 		return false
 	}
-	return i == 2 || !unicode.IsLetter(rs[i-3])
+	if i > 2 && unicode.IsLetter(rs[i-3]) {
+		return false
+	}
+	k := i
+	for _, size := range []int{4, 3, 3} {
+		if k > i && k < len(rs) && rs[k] == '.' {
+			k++
+		}
+		for n := 0; n < size; n++ {
+			if k >= len(rs) || !isDigit(rs[k]) {
+				return false
+			}
+			k++
+		}
+	}
+	// then the end of the number: no more digits, even after a separator
+	if k < len(rs) && isDigit(rs[k]) {
+		return false
+	}
+	for k < len(rs) && (isSpace(rs[k]) || rs[k] == '.' || rs[k] == '-' || rs[k] == '/') {
+		k++
+	}
+	return k >= len(rs) || !isDigit(rs[k])
 }
 
 func isDigit(r rune) bool { return r >= '0' && r <= '9' }
