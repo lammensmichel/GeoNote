@@ -175,6 +175,8 @@ func TestCheckAllowed(t *testing.T) {
 		"N° d'entreprise BE0123.456.789",
 		"Ondernemingsnr. BE0123456789",
 		"TVA n° BE0123456789",
+		"Numéro d'entreprise : BE0123456789",
+		"fdp 5 euros",
 		"",
 	}
 	for _, s := range ok {
@@ -323,6 +325,7 @@ func TestMainRefusalsKept(t *testing.T) {
 		"je vais te tuer au foot dans le quartier", "je vais te tuer au foot devant ta porte",
 		"I will kill you at chess after work", "I will kill you at chess at the office",
 		"I will kill you at the foot of your bed",
+		"ta mère la fdp €", "fdp euro", // a price needs an amount
 	}
 	for _, s := range refused {
 		if got := Check(s, false); got != Blocked {
@@ -330,7 +333,8 @@ func TestMainRefusalsKept(t *testing.T) {
 		}
 	}
 	// 4. a phone number written like a VAT number
-	for _, s := range []string{"Appelle-moi BE0470123456", "tel be0470123456", "BE0470.123.456", "BE0123456789"} {
+	for _, s := range []string{"Appelle-moi BE0470123456", "tel be0470123456", "BE0470.123.456", "BE0123456789",
+		"contactez mon entreprise BE0470123456", "d'entreprise BE0470123456"} {
 		if got := Check(s, true); got != Contact {
 			t.Errorf("Check(%q, true) = %q, want contact", s, got)
 		}

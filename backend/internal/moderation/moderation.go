@@ -177,11 +177,15 @@ func hasWord(words []string, w string) bool {
 // isShipping: the sentence part speaks of shipping costs or a price, so
 // « fdp » there means « frais de port ».
 func isShipping(part string, words []string) bool {
-	if strings.ContainsRune(part, '€') {
-		return true
+	hasDigit := strings.ContainsAny(part, "0123456789")
+	if hasDigit && strings.ContainsRune(part, '€') {
+		return true // a price: « 5 € »
 	}
 	for _, w := range words {
 		if _, ok := shippingSet[w]; ok {
+			if _, price := priceWords[w]; price && !hasDigit {
+				continue // « euros » without an amount is not a price
+			}
 			return true
 		}
 	}
@@ -538,6 +542,8 @@ func afterVATPrefix(rs []rune, i int) bool {
 	return k >= len(rs) || !isDigit(rs[k])
 }
 
+var priceWords = map[string]struct{}{"eur": {}, "euro": {}, "euros": {}}
+
 // Words that announce a VAT or company number, and the « n° » that may follow.
 var (
 	vatWords   = map[string]struct{}{"tva": {}, "btw": {}, "vat": {}, "entreprise": {}, "ondernemingsnr": {}, "ondernemingsnummer": {}}
@@ -562,8 +568,25 @@ func afterVATWord(before []rune) bool {
 	if len(words) == 0 {
 		return false
 	}
-	_, ok := vatWords[words[len(words)-1]]
-	return ok
+	last := words[len(words)-1]
+	if _, ok := vatWords[last]; !ok {
+		return false
+	}
+	if last != "entreprise" {
+		return true
+	}
+	// « entreprise » alone is not enough: « n° d'entreprise », « numéro d'entreprise »
+	if n := len(words); n >= 2 {
+		prev := words[n-2]
+		if _, ok := vatNumbers[prev]; ok {
+			return true
+		}
+		if prev == "d" && n >= 3 {
+			_, ok := vatNumbers[words[n-3]]
+			return ok
+		}
+	}
+	return false
 }
 
 func isDigit(r rune) bool { return r >= '0' && r <= '9' }
