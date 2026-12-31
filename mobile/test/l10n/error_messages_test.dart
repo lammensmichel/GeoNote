@@ -44,6 +44,9 @@ void main() {
       expect(authApiErrorMessage(fr, const ApiException('x', statusCode: 429, code: 'RATE_LIMIT')),
           fr.errorTooManyRequests);
       expect(authApiErrorMessage(fr, const ApiException('x', statusCode: 429)), fr.errorTooManyRequests);
+      // #89 : compte banni, a la connexion
+      expect(authApiErrorMessage(nl, const ApiException('x', statusCode: 403, code: 'ACCOUNT_BANNED')),
+          nl.errorAccountBanned);
     });
   });
 
@@ -56,6 +59,9 @@ void main() {
     });
 
     test('codes connus, puis statut HTTP', () {
+      // #89 : compte banni, en publiant
+      expect(apiErrorMessage(en, const ApiException('x', statusCode: 403, code: 'ACCOUNT_BANNED')),
+          en.errorAccountBanned);
       expect(apiErrorMessage(en, const ApiException('x', statusCode: 429, code: 'SPAM_LIMIT')),
           en.errorTooManyRequests);
       expect(apiErrorMessage(en, const ApiException('x', statusCode: 400, code: 'VALIDATION_ERROR')),

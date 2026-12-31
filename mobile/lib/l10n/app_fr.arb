@@ -449,6 +449,7 @@
   "rulesClose": "Fermer",
   "rulesAcceptFailed": "L'accord n'a pas pu être enregistré. Réessayez.",
   "errorRulesNotAccepted": "Acceptez d'abord les règles de GeoNote, puis réessayez.",
+  "errorAccountBanned": "Ce compte a été suspendu pour non-respect des règles de GeoNote. Pour en parler, utilisez l'adresse de « Nous contacter » dans Réglages.",
   "settingsRules": "Règles de GeoNote",
   "settingsContact": "Nous contacter",
   "contactCopied": "Adresse copiée : {email}",

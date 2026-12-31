@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"sort"
+	"time"
 
 	"github.com/mimi6060/GeoNote/backend/internal/cache"
 	"github.com/mimi6060/GeoNote/backend/internal/model"
@@ -24,6 +25,7 @@ const (
 type ModerationStore interface {
 	OpenReports(ctx context.Context, limit int) ([]model.AdminReport, error)
 	Moderate(ctx context.Context, messageID, action string) (*repository.MessagePlace, error)
+	BanAuthor(ctx context.Context, messageID string) ([]repository.MessagePlace, error)
 }
 
 // AdminModerationService: reports to handle and the moderators' decisions (#89).
@@ -59,6 +61,9 @@ func (s *AdminModerationService) OpenReports(ctx context.Context) ([]model.Admin
 // Moderate applies a decision (model.Moderation*) and refreshes the maps: the
 // note appears or disappears there. repository.ErrNotFound if it is gone.
 func (s *AdminModerationService) Moderate(ctx context.Context, messageID, action string) error {
+	if action == model.ModerationBan {
+		return s.ban(ctx, messageID)
+	}
 	p, err := s.store.Moderate(ctx, messageID, action)
 	if err != nil {
 		return err
@@ -67,5 +72,31 @@ func (s *AdminModerationService) Moderate(ctx context.Context, messageID, action
 		s.cache.InvalidateZone(ctx)
 	}
 	bumpZone(ctx, s.zones, p.Visibility, p.ScheduledAt, p.Latitude, p.Longitude)
+	return nil
+}
+
+// ban: the author of the note is banned and all their notes disappear from
+// the maps. One zone bump per zonewatch cell, however many notes it held.
+func (s *AdminModerationService) ban(ctx context.Context, messageID string) error {
+	places, err := s.store.BanAuthor(ctx, messageID)
+	if err != nil {
+		return err
+	}
+	if s.cache != nil {
+		s.cache.InvalidateZone(ctx)
+	}
+	seen := make(map[zonewatch.Cell]bool)
+	now := time.Now()
+	for _, p := range places {
+		if p.Visibility != "public" || (p.ScheduledAt != nil && p.ScheduledAt.After(now)) {
+			continue // never on the maps: nothing to refresh (as bumpZone)
+		}
+		c := zonewatch.CellOf(p.Latitude, p.Longitude)
+		if seen[c] {
+			continue
+		}
+		seen[c] = true
+		bumpZone(ctx, s.zones, p.Visibility, p.ScheduledAt, p.Latitude, p.Longitude)
+	}
 	return nil
 }

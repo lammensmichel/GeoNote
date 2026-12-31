@@ -15,7 +15,8 @@ import (
 // (#88). *repository.UserRepo implements it; tests use a fake.
 type RulesStore interface {
 	AcceptRules(ctx context.Context, userID string) error
-	HasAcceptedRules(ctx context.Context, userID string) (bool, error)
+	// PublishState: rules accepted, account banned (#89); one read.
+	PublishState(ctx context.Context, userID string) (accepted, banned bool, err error)
 }
 
 // RulesHandler serves POST /api/v1/me/rules.
@@ -63,17 +64,22 @@ func (h *RulesHandler) Accept(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// RequireRules refuses to publish a note or a comment (403
-// RULES_NOT_ACCEPTED) until the signed-in user has accepted the current
-// rules. Placed before AntiSpam, so a refusal does not use up the post
-// cooldown. One primary-key read per publication.
+// RequireRules refuses to publish a note or a comment: 403 ACCOUNT_BANNED
+// for a banned account (#89, its old session token still works for
+// reading), 403 RULES_NOT_ACCEPTED until the signed-in user has accepted the
+// current rules. Placed before AntiSpam, so a refusal does not use up the
+// post cooldown. One primary-key read per publication.
 func RequireRules(store RulesStore) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ok, err := store.HasAcceptedRules(r.Context(), middleware.GetUserID(r.Context()))
+			ok, banned, err := store.PublishState(r.Context(), middleware.GetUserID(r.Context()))
 			if err != nil {
 				log.Printf("rules check: %v", err)
 				WriteError(w, http.StatusInternalServerError, "RULES_ERROR", "Erreur, reessayez plus tard")
+				return
+			}
+			if banned {
+				writeBanned(w)
 				return
 			}
 			if !ok {

@@ -48,6 +48,8 @@ String authApiErrorMessage(AppLocalizations t, ApiException e, {bool register = 
       return t.authErrorUsernameTaken;
     case 'RATE_LIMIT':
       return t.errorTooManyRequests;
+    case 'ACCOUNT_BANNED':
+      return t.errorAccountBanned;
     default:
       return e.statusCode == 429 ? t.errorTooManyRequests : t.errorGeneric;
   }
@@ -73,6 +75,8 @@ String apiErrorMessage(AppLocalizations t, ApiException e) {
     case 'RULES_NOT_ACCEPTED':
     case 'RULES_OUTDATED':
       return t.errorRulesNotAccepted;
+    case 'ACCOUNT_BANNED':
+      return t.errorAccountBanned;
     case 'AUTH_REQUIRED':
     case 'AUTH_INVALID':
     case 'USER_NOT_FOUND':

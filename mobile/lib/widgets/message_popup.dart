@@ -174,7 +174,8 @@ class _MessagePopupState extends State<MessagePopup> {
       // Refused by the rules (#88): say why and keep the text so it can be fixed.
       final refused = e.code == 'CONTENT_NOT_ALLOWED' ||
           e.code == 'CONTACT_NOT_ALLOWED' ||
-          e.code == 'RULES_NOT_ACCEPTED';
+          e.code == 'RULES_NOT_ACCEPTED' ||
+          e.code == 'ACCOUNT_BANNED';
       if (mounted && e.code == 'RULES_NOT_ACCEPTED') context.read<AuthProvider>().markRulesNotAccepted();
       if (mounted) setState(() => _notice = refused ? apiErrorMessage(t, e) : failed);
     } catch (_) {

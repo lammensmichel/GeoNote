@@ -336,6 +336,7 @@
   "rulesClose": "Close",
   "rulesAcceptFailed": "Your agreement could not be saved. Try again.",
   "errorRulesNotAccepted": "First accept GeoNote's rules, then try again.",
+  "errorAccountBanned": "This account has been suspended for breaking GeoNote's rules. To talk about it, use the « Contact us » address in Settings.",
   "settingsRules": "GeoNote's rules",
   "settingsContact": "Contact us",
   "contactCopied": "Address copied: {email}",

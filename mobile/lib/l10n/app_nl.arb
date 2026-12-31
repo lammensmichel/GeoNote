@@ -336,6 +336,7 @@
   "rulesClose": "Sluiten",
   "rulesAcceptFailed": "Je akkoord kon niet worden opgeslagen. Probeer opnieuw.",
   "errorRulesNotAccepted": "Aanvaard eerst de regels van GeoNote en probeer dan opnieuw.",
+  "errorAccountBanned": "Dit account is geschorst omdat de regels van GeoNote niet zijn nageleefd. Wil je erover praten? Gebruik het adres onder « Contact » in Instellingen.",
   "settingsRules": "Regels van GeoNote",
   "settingsContact": "Contact",
   "contactCopied": "Adres gekopieerd: {email}",

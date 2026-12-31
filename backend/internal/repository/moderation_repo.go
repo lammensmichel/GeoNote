@@ -16,6 +16,13 @@ import (
 // erase the campaign row (ON DELETE CASCADE), so only keep or hide are allowed.
 var ErrHasCampaign = errors.New("moderation: note of a sponsored campaign")
 
+// ErrOfficialAccount: the GeoNote account (role official) is never banned.
+var ErrOfficialAccount = errors.New("moderation: official account")
+
+// ErrAuthorBanned: « keep » of a note whose author is banned; the note stays
+// hidden (lifting a ban is done in SQL).
+var ErrAuthorBanned = errors.New("moderation: author banned")
+
 // ModerationRepo reads the reports to handle and applies the moderators'
 // decisions (#89).
 type ModerationRepo struct {
@@ -97,8 +104,11 @@ func (r *ModerationRepo) Moderate(ctx context.Context, messageID, action string)
 	var sql string
 	switch action {
 	case model.ModerationKeep:
-		sql = `UPDATE messages SET is_hidden = false WHERE id = $1::uuid
-		       RETURNING ST_Y(location), ST_X(location), visibility, scheduled_at`
+		// Never shown again while its author is banned.
+		sql = `UPDATE messages m SET is_hidden = false
+		       WHERE m.id = $1::uuid
+		         AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = m.user_id AND u.banned_at IS NOT NULL)
+		       RETURNING ST_Y(m.location), ST_X(m.location), m.visibility, m.scheduled_at`
 	case model.ModerationHide:
 		sql = `UPDATE messages SET is_hidden = true WHERE id = $1::uuid
 		       RETURNING ST_Y(location), ST_X(location), visibility, scheduled_at`
@@ -122,6 +132,16 @@ func (r *ModerationRepo) Moderate(ctx context.Context, messageID, action string)
 	var p MessagePlace
 	err = tx.QueryRow(ctx, sql, messageID).Scan(&p.Latitude, &p.Longitude, &p.Visibility, &p.ScheduledAt)
 	if errors.Is(err, pgx.ErrNoRows) {
+		if action == model.ModerationKeep {
+			var exists bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM messages WHERE id = $1::uuid)`,
+				messageID).Scan(&exists); err != nil {
+				return nil, err
+			}
+			if exists {
+				return nil, ErrAuthorBanned
+			}
+		}
 		return nil, ErrNotFound
 	}
 	if err != nil {
@@ -138,4 +158,67 @@ func (r *ModerationRepo) Moderate(ctx context.Context, messageID, action string)
 		return nil, err
 	}
 	return &p, nil
+}
+
+// BanAuthor bans the author of the note (users.banned_at, kept if already
+// set), hides all their notes and marks the open reports on them handled, in
+// one transaction. Returns where the notes it has just hidden were, for the
+// map refresh; ErrNotFound if the note does not exist, ErrOfficialAccount for
+// the GeoNote account. Nothing is erased: lifting a ban is done in SQL.
+func (r *ModerationRepo) BanAuthor(ctx context.Context, messageID string) ([]MessagePlace, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	// Lock the author's row: a note being written by them waits, then is
+	// refused by RequireRules (it reads banned_at) or hidden below.
+	var authorID, role string
+	err = tx.QueryRow(ctx,
+		`SELECT u.id, u.role FROM messages m JOIN users u ON u.id = m.user_id
+		 WHERE m.id = $1::uuid FOR UPDATE OF u`, messageID).Scan(&authorID, &role)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if role == "official" {
+		return nil, ErrOfficialAccount
+	}
+	if _, err := tx.Exec(ctx,
+		`UPDATE users SET banned_at = COALESCE(banned_at, $2) WHERE id = $1`, authorID, time.Now()); err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx,
+		`UPDATE messages SET is_hidden = true WHERE user_id = $1 AND is_hidden = false
+		 RETURNING ST_Y(location), ST_X(location), visibility, scheduled_at`, authorID)
+	if err != nil {
+		return nil, err
+	}
+	places := []MessagePlace{}
+	for rows.Next() {
+		var p MessagePlace
+		if err := rows.Scan(&p.Latitude, &p.Longitude, &p.Visibility, &p.ScheduledAt); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		places = append(places, p)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx,
+		`UPDATE content_reports r SET resolved_at = $2
+		 FROM messages m
+		 WHERE m.id = r.message_id AND m.user_id = $1 AND r.resolved_at IS NULL`,
+		authorID, time.Now()); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return places, nil
 }
