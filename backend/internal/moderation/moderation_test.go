@@ -56,6 +56,29 @@ func TestCheckBlocked(t *testing.T) {
 		"bande de putes",
 		"t'es un salaud",
 		"dégage sale noir",
+		// directeur's review of #116 (30/12): main refusals that came back
+		"je vais te tuer au foot ce soir, avec un couteau",
+		"je te bute au billard, puis chez toi",
+		"i will kill you at tennis. With a knife.",
+		"Je sais où tu habites, je vais te tuer au foot",
+		"devant chez toi je vais te tuer au foot",
+		"sale noir",
+		"t'es qu'un sale noir",
+		"sales noirs",
+		"sale noire de merde",
+		"sale noir de peau",
+		"sale race",
+		"fdp",
+		"fdp !",
+		"ferme ta gueule fdp",
+		"fdp va",
+		"pute",
+		"t'es qu'une pute",
+		"salaud",
+		"Salaud.",
+		"kys",
+		"Je bent dood",
+		"je bent dood, ik weet waar je woont",
 	}
 	for _, s := range refused {
 		if got := Check(s, false); got != Blocked {
@@ -116,6 +139,8 @@ func TestCheckAllowed(t *testing.T) {
 		"TVA BE0123456789",
 		"Je te tue au ping-pong ce soir, prépare-toi",
 		"I'll kill you at Mario Kart tonight",
+		"frais de port : 5 € fdp offert",
+		"Je bent dood in het spel, haha",
 		"",
 	}
 	for _, s := range ok {
@@ -177,6 +202,66 @@ func TestListEntriesAreUsable(t *testing.T) {
 			if Check(e, false) != Blocked {
 				t.Errorf("entry %q does not block itself", e)
 			}
+		}
+	}
+}
+
+// Every entry of the list on main before #116 must still be refused on its
+// own (#88: no real refusal may disappear when false refusals are fixed).
+func TestMainRefusalsKept(t *testing.T) {
+	before := []string{
+		"connard", "connards", "connasse", "connasses", "conasse",
+		"salope", "salopes", "salaud", "salauds", "pute", "putes",
+		"enculé", "enculés", "enculée",
+		"fdp", "fils de pute", "nique ta mère", "nique ta race",
+		"trou du cul", "sous merde",
+		"pédé", "pédés", "gouine", "gouines", "bougnoule", "bougnoules",
+		"bicot", "youpin", "youpins", "négro", "négros", "chintok",
+		"sale nègre", "sale arabe", "sale arabes", "sale noir", "sale noire", "sale juif", "sale juive",
+		"sale pd", "sale race", "sale musulman", "sale gitan", "sale bicot",
+		"mort aux juifs", "mort aux arabes", "mort aux noirs", "mort aux musulmans",
+		"heil hitler", "sieg heil",
+		"vais te tuer", "vais vous tuer", "vais te buter", "vais vous buter",
+		"vais te égorger", "vais t égorger", "vais te crever", "je te tue", "je te bute",
+		"on va te tuer", "on va te buter",
+		"suicide toi", "va te suicider", "va te pendre", "tue toi",
+		"klootzak", "klootzakken", "kutwijf", "hoer", "hoeren", "slet", "sletten",
+		"kankerlijer", "kankerhoer", "kankerjood", "tyfuslijer", "teringlijer", "teringhoer",
+		"kutmarokkaan", "kutmarokkanen", "vuile flikker", "neger", "negers",
+		"nikker", "nikkers", "poepchinees", "makak", "makakken",
+		"vuile jood", "vuile joden", "vuile neger", "vuile marokkaan", "vuile turk",
+		"vuile moslim", "vuile homo",
+		"dood aan de joden", "dood aan de moslims",
+		"maak je dood", "maak jou dood", "ik vermoord je", "ik vermoord jou", "ik ga je vermoorden", "ik steek je neer",
+		"ik schiet je neer", "je bent dood", "pleeg zelfmoord", "hang jezelf op",
+		"motherfucker", "motherfuckers", "cunt", "cunts",
+		"whore", "whores", "slut", "sluts", "son of a bitch",
+		"faggot", "faggots", "nigger", "niggers", "nigga", "niggas",
+		"kike", "kikes", "wetback", "tranny", "trannies",
+		"white power", "gas the jews", "death to jews", "death to muslims",
+		"kill yourself", "kys", "i will kill you", "i ll kill you",
+		"m going to kill you", "im going to kill you", "am going to kill you", "i m gonna kill you",
+		"i will find you and kill you", "i will hurt you",
+	}
+	for _, e := range before {
+		if got := Check(e, false); got != Blocked {
+			t.Errorf("main refusal %q = %q, want blocked", e, got)
+		}
+		if got := Check(e+" !", false); got != Blocked {
+			t.Errorf("main refusal %q + « ! » = %q, want blocked", e, got)
+		}
+	}
+	for _, e := range append(append([]string{}, aloneWords...), unlessOfWords...) {
+		if got := Check(e, false); got != Blocked {
+			t.Errorf("entry %q does not block itself", e)
+		}
+	}
+	for _, e := range unlessOfWords {
+		if got := Check("mon pull "+e+" de boue", false); got != Allowed {
+			t.Errorf("%q + « de boue » = %q, want allowed", e, got)
+		}
+		if got := Check(e+" de merde", false); got != Blocked {
+			t.Errorf("%q + « de merde » = %q, want blocked", e, got)
 		}
 	}
 }

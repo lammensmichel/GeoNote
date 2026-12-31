@@ -48,6 +48,9 @@ var (
 	gameSkips      map[string]struct{} // normalized articles between it and the game
 	threatStill    map[string]struct{} // normalized words that keep a game threat refused
 	games          [][]string          // normalized games, as word sequences
+	aloneSet       map[string]struct{} // normalized words refused when alone in a sentence part
+	unlessOf       [][]string          // normalized expressions refused unless « de » + a word follow
+	ofStill        map[string]struct{} // words after « de » that keep unlessOf refused
 )
 
 func wordSet(list []string) map[string]struct{} {
@@ -81,6 +84,13 @@ func init() {
 			}
 		}
 	}
+	aloneSet = wordSet(aloneWords)
+	ofStill = wordSet(ofStillWords)
+	for _, e := range unlessOfWords {
+		if words := tokens(e); len(words) > 0 {
+			unlessOf = append(unlessOf, words)
+		}
+	}
 	gameStarts = wordSet(gamePrepositions)
 	threatStill = wordSet(threatStillWords)
 	gameSkips = wordSet(gameArticles)
@@ -92,15 +102,31 @@ func init() {
 }
 
 func containsBlocked(text string) bool {
-	for _, w := range tokens(text) {
+	all := tokens(text)
+	for _, w := range all {
 		if _, ok := blockedWords[w]; ok {
 			return true
+		}
+	}
+	// A game excuses a threat only if nothing in the whole note (before or
+	// after it, in any sentence part) speaks of a weapon, a place or « then ».
+	stillInNote := false
+	for _, w := range all {
+		if _, ok := threatStill[w]; ok {
+			stillInNote = true
+			break
 		}
 	}
 	// Expressions are looked for inside one sentence part only, so that
 	// « mon jean est sale, noir de boue » does not read « sale noir ».
 	for _, part := range strings.FieldsFunc(text, isClauseBreak) {
 		words := tokens(part)
+		if len(words) == 1 {
+			if _, ok := aloneSet[words[0]]; ok {
+				return true // « fdp ! », « Salaud. », « kys »
+			}
+			continue
+		}
 		if len(words) < 2 {
 			continue
 		}
@@ -110,8 +136,13 @@ func containsBlocked(text string) bool {
 				return true
 			}
 		}
+		for _, e := range unlessOf {
+			if containsUnlessOf(words, e) {
+				return true
+			}
+		}
 		for _, p := range threatPhrases {
-			if containsThreat(joined, p) {
+			if containsThreat(joined, p, stillInNote) {
 				return true
 			}
 		}
@@ -119,25 +150,45 @@ func containsBlocked(text string) bool {
 	return false
 }
 
+// containsUnlessOf says whether expression e occurs in words at least once
+// not followed by « de » and a word outside ofStillWords (« sale noir de
+// boue » passes, « sale noir », « sale noir de merde » do not).
+func containsUnlessOf(words, e []string) bool {
+	for i := 0; i+len(e) <= len(words); i++ {
+		match := true
+		for k := range e {
+			if words[i+k] != e[k] {
+				match = false
+				break
+			}
+		}
+		if !match {
+			continue
+		}
+		j := i + len(e)
+		if j+1 < len(words) && words[j] == "de" {
+			if _, still := ofStill[words[j+1]]; !still {
+				continue // « … de boue »: about a thing, not a person
+			}
+		}
+		return true
+	}
+	return false
+}
+
 // containsThreat says whether threat p occurs in joined (both in " w1 w2 "
 // form) at least once without a game right after it. A game does not excuse
-// the threat when the rest of the sentence part has a word of threatStillWords
-// (« au foot ce soir avec un couteau », « au billard puis chez toi »).
-func containsThreat(joined, p string) bool {
+// the threat when stillInNote (a word of threatStillWords anywhere in the
+// note: « je sais où tu habites, je vais te tuer au foot »).
+func containsThreat(joined, p string, stillInNote bool) bool {
 	for from := 0; ; {
 		i := strings.Index(joined[from:], p)
 		if i < 0 {
 			return false
 		}
 		end := from + i + len(p) // just after the trailing space of p
-		rest := strings.Fields(joined[end:])
-		if !gameFollows(rest) {
+		if stillInNote || !gameFollows(strings.Fields(joined[end:])) {
 			return true
-		}
-		for _, w := range rest {
-			if _, ok := threatStill[w]; ok {
-				return true
-			}
 		}
 		from = end - 1 // keep the space: the next match may start there
 	}

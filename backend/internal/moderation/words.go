@@ -24,25 +24,23 @@ var blockedFR = []string{
 	// insultes
 	"connard", "connards", "connasse", "connasses", "conasse",
 	"salope", "salopes",
-	// « salaud » and « pute » alone are too often friendly or about things
-	// (« le salaud, il a gagné ») : only aimed at someone
+	// « salaud » and « pute » inside a sentence are too often friendly or about
+	// things (« le salaud, il a gagné »): see aloneWords, and these expressions
 	"espèce de salaud", "sale salaud", "gros salaud", "bande de salauds",
 	"sale pute", "sales putes", "espèce de pute", "grosse pute", "t es une pute", "tu es une pute",
 	"bande de putes", "ta mère la pute", "t es un salaud", "tu es un salaud",
+	"qu une pute", "qu un salaud",
 	"enculé", "enculés", "enculée",
-	// « fdp » alone is also « frais de port »
+	// « fdp » inside a sentence is also « frais de port »: see aloneWords
 	"fils de pute", "sale fdp", "espèce de fdp", "gros fdp", "bande de fdp", "t es un fdp",
+	"qu un fdp", "ta gueule fdp", "fdp va", "va fdp",
 	"nique ta mère", "nique ta race",
 	"trou du cul", "sous merde",
 	// haine
 	"pédé", "pédés", "gouine", "gouines", "bougnoule", "bougnoules",
 	"bicot", "youpin", "youpins", "négro", "négros", "chintok",
-	// « sale noir » alone can be a colour (« un pull sale noir ») and « sale
-	// race » an animal (« sale race de moustiques »)
+	// « sale noir » and « sale race »: see unlessOfWords
 	"sale nègre", "sale arabe", "sale arabes", "sale juif", "sale juive",
-	"espèce de sale noir", "espèce de sale noire", "sale noir de merde", "sale noire de merde",
-	"dégage sale noir", "dégage sale noire", "casse toi sale noir", "casse toi sale noire",
-	"sale race de merde",
 	"sale pd", "sale musulman", "sale gitan", "sale bicot",
 	"mort aux juifs", "mort aux arabes", "mort aux noirs", "mort aux musulmans",
 	"heil hitler", "sieg heil",
@@ -60,7 +58,7 @@ var blockedNL = []string{
 	"vuile jood", "vuile joden", "vuile neger", "vuile marokkaan", "vuile turk",
 	"vuile moslim", "vuile homo",
 	"dood aan de joden", "dood aan de moslims",
-	// aanzetten tot zelfmoord (« je bent dood » alone is also a game or a joke)
+	// aanzetten tot zelfmoord
 	"pleeg zelfmoord", "hang jezelf op",
 }
 
@@ -72,9 +70,24 @@ var blockedEN = []string{
 	"faggot", "faggots", "nigger", "niggers", "nigga", "niggas",
 	"kike", "kikes", "wetback", "tranny", "trannies",
 	"white power", "gas the jews", "death to jews", "death to muslims",
-	// incitement to suicide (« kys » alone is also « keep yourself safe »)
+	// incitement to suicide (« kys » inside a sentence is also « keep
+	// yourself safe »: see aloneWords)
 	"kill yourself", "go kys", "just kys", "pls kys", "please kys",
 }
+
+// Words refused only when they are alone in their sentence part (« fdp ! »,
+// « Salaud. », « kys »): inside a sentence they are too often something else
+// (« 5 € fdp offert », « kys = keep yourself safe », « le salaud, il a gagné »).
+var aloneWords = []string{"fdp", "kys", "pute", "putes", "salaud", "salauds"}
+
+// Expressions refused unless « de » and a word other than ofStillWords follow
+// them: « un pull sale noir de boue » or « sale race de moustiques » pass,
+// « sale noir », « sales noirs », « sale race de merde » do not.
+var unlessOfWords = []string{
+	"sale noir", "sale noire", "sale noirs", "sale noires", "sales noirs", "sales noires",
+	"sale race",
+}
+var ofStillWords = []string{"merde", "peau"}
 
 // Threats: blocked unless a game follows (see the top of this file).
 var threatFR = []string{
@@ -85,7 +98,7 @@ var threatFR = []string{
 
 var threatNL = []string{
 	"maak je dood", "maak jou dood", "ik vermoord je", "ik vermoord jou", "ik ga je vermoorden", "ik steek je neer",
-	"ik schiet je neer",
+	"ik schiet je neer", "je bent dood",
 }
 
 var threatEN = []string{
@@ -95,35 +108,37 @@ var threatEN = []string{
 }
 
 // Words between a threat and a game: a preposition first, then maybe an article.
-var gamePrepositions = []string{"à", "au", "aux", "en", "at", "in", "on", "with", "met", "bij", "op"}
+var gamePrepositions = []string{"à", "au", "aux", "en", "at", "in", "on", "met", "bij", "op"}
 var gameArticles = []string{"la", "le", "les", "l", "un", "une", "the", "a", "de", "het", "een"}
 
-// A threat followed by a game stays refused when one of these words comes
-// later in the same sentence part: a weapon, a place, « for real », « then ».
+// A threat followed by a game stays refused when one of these words is
+// anywhere in the note, before or after it, in any sentence part: a weapon, a
+// place or an address, « for real », « then ».
 var threatStillWords = []string{
 	"couteau", "flingue", "arme", "pistolet", "fusil", "batte", "barre",
 	"knife", "gun", "weapon", "bat",
 	"mes", "pistool", "wapen", "geweer",
-	"chez", "maison", "sortie", "école", "rue", "parking", "dehors",
-	"house", "home", "outside", "street", "alley", "school",
-	"huis", "buiten", "straat",
+	"chez", "maison", "sortie", "école", "rue", "parking", "dehors", "habites", "habite", "adresse",
+	"house", "home", "outside", "street", "alley", "school", "live", "address",
+	"huis", "buiten", "straat", "woont", "woon", "adres",
 	"vrai", "réel", "real", "really", "echt",
 	"puis", "après", "ensuite", "then", "after", "daarna", "dan", "nadien",
 }
 
 // Games and sports, as people write them (one entry may have several words).
 // No word that is also a place or a common word (« pool », « course »,
-// « switch », « golf », « bowling », « jeu »): see threatStillWords too.
+// « switch », « golf », « bowling », « jeu », « console », « dames », « lol »,
+// « cod », « pes », « uno », « cards »): see threatStillWords too.
 var gameWords = []string{
-	"console", "fifa", "pes", "mario kart", "mariokart", "smash", "smash bros",
-	"fortnite", "call of duty", "cod", "warzone", "lol", "league of legends", "valorant",
+	"fifa", "mario kart", "mariokart", "smash", "smash bros",
+	"fortnite", "call of duty", "warzone", "league of legends", "valorant",
 	"minecraft", "among us", "rocket league", "apex", "overwatch", "counter strike", "csgo",
 	"tekken", "mortal kombat", "playstation", "xbox", "nintendo switch",
 	"ping pong", "pingpong", "tennis de table", "tafeltennis", "tennis", "badminton", "squash", "padel",
-	"échecs", "chess", "schaken", "schaak", "dames", "dammen", "belote", "poker", "uno", "monopoly",
-	"scrabble", "cartes", "cards", "kaarten", "pétanque", "billard", "billiards", "biljart",
+	"échecs", "chess", "schaken", "schaak", "dammen", "belote", "poker", "monopoly",
+	"scrabble", "cartes", "kaarten", "pétanque", "billard", "billiards", "biljart",
 	"babyfoot", "baby foot", "kicker", "flechettes", "fléchettes", "darts", "laser game", "lasergame",
 	"paintball", "airsoft", "foot", "football", "soccer", "voetbal", "basket", "basketball",
 	"volley", "hockey", "mini golf", "minigolf", "quiz", "blind test",
-	"karaoké", "karaoke", "bras de fer", "armworstelen", "arm wrestling",
+	"karaoké", "karaoke", "spel", "bras de fer", "armworstelen", "arm wrestling",
 }
