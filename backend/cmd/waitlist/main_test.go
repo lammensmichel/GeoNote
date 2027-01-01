@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mimi6060/GeoNote/backend/internal/repository"
 )
@@ -25,12 +26,21 @@ func TestCheckBase(t *testing.T) {
 
 func TestWriteLinks(t *testing.T) {
 	var buf bytes.Buffer
-	err := writeLinks(&buf, "https://api.example.be/", []repository.WaitlistEntry{
-		{ID: "3F2504E0-4F89-41D3-9A0C-0305E82C3301", Email: "a@example.be", Locale: "nl"},
-		{ID: "3f2504e0-4f89-41d3-9a0c-0305e82c3302", Email: "b@example.be", Locale: ""},
-	})
+	entries := []repository.WaitlistEntry{
+		{ID: "3F2504E0-4F89-41D3-9A0C-0305E82C3301", Email: "a@example.be", Locale: "nl", CreatedAt: time.Unix(100, 0)},
+		{ID: "3f2504e0-4f89-41d3-9a0c-0305e82c3303", Email: "=1+1@example.be", Locale: "fr", CreatedAt: time.Unix(300, 0)},
+		{ID: "3f2504e0-4f89-41d3-9a0c-0305e82c3302", Email: "b@example.be", Locale: "", CreatedAt: time.Unix(200, 0)},
+		{ID: "3f2504e0-4f89-41d3-9a0c-0305e82c3304", Email: "+x@example.be", Locale: "fr"},
+	}
+	written, skipped, err := writeLinks(&buf, "https://api.example.be/", entries)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if written != 2 || skipped != 2 {
+		t.Errorf("written, skipped = %d, %d, want 2, 2", written, skipped)
+	}
+	if c := cutoff(entries); !c.Equal(time.Unix(300, 0)) {
+		t.Errorf("cutoff = %v, want the latest sign-up (skipped ones included)", c)
 	}
 	want := "email,locale,unsubscribe_url\n" +
 		"a@example.be,nl,https://api.example.be/api/v1/waitlist/unsubscribe?lang=nl&t=3f2504e0-4f89-41d3-9a0c-0305e82c3301\n" +

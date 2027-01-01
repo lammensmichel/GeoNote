@@ -121,3 +121,17 @@ func TestUnsubscribeTextsComplete(t *testing.T) {
 		}
 	}
 }
+
+// A mail app's one-click button (RFC 8058) posts a form body to the same link.
+func TestUnsubscribeOneClickPost(t *testing.T) {
+	store := &fakeRemover{}
+	h := NewWaitlistUnsubscribeHandler(store)
+	req := httptest.NewRequest(http.MethodPost, model.WaitlistUnsubscribePath+"?t="+testID+"&lang=en",
+		strings.NewReader("List-Unsubscribe=One-Click"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	h.Unsubscribe(rec, req)
+	if rec.Code != http.StatusOK || len(store.ids) != 1 || rec.Header().Get("Location") != "" {
+		t.Errorf("status %d, removed %v, location %q", rec.Code, store.ids, rec.Header().Get("Location"))
+	}
+}

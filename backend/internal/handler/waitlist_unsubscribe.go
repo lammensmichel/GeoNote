@@ -43,7 +43,10 @@ func (h *WaitlistUnsubscribeHandler) Unsubscribe(w http.ResponseWriter, r *http.
 	token := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("t")))
 	if model.ValidWaitlistToken(token) {
 		if err := h.store.Remove(r.Context(), token); err != nil {
-			log.Printf("waitlist unsubscribe: %v", err) // jamais le jeton ni l'adresse
+			// jamais le jeton ni l'adresse dans ce message (le journal des
+			// requetes, lui, montre l'adresse appelee : le jeton y reste jusqu'a
+			// l'effacement de la liste, il ne sert plus a rien une fois utilise)
+			log.Printf("waitlist unsubscribe: %v", err)
 			writeUnsubscribePage(w, http.StatusInternalServerError, lang, t.errTitle, t.errBody)
 			return
 		}
@@ -58,19 +61,19 @@ type unsubscribeText struct {
 var unsubscribeTexts = map[string]unsubscribeText{
 	"fr": {
 		title:    "Vous êtes désinscrit(e)",
-		body:     "Votre adresse est effacée de la liste d'attente de GeoNote. Vous ne recevrez plus d'e-mail de notre part.",
+		body:     "Si votre adresse était sur la liste d'attente de GeoNote, elle est effacée. Vous ne recevrez plus d'e-mail de notre part.",
 		errTitle: "Désinscription impossible pour l'instant",
 		errBody:  "Réessayez dans quelques minutes, ou écrivez à " + contactEmail + " et nous effacerons votre adresse.",
 	},
 	"nl": {
 		title:    "Je bent uitgeschreven",
-		body:     "Je adres is gewist van de wachtlijst van GeoNote. Je krijgt geen e-mails meer van ons.",
+		body:     "Als je adres op de wachtlijst van GeoNote stond, is het gewist. Je krijgt geen e-mails meer van ons.",
 		errTitle: "Uitschrijven lukt nu niet",
 		errBody:  "Probeer het over een paar minuten opnieuw, of schrijf naar " + contactEmail + " en we wissen je adres.",
 	},
 	"en": {
 		title:    "You are unsubscribed",
-		body:     "Your address has been erased from the GeoNote waiting list. You will not get any more e-mails from us.",
+		body:     "If your address was on the GeoNote waiting list, it has been erased. You will not get any more e-mails from us.",
 		errTitle: "Unsubscribing is not possible right now",
 		errBody:  "Try again in a few minutes, or write to " + contactEmail + " and we will erase your address.",
 	},

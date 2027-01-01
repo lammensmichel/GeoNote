@@ -293,23 +293,34 @@ public).
    dans la langue de la personne (colonne `locale`). Si l'outil d'envoi le
    permet, mets aussi ce lien dans les en-têtes `List-Unsubscribe: <lien>` et
    `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (bouton
-   « Se désinscrire » de Gmail).
+   « Se désinscrire » de Gmail ; un compte Gmail gratuit ne permet pas ces
+   en-têtes et limite l'envoi à environ 500 personnes par jour).
+   La commande affiche à la fin la **date limite** à donner à `purge`
+   (`-before …`) : note-la. Une adresse qui commence par `= + - @` est
+   laissée de côté (elle serait lue comme une formule dans un tableur) : la
+   commande le signale, envoie-lui l'e-mail à la main.
 2. Vérifier un lien : l'ouvrir affiche « Vous êtes désinscrit(e) » et la
    ligne disparaît (`go run ./cmd/waitlist count` baisse de 1). Fais-le avec
    une adresse de test inscrite toi-même, pas avec celle d'une vraie
    personne.
-3. Envoyer l'e-mail (action de Michel, ou des agents depuis l'adresse de
-   contact, décision du 18/12).
-4. **Juste après l'envoi**, effacer toute la liste et le fichier CSV :
+3. Envoyer l'e-mail : c'est un envoi vers l'extérieur, donc une action de
+   Michel (sauf décision contraire du directeur).
+4. **Juste après l'envoi** (après le dernier lot si l'envoi prend plusieurs
+   jours), effacer la liste et le fichier CSV :
 
    ```bash
-   WAITLIST_DATABASE_URL='<valeur de DATABASE_URL_UNPOOLED>' go run ./cmd/waitlist purge
+   WAITLIST_DATABASE_URL='<valeur de DATABASE_URL_UNPOOLED>' \
+     go run ./cmd/waitlist purge -before '<date donnée par links>'
    rm ~/liens-geonote.csv
    ```
 
-   La commande demande confirmation (`-yes` pour ne pas la poser). Les liens
-   déjà envoyés restent valides et affichent toujours la même page : il n'y
-   a plus rien à effacer.
+   La commande montre la base visée (nom d'hôte seulement) et le nombre de
+   personnes, puis demande confirmation (`-yes` pour ne pas la poser). Elle
+   n'efface que les personnes inscrites jusqu'à la date limite : une
+   inscription arrivée après la préparation des liens (le formulaire
+   `POST /api/v1/waitlist` reste ouvert) est gardée, puisqu'elle n'a pas reçu
+   l'e-mail. Les liens déjà envoyés restent valides et affichent toujours la
+   même page.
 
 Un lien ouvert par un aperçu automatique de la messagerie efface aussi
 l'adresse : sans conséquence, puisque la liste est effacée juste après
