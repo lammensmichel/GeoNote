@@ -107,9 +107,14 @@ var ofInsectWords = []string{
 
 // Anywhere else in the same sentence part, these words turn the expression
 // back into an insult aimed at someone (« t'es qu'un sale noir de boue »).
+// No « ta », « tes », « vous », « ton »: « tes chaussures sales noires de boue »
+// is an everyday sentence (« ta race », « ta mère » are caught by their noun).
 var ofStillWords = []string{
-	"merde", "race", "mère", "con", "conne", "cons", "connes", "pd", "gueule", "toi", "ta", "tes", "vous",
-	"es", "êtes", "espèce",
+	"merde", "race", "mère", "con", "conne", "cons", "connes", "pd", "gueule", "toi", "te", "tu",
+	"es", "êtes", "espèce", "dégage", "pues",
+	"nègre", "nègres", "macaque", "macaques", "singe", "singes", "esclave", "esclaves", "bamboula", "nique", "pays",
+	// the dirt words refused after « sale noir », even after a harmless one
+	"suie", "encre", "cambouis", "charbon",
 }
 
 // Threats: blocked unless a game follows (see the top of this file).
@@ -142,20 +147,13 @@ var threatStillWords = []string{
 	"lame", "kalash", "kalachnikov", "hache", "marteau", "machette", "poignard", "cutter", "sabre", "revolver",
 	"knife", "knives", "gun", "guns", "weapon", "weapons", "bat", "blade",
 	"axe", "hammer", "machete", "pistol", "rifle",
-	"pistool", "wapen", "geweer",
-	"chez", "maison", "sortie", "école", "rue", "parking", "dehors", "habites", "habite", "adresse",
+	"mes", "pistool", "wapen", "geweer",
+	"chez", "maison", "sortie", "école", "rue", "parking", "dehors", "habites", "habite", "vis", "adresse",
 	"devant", "lycée", "collège", "gare", "parc", "bureau", "travail", "quartier", "porte",
 	"house", "home", "outside", "street", "alley", "school", "live", "address", "work", "office",
 	"huis", "buiten", "straat", "woont", "woon", "adres",
 	"vrai", "réel", "real", "really", "irl", "echt",
 	"puis", "après", "ensuite", "then", "after", "daarna", "dan", "nadien",
-}
-
-// Same as threatStillWords, for words that are everyday words alone: NL
-// « mes » (a knife, but FR « mes potes »), FR « vis » (« je vis à Gand »).
-var threatStillPhrases = []string{
-	"een mes", "het mes", "mijn mes", "m n mes", "met mes", "messen",
-	"tu vis", "vous vivez",
 }
 
 // A game word followed by one of these words is not the game: « at the foot

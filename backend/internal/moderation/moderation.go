@@ -51,8 +51,7 @@ var (
 	shippingSet    map[string]struct{}            // one-word markers that make « fdp » mean shipping costs
 	shippingPhrase []string                       // several-word markers, " w1 w2 " form
 	unlessOf       []unlessOfEntry                // expressions refused unless « de » + a harmless word follow
-	ofStill        map[string]struct{}            // words after the harmless one that keep it refused
-	threatStillPh  []string                       // " w1 w2 " form, like threatStill
+	ofStill        map[string]struct{}            // words of the same sentence part that keep it refused
 	notGame        map[string]map[string]struct{} // game word → next words that mean it is not the game
 )
 
@@ -107,11 +106,6 @@ func init() {
 			unlessOf = append(unlessOf, unlessOfEntry{words: words, harmless: wordSet(harmless)})
 		}
 	}
-	for _, e := range threatStillPhrases {
-		if words := tokens(e); len(words) > 0 {
-			threatStillPh = append(threatStillPh, " "+strings.Join(words, " ")+" ")
-		}
-	}
 	gameStarts = wordSet(gamePrepositions)
 	threatStill = wordSet(threatStillWords)
 	gameSkips = wordSet(gameArticles)
@@ -136,15 +130,6 @@ func containsBlocked(text string) bool {
 		if _, ok := threatStill[w]; ok {
 			stillInNote = true
 			break
-		}
-	}
-	if !stillInNote {
-		allJoined := " " + strings.Join(all, " ") + " "
-		for _, p := range threatStillPh {
-			if strings.Contains(allJoined, p) {
-				stillInNote = true
-				break
-			}
 		}
 	}
 	// Expressions are looked for inside one sentence part only, so that
@@ -220,9 +205,10 @@ type unlessOfEntry struct {
 
 // containsUnlessOf says whether expression e occurs in words at least once
 // not followed by « de » (or « d' ») and a word of its harmless list, or
-// followed by one but with a word of ofStillWords or a blocked word elsewhere
-// in the same sentence part (« sale noir de boue » passes; « sale noir », « sale
-// noir de ta race », « sale race de fourmis ta mère » do not).
+// followed by one but with a word of ofStillWords elsewhere in the same
+// sentence part; a blocked word anywhere in the note is refused earlier.
+// « sale noir de boue » passes; « sale noir », « sale noir de ta race »,
+// « sale race de fourmis ta mère » do not.
 func containsUnlessOf(words []string, e unlessOfEntry) bool {
 	for i := 0; i+len(e.words) <= len(words); i++ {
 		match := true
@@ -249,9 +235,6 @@ func containsUnlessOf(words []string, e unlessOfEntry) bool {
 func insultAround(before, after []string) bool {
 	for _, w := range append(append([]string(nil), before...), after...) {
 		if _, ok := ofStill[w]; ok {
-			return true
-		}
-		if _, ok := blockedWords[w]; ok {
 			return true
 		}
 	}

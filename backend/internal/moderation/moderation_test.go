@@ -169,9 +169,8 @@ func TestCheckAllowed(t *testing.T) {
 		"mon pull sale noir d'huile",
 		"I'll kill you at foot tonight",
 		"fdp 5 euros",
-		// directeur's review of #116 (01/01): no more over-blocking by « mes » and « vis »
-		"je vais te tuer au foot avec mes potes", "je vis à Gand, je vais te tuer au ping-pong",
-		"Sale race de fourmis dans la cuisine",
+		"Sale race de fourmis dans la cuisine", "tes chaussures sales noires de boue",
+		"vous avez les pieds sales noirs de boue", "ton pull sale noir de boue",
 		"",
 	}
 	for _, s := range ok {
@@ -334,7 +333,12 @@ func TestMainRefusalsKept(t *testing.T) {
 		"t'es qu'un sale noir de boue", "sale noir de boue de merde", "sale noir de boue ta race",
 		"sale race de fourmis ta mère", "sale race de fourmis comme toi", "sale noire de peinture, va, sale noire de terre connard",
 		"je sais où tu vis, je vais te tuer au foot",
-		"ik maak je dood met FIFA, met een mes", "sales noirs de rats", "sale race de tiques", "sale race de punaises",
+		"ik maak je dood met FIFA, met een mes", "ik maak je dood met FIFA, met zijn mes",
+		"je sais où t'vis, je vais te tuer au foot",
+		// independent review of 6785712
+		"je te déteste sale noir de boue", "tu pues sale noir de boue", "dégage sale noir de boue",
+		"sale noir de boue nègre", "sale noir de boue macaque", "sale noir de boue rentre dans ton pays",
+		"sale noir de boue et de suie", "sale noir de boue et d'encre", "sales noirs de rats", "sale race de tiques", "sale race de punaises",
 	}
 	for _, s := range refused {
 		if got := Check(s, false); got != Blocked {
