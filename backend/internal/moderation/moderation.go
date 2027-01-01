@@ -405,14 +405,15 @@ func containsEmail(text string) bool {
 }
 
 // containsPhone finds a phone number: a first group of at least 2 digits
-// starting with 0 (or right after « + »), then groups of at least 2 digits,
-// with, at the end of one of the groups, 9 or 10 digits in all after « 0 »,
-// 11 to 15 after « 00 » and 9 to 15 after « + » (longest number in the
-// world: 15 digits). Longer runs of digits (an order or parcel reference
-// « 0123456789012 ») are not phone numbers; « gsm0470123456 » and a number
-// glued to « BE » (« BE0123456789 », a VAT number can start like a GSM) still
-// are. « 000… » is a phone number only with 11 to 15 digits after « 000 »
-// (« 00032470123456 »), so a short reference « 000123456789 » passes.
+// starting with 0 (or right after « + »), then groups of at least 2 digits.
+// Digits are counted with the leading 0s. One run of digits is a phone
+// number with 9 or 10 digits from « 0 », 9 to 17 from « 00 », 14 to 18 from
+// « 000 » (« 000 » + 11 to 15 digits) and 9 to 15 after « + » (longest
+// number in the world: 15 digits); longer runs (an order or parcel reference
+// « 0123456789012 ») and shorter « 000… » ones (« 000123456789 ») are not.
+// Digits in groups are refused as soon as they reach that minimum, whatever
+// follows. « gsm0470123456 » and a number glued to « BE » (« BE0123456789 »,
+// a VAT number can start like a GSM) are phone numbers.
 // Groups are separated by spaces or by one of . - / (with spaces around it
 // or not); « (0) » as in « +32 (0)470 » is ignored.
 // Belgian numbers have 9 (02 123 45 67) or 10 (0470 12 34 56) digits and are
@@ -448,7 +449,7 @@ func containsPhone(text string) bool {
 		if rs[i] == '0' {
 			minDigits, maxDigits = 9, 10
 			if rs[i+1] == '0' { // « 00 » international prefix
-				minDigits, maxDigits = 11, 15
+				minDigits, maxDigits = 9, 2+15 // digits counted with « 00 »
 				if first >= 3 && rs[i+2] == '0' {
 					// « 000… »: refused only if a number follows « 000 »
 					minDigits, maxDigits = 3+11, 3+15
@@ -462,7 +463,7 @@ func containsPhone(text string) bool {
 		j := start + first
 		var punct rune // last punctuation separator used, 0 = none yet
 		changes := 0
-		for digits < maxDigits && j < n {
+		for digits < minDigits && j < n {
 			// separator: spaces, at most one punctuation mark, spaces
 			k := j
 			for k < n && isSpace(rs[k]) {
@@ -497,8 +498,8 @@ func containsPhone(text string) bool {
 			}
 			digits += g
 			j = k + g
-			if digits >= minDigits && digits <= maxDigits {
-				return true
+			if digits >= minDigits {
+				return true // grouped: no upper limit, as on main
 			}
 		}
 	}

@@ -92,7 +92,7 @@ var unlessOfWords = []string{
 	"sale race",
 }
 var ofHarmlessWords = []string{
-	"boue", "poussière", "terre", "suie", "peinture", "encre", "huile", "cambouis", "graisse", "charbon",
+	"boue", "poussière", "terre", "suie", "peinture", "encre", "huile", "cambouis", "graisse",
 	// insects only: animals used to dehumanize people (rats, souris, pigeons,
 	// cafards, vermine, tiques, punaises…) are left out on purpose
 	"moustiques", "moustique", "guêpes", "guêpe", "fourmis", "fourmi", "mouches", "moucherons", "frelons",
