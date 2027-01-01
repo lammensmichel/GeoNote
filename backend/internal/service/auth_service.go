@@ -28,6 +28,10 @@ var (
 	ErrUserNotFound  = errors.New("utilisateur introuvable")
 	// ErrConsentRequired : inscription sans CGU acceptees ou sans age confirme.
 	ErrConsentRequired = errors.New("conditions d'utilisation et age minimum requis")
+	// ErrAccountBanned : compte banni dans l'outil de moderation (#89). Rendu
+	// seulement apres un mot de passe (ou un jeton Google) correct, pour ne
+	// pas dire a n'importe qui qu'une adresse est bannie.
+	ErrAccountBanned = errors.New("compte banni")
 )
 
 type AuthService struct {
@@ -91,6 +95,9 @@ func (s *AuthService) Login(ctx context.Context, req model.LoginRequest) (*model
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
 		return nil, errors.New("identifiants invalides")
+	}
+	if user.Banned {
+		return nil, ErrAccountBanned
 	}
 
 	token, err := s.generateToken(user.ID)

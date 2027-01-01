@@ -30,6 +30,9 @@ const (
 	ModerationKeep   = "keep"   // shown again, reports handled
 	ModerationHide   = "hide"   // hidden, reports handled
 	ModerationDelete = "delete" // erased with its interactions and reports
+	// ModerationBan: the author is banned (users.banned_at, #89): sign-in and
+	// publication refused, all their notes hidden, their open reports handled.
+	ModerationBan = "ban"
 )
 
 // ModerationActionRequest is the body of POST /api/v1/admin/reports/{id}.
@@ -39,8 +42,8 @@ type ModerationActionRequest struct {
 
 func (r ModerationActionRequest) Validate() map[string]string {
 	switch r.Action {
-	case ModerationKeep, ModerationHide, ModerationDelete:
+	case ModerationKeep, ModerationHide, ModerationDelete, ModerationBan:
 		return nil
 	}
-	return map[string]string{"action": "keep, hide ou delete"}
+	return map[string]string{"action": "keep, hide, delete ou ban"}
 }

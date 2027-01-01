@@ -54,8 +54,10 @@ func (h *AdminReportsHandler) List(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, map[string]any{"reports": reports})
 }
 
-// Moderate answers POST {"action": "keep" | "hide" | "delete"} for the note
-// {id}. Unknown note: 404 NOT_FOUND (in JSON: the caller has the token).
+// Moderate answers POST {"action": "keep" | "hide" | "delete" | "ban"} for the
+// note {id} (ban = its author, #89). Unknown note: 404 NOT_FOUND (in JSON: the
+// caller has the token). ban of the GeoNote account: 409 OFFICIAL_ACCOUNT;
+// keep of a note whose author is banned: 409 AUTHOR_BANNED.
 // delete of a sponsored note: 409 CAMPAIGN_EXISTS (hide it instead: erasing
 // it would erase the campaign row, a paid one maybe).
 func (h *AdminReportsHandler) Moderate(w http.ResponseWriter, r *http.Request) {
@@ -82,6 +84,14 @@ func (h *AdminReportsHandler) Moderate(w http.ResponseWriter, r *http.Request) {
 	err := h.svc.Moderate(r.Context(), messageID, req.Action)
 	if errors.Is(err, repository.ErrNotFound) {
 		WriteError(w, http.StatusNotFound, "NOT_FOUND", "Note introuvable")
+		return
+	}
+	if errors.Is(err, repository.ErrOfficialAccount) {
+		WriteError(w, http.StatusConflict, "OFFICIAL_ACCOUNT", "Le compte GeoNote ne peut pas être banni : masquez la note (hide)")
+		return
+	}
+	if errors.Is(err, repository.ErrAuthorBanned) {
+		WriteError(w, http.StatusConflict, "AUTHOR_BANNED", "L'auteur est banni : la note reste masquée")
 		return
 	}
 	if errors.Is(err, repository.ErrHasCampaign) {

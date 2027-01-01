@@ -63,6 +63,10 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp, err := h.svc.Login(r.Context(), req)
+	if errors.Is(err, service.ErrAccountBanned) {
+		writeBanned(w)
+		return
+	}
 	if err != nil {
 		WriteError(w, http.StatusUnauthorized, "LOGIN_FAILED", err.Error())
 		return
@@ -101,6 +105,8 @@ func (h *AuthHandler) FirebaseLogin(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, service.ErrInvalidExternalToken):
 		log.Printf("firebase login: %v", err)
 		WriteError(w, http.StatusUnauthorized, "INVALID_TOKEN", "Connexion refusee, reessayez")
+	case errors.Is(err, service.ErrAccountBanned):
+		writeBanned(w)
 	case errors.Is(err, service.ErrConsentRequired):
 		WriteError(w, http.StatusBadRequest, "CONSENT_REQUIRED", "Acceptez les conditions et confirmez avoir 16 ans ou plus")
 	case errors.Is(err, service.ErrUsernameRequired):
@@ -170,4 +176,9 @@ func (h *AuthHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		log.Printf("delete account: %v", err)
 		WriteError(w, http.StatusInternalServerError, "DELETE_FAILED", "Suppression impossible, reessayez plus tard")
 	}
+}
+
+// writeBanned: 403 ACCOUNT_BANNED, for sign-in and publication (#89).
+func writeBanned(w http.ResponseWriter) {
+	WriteError(w, http.StatusForbidden, "ACCOUNT_BANNED", "Ce compte a été suspendu pour non-respect des règles de GeoNote")
 }

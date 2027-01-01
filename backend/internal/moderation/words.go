@@ -93,8 +93,9 @@ var unlessOfWords = []string{
 }
 var ofHarmlessWords = []string{
 	"boue", "poussière", "terre", "suie", "peinture", "encre", "huile", "cambouis", "graisse", "charbon",
-	"moustiques", "moustique", "guêpes", "guêpe", "fourmis", "fourmi", "rats", "rat", "mouches", "moucherons",
-	"pigeons", "souris", "frelons", "tiques", "punaises",
+	// insects only: animals used to dehumanize people (rats, souris, pigeons,
+	// cafards, vermine, tiques, punaises…) are left out on purpose
+	"moustiques", "moustique", "guêpes", "guêpe", "fourmis", "fourmi", "mouches", "moucherons", "frelons",
 }
 
 // Threats: blocked unless a game follows (see the top of this file).

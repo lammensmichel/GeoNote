@@ -54,6 +54,8 @@ Reponse 201 : `{ "token": "...", "user": { ... } }`
 ```
 Reponse 200 : `{ "token": "...", "user": { ... } }`
 
+Reponse 403 `ACCOUNT_BANNED` : compte banni par la moderation (#89). Donnee seulement apres un mot de passe correct ; meme reponse pour `POST /auth/firebase` avec un jeton Google valide.
+
 #### GET /auth/me (Auth)
 Reponse 200 : `{ "id": "...", "username": "...", "rules_accepted": false, ... }`
 
@@ -90,7 +92,7 @@ Reponse 200 :
 ```
 Reponse 201 : le message cree
 
-Reponse 403 `RULES_NOT_ACCEPTED` : les « Regles de GeoNote » ne sont pas acceptees (`POST /me/rules`). Ce controle passe avant le delai entre deux notes : un refus ne l'use pas.
+Reponse 403 `RULES_NOT_ACCEPTED` : les « Regles de GeoNote » ne sont pas acceptees (`POST /me/rules`). Reponse 403 `ACCOUNT_BANNED` : compte banni (#89), meme avec une session ouverte avant le bannissement. Ces controles passent avant le delai entre deux notes : un refus ne l'use pas.
 
 Reponse 422 (regles de GeoNote, #88 ; le texte de l'erreur ne dit jamais quel mot ou numero a bloque) :
 - `CONTENT_NOT_ALLOWED` : insulte, menace ou haine (liste FR/NL/EN dans `backend/internal/moderation/words.go`), quelle que soit la visibilite ; une menace suivie d'un jeu ou d'un sport (« je vais te tuer a FIFA ») passe, sauf si une arme, un lieu ou « puis » se trouve n'importe ou dans la note ; « fdp » est refuse sauf a cote de « offert / inclus / gratuit / frais de port » ou d'un prix (« fdp offerts des 30 € ») ; « kys », « pute », « salaud » sont toujours refuses ; « sale noir » et « sale race » sont refuses sauf s'ils sont suivis de « de » et d'un mot inoffensif de la liste `ofHarmlessWords` (« pull sale noir de boue », « sale race de moustiques »)
@@ -148,7 +150,7 @@ consentement). La suppression d'un compte efface la ligne de meme e-mail.
 |---|---|---|
 | GET | `/admin/stats` | Compteurs internes (#34) |
 | GET | `/admin/reports` | Notes signalées pas encore traitées (#89), au plus 100 : `message_id`, `content` (texte réel, même mystère), `message_type`, `visibility`, `hidden`, `created_at`, `expires_at`, `author_id`, `author_username`, `reports`, `reasons` (nombre par raison), `descriptions` (5 dernières), `last_report_at`, `urgent`. Urgentes en tête : un signalement `harassment` ou un texte que le filtre refuse. Jamais d'e-mail, de position ni de qui a signalé |
-| POST | `/admin/reports/{id}` | `{"action":"keep"\|"hide"\|"delete"}` : garder (la note revient), masquer, ou effacer. `keep` et `hide` marquent ses signalements traités. 404 `NOT_FOUND` si la note n'existe plus, 400 si l'action est inconnue, 409 `CAMPAIGN_EXISTS` pour `delete` d'une note sponsorisée (l'effacer supprimerait la campagne : la masquer). Une note sponsorisée masquée peut encore être servie comme publicité jusqu'à 1 min (liste des campagnes en mémoire) |
+| POST | `/admin/reports/{id}` | `{"action":"keep"\|"hide"\|"delete"\|"ban"}` : garder (la note revient), masquer, effacer, ou bannir l'auteur (`ban` : `users.banned_at`, connexion et publication refusées avec 403 `ACCOUNT_BANNED`, toutes ses notes masquées, les signalements sur ses notes traités ; 409 `OFFICIAL_ACCOUNT` pour le compte GeoNote ; lever un bannissement se fait en SQL). `keep` et `hide` marquent ses signalements traités ; `keep` d'une note dont l'auteur est banni = 409 `AUTHOR_BANNED`. 404 `NOT_FOUND` si la note n'existe plus, 400 si l'action est inconnue, 409 `CAMPAIGN_EXISTS` pour `delete` d'une note sponsorisée (l'effacer supprimerait la campagne : la masquer). Une note sponsorisée masquée peut encore être servie comme publicité jusqu'à 1 min (liste des campagnes en mémoire) |
 
 Le masquage automatique (3 signalements) ne compte que les signalements non traités : une note gardée n'est masquée à nouveau qu'après 3 nouveaux signalements, de personnes qui ne l'avaient pas encore signalée (un signalement par personne et par note).
 

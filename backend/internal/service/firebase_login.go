@@ -92,6 +92,9 @@ func (s *AuthService) FirebaseLogin(ctx context.Context, req model.FirebaseLogin
 	if err != nil {
 		return nil, err
 	}
+	if user.Banned {
+		return nil, ErrAccountBanned
+	}
 
 	token, err := s.generateToken(user.ID)
 	if err != nil {

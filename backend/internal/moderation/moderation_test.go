@@ -156,8 +156,6 @@ func TestCheckAllowed(t *testing.T) {
 		"Commande n° 0123456789012",
 		"Réf. 000123456789",
 		"Colis 00340434161234567890",
-		"TVA BE0123456789",
-		"TVA: BE0123.456.789.",
 		"Je te tue au ping-pong ce soir, prépare-toi",
 		"I'll kill you at Mario Kart tonight",
 		"frais de port : 5 € fdp offert",
@@ -170,12 +168,6 @@ func TestCheckAllowed(t *testing.T) {
 		"Sale race de guêpes cet été",
 		"mon pull sale noir d'huile",
 		"I'll kill you at foot tonight",
-		"BTW BE0123456789",
-		"VAT: BE0123456789",
-		"N° d'entreprise BE0123.456.789",
-		"Ondernemingsnr. BE0123456789",
-		"TVA n° BE0123456789",
-		"Numéro d'entreprise : BE0123456789",
 		"fdp 5 euros",
 		"",
 	}
@@ -326,6 +318,9 @@ func TestMainRefusalsKept(t *testing.T) {
 		"I will kill you at chess after work", "I will kill you at chess at the office",
 		"I will kill you at the foot of your bed",
 		"ta mère la fdp €", "fdp euro", // a price needs an amount
+		// directeur's review of #116 (31/12 soir): no animals used to dehumanize
+		"sale race de rats", "sale race de souris", "sale race de pigeons", "sale race de cafards",
+		"sale race de vermine", "sales noirs de rats", "sale race de tiques", "sale race de punaises",
 	}
 	for _, s := range refused {
 		if got := Check(s, false); got != Blocked {
@@ -334,7 +329,13 @@ func TestMainRefusalsKept(t *testing.T) {
 	}
 	// 4. a phone number written like a VAT number
 	for _, s := range []string{"Appelle-moi BE0470123456", "tel be0470123456", "BE0470.123.456", "BE0123456789",
-		"contactez mon entreprise BE0470123456", "d'entreprise BE0470123456"} {
+		"contactez mon entreprise BE0470123456", "d'entreprise BE0470123456",
+		// directeur's review of #116 (31/12 soir): no VAT exception, « 000 » + a number
+		"TVA BE0470123456 appelle", "whatsapp: tva be0470123456",
+		"TVA BE0123456789", "TVA: BE0123.456.789.", "BTW BE0123456789", "VAT: BE0123456789",
+		"N° d'entreprise BE0123.456.789", "Ondernemingsnr. BE0123456789", "TVA n° BE0123456789",
+		"Numéro d'entreprise : BE0123456789",
+		"00032470123456", "000 32 470 12 34 56", "000324701234567890"} {
 		if got := Check(s, true); got != Contact {
 			t.Errorf("Check(%q, true) = %q, want contact", s, got)
 		}

@@ -71,7 +71,9 @@ func (r *MessageRepo) Create(ctx context.Context, userID string, req model.Creat
 		`WITH ins AS (
 		   INSERT INTO messages (user_id, content, location, visibility, hashtags,
 		                         message_type, expires_at, mystery_radius, scheduled_at)
-		   VALUES ($1, $2, ST_SetSRID(ST_MakePoint($4, $3), 4326), $5, $6, $7, $8, $9, $10)
+		   SELECT $1, $2, ST_SetSRID(ST_MakePoint($4, $3), 4326), $5, $6, $7, $8, $9, $10
+		   FROM users WHERE id = $1 AND banned_at IS NULL
+		   FOR SHARE -- waits for a ban in progress (BanAuthor), then sees it (#89)
 		   RETURNING *
 		 )
 		 SELECT ins.id, ins.user_id, u.username, ins.content,
@@ -88,6 +90,9 @@ func (r *MessageRepo) Create(ctx context.Context, userID string, req model.Creat
 		&msg.MessageType, &msg.ExpiresAt, &msg.MysteryRadius, &msg.ScheduledAt, &msg.UnlocksCount,
 		&msg.AuthorOfficial,
 	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrBanned // banned (RequireRules checked it before, without a lock)
+	}
 	if err != nil {
 		return nil, err
 	}

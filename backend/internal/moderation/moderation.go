@@ -409,9 +409,12 @@ func containsEmail(text string) bool {
 // with, at the end of one of the groups, 9 or 10 digits in all after « 0 »,
 // 11 to 15 after « 00 » and 9 to 15 after « + » (longest number in the
 // world: 15 digits). Longer runs of digits (an order or parcel reference
-// « 0123456789012 », « 000123456789 ») and a number glued to « BE » (VAT
-// « BE0123456789 ») are not phone numbers; « gsm0470123456 » still is. Groups are separated by spaces or by one of . - / (with
-// spaces around it or not); « (0) » as in « +32 (0)470 » is ignored.
+// « 0123456789012 ») are not phone numbers; « gsm0470123456 » and a number
+// glued to « BE » (« BE0123456789 », a VAT number can start like a GSM) still
+// are. « 000… » is a phone number only with 11 to 15 digits after « 000 »
+// (« 00032470123456 »), so a short reference « 000123456789 » passes.
+// Groups are separated by spaces or by one of . - / (with spaces around it
+// or not); « (0) » as in « +32 (0)470 » is ignored.
 // Belgian numbers have 9 (02 123 45 67) or 10 (0470 12 34 56) digits and are
 // written 0470/12.34.56 or 02/123.45.67: the punctuation may change once.
 // Once punctuation is used, a plain space ends the number, so dates
@@ -437,9 +440,6 @@ func containsPhone(text string) bool {
 		if i > 0 && (isDigit(rs[i-1]) || rs[i-1] == '+') {
 			continue // not the beginning of a number
 		}
-		if afterVATPrefix(rs, i) {
-			continue // « BE0123456789 »: a company number, not a phone
-		}
 		first := digitsAt(start)
 		if first < 2 {
 			continue
@@ -448,10 +448,11 @@ func containsPhone(text string) bool {
 		if rs[i] == '0' {
 			minDigits, maxDigits = 9, 10
 			if rs[i+1] == '0' { // « 00 » international prefix
-				if first >= 3 && rs[i+2] == '0' {
-					continue // « 000… »: no country code starts with 0
-				}
 				minDigits, maxDigits = 11, 15
+				if first >= 3 && rs[i+2] == '0' {
+					// « 000… »: refused only if a number follows « 000 »
+					minDigits, maxDigits = 3+11, 3+15
+				}
 			}
 		}
 		digits := first
@@ -504,90 +505,7 @@ func containsPhone(text string) bool {
 	return false
 }
 
-// afterVATPrefix: rs[i] comes right after the 2 letters « BE » (any case),
-// themselves not glued to another letter and written right after « TVA »,
-// « BTW », « VAT » or « n° d'entreprise / ondernemingsnr » (maybe « n° »),
-// and starts a VAT number: 10 digits glued (« BE0123456789 ») or written
-// 0123.456.789, not followed by more digits. « BE0470.12.34.56 » and
-// « appelle-moi BE0470123456 » stay phone numbers.
-func afterVATPrefix(rs []rune, i int) bool {
-	if i < 2 || unicode.ToLower(rs[i-2]) != 'b' || unicode.ToLower(rs[i-1]) != 'e' {
-		return false
-	}
-	if i > 2 && unicode.IsLetter(rs[i-3]) {
-		return false
-	}
-	if !afterVATWord(rs[max(0, i-2-vatLookBack) : i-2]) {
-		return false
-	}
-	k := i
-	for _, size := range []int{4, 3, 3} {
-		if k > i && k < len(rs) && rs[k] == '.' {
-			k++
-		}
-		for n := 0; n < size; n++ {
-			if k >= len(rs) || !isDigit(rs[k]) {
-				return false
-			}
-			k++
-		}
-	}
-	// then the end of the number: no more digits, even after a separator
-	if k < len(rs) && isDigit(rs[k]) {
-		return false
-	}
-	for k < len(rs) && (isSpace(rs[k]) || rs[k] == '.' || rs[k] == '-' || rs[k] == '/') {
-		k++
-	}
-	return k >= len(rs) || !isDigit(rs[k])
-}
-
 var priceWords = map[string]struct{}{"eur": {}, "euro": {}, "euros": {}}
-
-// Words that announce a VAT or company number, and the « n° » that may follow.
-var (
-	vatWords   = map[string]struct{}{"tva": {}, "btw": {}, "vat": {}, "entreprise": {}, "ondernemingsnr": {}, "ondernemingsnummer": {}}
-	vatNumbers = map[string]struct{}{"n": {}, "no": {}, "nr": {}, "num": {}, "numero": {}, "nummer": {}}
-)
-
-const vatLookBack = 40 // runes read before « BE »
-
-// afterVATWord: before ends with a word of vatWords, maybe followed by « n° »,
-// with only spaces or punctuation after it (« TVA: », « N° d'entreprise »,
-// « BTW nr. »).
-func afterVATWord(before []rune) bool {
-	if len(before) > 0 && unicode.IsDigit(before[len(before)-1]) {
-		return false
-	}
-	words := tokens(string(before))
-	if n := len(words); n > 1 {
-		if _, ok := vatNumbers[words[n-1]]; ok {
-			words = words[:n-1]
-		}
-	}
-	if len(words) == 0 {
-		return false
-	}
-	last := words[len(words)-1]
-	if _, ok := vatWords[last]; !ok {
-		return false
-	}
-	if last != "entreprise" {
-		return true
-	}
-	// « entreprise » alone is not enough: « n° d'entreprise », « numéro d'entreprise »
-	if n := len(words); n >= 2 {
-		prev := words[n-2]
-		if _, ok := vatNumbers[prev]; ok {
-			return true
-		}
-		if prev == "d" && n >= 3 {
-			_, ok := vatNumbers[words[n-3]]
-			return ok
-		}
-	}
-	return false
-}
 
 func isDigit(r rune) bool { return r >= '0' && r <= '9' }
 
