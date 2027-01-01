@@ -150,9 +150,9 @@ avoir le rôle `official` (docs/contenu-depart.md).
 Voie de secours quand le secret manque : `016_contenu_depart.up.sql` contient
 les messages des 4 premiers CSV de ville (Bruxelles, Liège, Louvain-la-Neuve,
 Namur), et `020_contenu_gent_leuven.up.sql` ceux de Gand et Leuven (87 notes,
-ajoutées après 016, qui ne change plus), en `INSERT` seulement. Elle passe donc par le
-même chemin que les autres migrations additives (workflow *Migrate
-production*, ou l'API au démarrage). Ce qu'elle fait :
+ajoutées après 016, qui ne change plus), en `INSERT` seulement. Elles passent donc par
+le même chemin que les autres migrations additives (workflow *Migrate
+production*, ou l'API au démarrage). Ce que fait chacune :
 
 - Elle crée le compte officiel `GeoNote` **seulement si aucun compte n'a le
   rôle `official`** : sans mot de passe (connexion refusée), adresse
