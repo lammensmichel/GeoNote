@@ -271,3 +271,46 @@ notre base de données, avec sa position, 30 jours après son expiration ».
 
 - Passer Vercel en **Pro** : l'offre Hobby est réservée à un usage non commercial.
 - Publier les CGU et la politique de confidentialité définitives (#4).
+
+## 8. E-mail de lancement à la liste d'attente (#109)
+
+Promesse du site (partie « Liste d'attente » de la confidentialité) : **un
+seul e-mail**, avec un **lien pour se désinscrire en un clic**, puis la liste
+est **effacée**. À faire sur ton ordinateur, jamais dans un workflow
+(adresses e-mail = données personnelles, et le journal d'un dépôt public est
+public).
+
+1. Préparer les liens (une ligne par personne : e-mail, langue, lien) :
+
+   ```bash
+   cd backend
+   WAITLIST_DATABASE_URL='<valeur de DATABASE_URL_UNPOOLED>' \
+     go run ./cmd/waitlist links -base https://geo-note-pi.vercel.app > ~/liens-geonote.csv
+   ```
+
+   `-base` = l'adresse de l'**API** de production (pas celle de l'appli
+   web). Chaque e-mail contient **son** lien (colonne `unsubscribe_url`),
+   dans la langue de la personne (colonne `locale`). Si l'outil d'envoi le
+   permet, mets aussi ce lien dans les en-têtes `List-Unsubscribe: <lien>` et
+   `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (bouton
+   « Se désinscrire » de Gmail).
+2. Vérifier un lien : l'ouvrir affiche « Vous êtes désinscrit(e) » et la
+   ligne disparaît (`go run ./cmd/waitlist count` baisse de 1). Fais-le avec
+   une adresse de test inscrite toi-même, pas avec celle d'une vraie
+   personne.
+3. Envoyer l'e-mail (action de Michel, ou des agents depuis l'adresse de
+   contact, décision du 18/12).
+4. **Juste après l'envoi**, effacer toute la liste et le fichier CSV :
+
+   ```bash
+   WAITLIST_DATABASE_URL='<valeur de DATABASE_URL_UNPOOLED>' go run ./cmd/waitlist purge
+   rm ~/liens-geonote.csv
+   ```
+
+   La commande demande confirmation (`-yes` pour ne pas la poser). Les liens
+   déjà envoyés restent valides et affichent toujours la même page : il n'y
+   a plus rien à effacer.
+
+Un lien ouvert par un aperçu automatique de la messagerie efface aussi
+l'adresse : sans conséquence, puisque la liste est effacée juste après
+l'envoi.

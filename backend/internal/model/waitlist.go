@@ -2,6 +2,8 @@ package model
 
 import (
 	"net/mail"
+	"net/url"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -83,4 +85,29 @@ func validEmail(s string) bool {
 	domain := s[at+1:]
 	return at > 0 && strings.Contains(domain, ".") &&
 		!strings.HasPrefix(domain, ".") && !strings.HasSuffix(domain, ".")
+}
+
+// WaitlistUnsubscribePath : adresse du lien de desinscription en un clic
+// (#109), sous /api/v1 pour marcher meme sans SITE_ENABLED.
+const WaitlistUnsubscribePath = "/api/v1/waitlist/unsubscribe"
+
+// waitlistTokenRe : le jeton est l'id de la ligne (UUID v4 aleatoire, 122 bits,
+// jamais envoye par l'API), ecrit en minuscules.
+var waitlistTokenRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+// ValidWaitlistToken : le jeton a la forme d'un UUID (evite une requete pour
+// un lien abime ou invente).
+func ValidWaitlistToken(t string) bool {
+	return waitlistTokenRe.MatchString(t)
+}
+
+// WaitlistUnsubscribeURL construit le lien de desinscription d'une ligne :
+// apiBase (« https://geo-note-pi.vercel.app », sans / final) + chemin +
+// ?t=<id>&lang=<fr|nl|en>. Une langue inconnue donne fr.
+func WaitlistUnsubscribeURL(apiBase, id, locale string) string {
+	if !WaitlistLocales[locale] {
+		locale = "fr"
+	}
+	q := url.Values{"t": {strings.ToLower(id)}, "lang": {locale}}
+	return strings.TrimRight(apiBase, "/") + WaitlistUnsubscribePath + "?" + q.Encode()
 }

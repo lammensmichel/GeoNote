@@ -54,3 +54,15 @@ func TestWaitlistValidate(t *testing.T) {
 		t.Fatalf("80 caracteres refuses: %v", errs)
 	}
 }
+
+func TestWaitlistUnsubscribeURL(t *testing.T) {
+	got := WaitlistUnsubscribeURL("https://api.example.be/", "3F2504E0-4F89-41D3-9A0C-0305E82C3301", "de")
+	want := "https://api.example.be/api/v1/waitlist/unsubscribe?lang=fr&t=3f2504e0-4f89-41d3-9a0c-0305e82c3301"
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if !ValidWaitlistToken("3f2504e0-4f89-41d3-9a0c-0305e82c3301") || ValidWaitlistToken("3f2504e0") ||
+		ValidWaitlistToken("3F2504E0-4F89-41D3-9A0C-0305E82C3301") {
+		t.Error("ValidWaitlistToken")
+	}
+}
