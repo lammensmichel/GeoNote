@@ -36,9 +36,11 @@ var blockedFR = []string{
 	// haine
 	"pédé", "pédés", "gouine", "gouines", "bougnoule", "bougnoules",
 	"bicot", "youpin", "youpins", "négro", "négros", "chintok",
-	// « sale noir » and « sale race »: see unlessOfWords
-	"sale nègre", "sale arabe", "sale arabes", "sale juif", "sale juive",
-	"sale pd", "sale musulman", "sale gitan", "sale bicot",
+	// « sale noir » and « sale race » are always refused, whatever follows
+	// (« pull sale noir de boue » too: directeur, 01/01)
+	"sale nègre", "sale arabe", "sale arabes", "sale noir", "sale noire", "sale noirs", "sale noires",
+	"sales noirs", "sales noires", "sale juif", "sale juive",
+	"sale pd", "sale race", "sale musulman", "sale gitan", "sale bicot",
 	"mort aux juifs", "mort aux arabes", "mort aux noirs", "mort aux musulmans",
 	"heil hitler", "sieg heil",
 	// incitation au suicide
@@ -81,40 +83,6 @@ var shippingWords = []string{
 	"offert", "offerts", "offerte", "offertes", "inclus", "incluse", "incluses",
 	"gratuit", "gratuits", "gratuite", "gratuites", "frais de port",
 	"eur", "euro", "euros",
-}
-
-// Expressions refused unless « de » (or « d' ») and a harmless word of their
-// own list follow them: « un pull sale noir de boue » or « sale race de
-// moustiques » pass; « sale noir », « sale noir de ta race », « sale race de
-// con », « sale race de boue » do not. Anything not in the short lists stays
-// refused, and so does the note if a word of ofStillWords (or a blocked word)
-// is in the same sentence part (« sale noir de boue de merde »).
-var unlessOfWords = map[string][]string{
-	"sale noir": ofMatterWords, "sale noire": ofMatterWords, "sale noirs": ofMatterWords,
-	"sale noires": ofMatterWords, "sales noirs": ofMatterWords, "sales noires": ofMatterWords,
-	"sale race": ofInsectWords,
-}
-
-// Dirt that makes a thing black. No « suie », « encre », « cambouis »,
-// « charbon »: the same racist image as a colour.
-var ofMatterWords = []string{"boue", "poussière", "terre", "peinture", "huile", "graisse"}
-
-// Insects only: animals used to dehumanize people (rats, souris, pigeons,
-// cafards, vermine, tiques, punaises…) are left out on purpose.
-var ofInsectWords = []string{
-	"moustiques", "moustique", "guêpes", "guêpe", "fourmis", "fourmi", "mouches", "moucherons", "frelons",
-}
-
-// Anywhere else in the same sentence part, these words turn the expression
-// back into an insult aimed at someone (« t'es qu'un sale noir de boue »).
-// No « ta », « tes », « vous », « ton »: « tes chaussures sales noires de boue »
-// is an everyday sentence (« ta race », « ta mère » are caught by their noun).
-var ofStillWords = []string{
-	"merde", "race", "mère", "con", "conne", "cons", "connes", "pd", "gueule", "toi", "te", "tu",
-	"es", "êtes", "espèce", "dégage", "pues",
-	"nègre", "nègres", "macaque", "macaques", "singe", "singes", "esclave", "esclaves", "bamboula", "nique", "pays",
-	// the dirt words refused after « sale noir », even after a harmless one
-	"suie", "encre", "cambouis", "charbon",
 }
 
 // Threats: blocked unless a game follows (see the top of this file).

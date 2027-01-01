@@ -151,8 +151,6 @@ func TestCheckAllowed(t *testing.T) {
 		"Ik maak je dood met FIFA",
 		"Livraison gratuite, fdp offerts dès 30 €",
 		"Ha, je bent dood in het spel!",
-		"Mon pull est sale noir de boue",
-		"Sale race de moustiques ce soir au bord du lac",
 		"Commande n° 0123456789012",
 		"Réf. 000123456789",
 		"Colis 00340434161234567890",
@@ -165,12 +163,8 @@ func TestCheckAllowed(t *testing.T) {
 		"Fdp gratuits pour la Belgique",
 		"Vélo à vendre, 120 euros fdp compris",
 		"fdp 4,90 € par colis",
-		"Sale race de guêpes cet été",
-		"mon pull sale noir d'huile",
 		"I'll kill you at foot tonight",
 		"fdp 5 euros",
-		"Sale race de fourmis dans la cuisine", "tes chaussures sales noires de boue",
-		"vous avez les pieds sales noirs de boue", "ton pull sale noir de boue",
 		"",
 	}
 	for _, s := range ok {
@@ -284,22 +278,15 @@ func TestMainRefusalsKept(t *testing.T) {
 			t.Errorf("main refusal %q + « ! » = %q, want blocked", e, got)
 		}
 	}
-	entries := []string{shippingWord}
-	for e := range unlessOfWords {
-		entries = append(entries, e)
+	if got := Check(shippingWord, false); got != Blocked {
+		t.Errorf("entry %q does not block itself", shippingWord)
 	}
-	for _, e := range entries {
-		if got := Check(e, false); got != Blocked {
-			t.Errorf("entry %q does not block itself", e)
-		}
-	}
-	for e, harmless := range unlessOfWords {
-		if got := Check("mon pull "+e+" de "+harmless[0], false); got != Allowed {
-			t.Errorf("%q + « de %s » = %q, want allowed", e, harmless[0], got)
-		}
-		for _, after := range []string{"de merde", "de ta race", "de ta mère", "de con", "de pd", "de quoi"} {
-			if got := Check(e+" "+after, false); got != Blocked {
-				t.Errorf("%q + %q = %q, want blocked", e, after, got)
+	// « sale noir(e)(s) » and « sale race » are refused whatever follows
+	// (directeur, 01/01: the « de boue / de moustiques » exception is gone)
+	for _, e := range []string{"sale noir", "sale noire", "sale noirs", "sale noires", "sales noirs", "sales noires", "sale race"} {
+		for _, after := range []string{"", " de boue", " de poussière", " d'huile", " de moustiques", " de fourmis", " de merde", " de quoi"} {
+			if got := Check("mon pull "+e+after, false); got != Blocked {
+				t.Errorf("%q = %q, want blocked", "mon pull "+e+after, got)
 			}
 		}
 	}
@@ -339,6 +326,14 @@ func TestMainRefusalsKept(t *testing.T) {
 		"je te déteste sale noir de boue", "tu pues sale noir de boue", "dégage sale noir de boue",
 		"sale noir de boue nègre", "sale noir de boue macaque", "sale noir de boue rentre dans ton pays",
 		"sale noir de boue et de suie", "sale noir de boue et d'encre", "sales noirs de rats", "sale race de tiques", "sale race de punaises",
+		// directeur's review of #116 (01/01 midi): the exception is removed
+		"ce mec est un sale noir de boue", "toi, sale noir de boue", "lui c'est un sale noir de poussière",
+		"ces gens sont une sale race de fourmis",
+		// what the exception used to allow is refused again, as on main
+		"Mon pull est sale noir de boue", "Sale race de moustiques ce soir au bord du lac",
+		"Sale race de guêpes cet été", "mon pull sale noir d'huile",
+		"Sale race de fourmis dans la cuisine", "tes chaussures sales noires de boue",
+		"vous avez les pieds sales noirs de boue", "ton pull sale noir de boue",
 	}
 	for _, s := range refused {
 		if got := Check(s, false); got != Blocked {
