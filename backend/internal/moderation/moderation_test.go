@@ -169,6 +169,9 @@ func TestCheckAllowed(t *testing.T) {
 		"mon pull sale noir d'huile",
 		"I'll kill you at foot tonight",
 		"fdp 5 euros",
+		// directeur's review of #116 (01/01): no more over-blocking by « mes » and « vis »
+		"je vais te tuer au foot avec mes potes", "je vis à Gand, je vais te tuer au ping-pong",
+		"Sale race de fourmis dans la cuisine",
 		"",
 	}
 	for _, s := range ok {
@@ -282,14 +285,18 @@ func TestMainRefusalsKept(t *testing.T) {
 			t.Errorf("main refusal %q + « ! » = %q, want blocked", e, got)
 		}
 	}
-	for _, e := range append([]string{shippingWord}, unlessOfWords...) {
+	entries := []string{shippingWord}
+	for e := range unlessOfWords {
+		entries = append(entries, e)
+	}
+	for _, e := range entries {
 		if got := Check(e, false); got != Blocked {
 			t.Errorf("entry %q does not block itself", e)
 		}
 	}
-	for _, e := range unlessOfWords {
-		if got := Check("mon pull "+e+" de boue", false); got != Allowed {
-			t.Errorf("%q + « de boue » = %q, want allowed", e, got)
+	for e, harmless := range unlessOfWords {
+		if got := Check("mon pull "+e+" de "+harmless[0], false); got != Allowed {
+			t.Errorf("%q + « de %s » = %q, want allowed", e, harmless[0], got)
 		}
 		for _, after := range []string{"de merde", "de ta race", "de ta mère", "de con", "de pd", "de quoi"} {
 			if got := Check(e+" "+after, false); got != Blocked {
@@ -320,7 +327,14 @@ func TestMainRefusalsKept(t *testing.T) {
 		"ta mère la fdp €", "fdp euro", // a price needs an amount
 		// directeur's review of #116 (31/12 soir): no animals used to dehumanize
 		"sale race de rats", "sale race de souris", "sale race de pigeons", "sale race de cafards",
-		"sale race de vermine", "sale noir de charbon", "sales noirs de rats", "sale race de tiques", "sale race de punaises",
+		"sale race de vermine", "sale noir de charbon",
+		// directeur's review of #116 (01/01): each list for its own expression, words after it
+		"sale race de boue", "sale race de terre", "sale race de poussière", "sale race d'huile",
+		"sale noir de suie", "sale noir de cambouis", "sale noir d'encre", "sales noires de suie",
+		"t'es qu'un sale noir de boue", "sale noir de boue de merde", "sale noir de boue ta race",
+		"sale race de fourmis ta mère", "sale race de fourmis comme toi", "sale noire de peinture, va, sale noire de terre connard",
+		"je sais où tu vis, je vais te tuer au foot",
+		"ik maak je dood met FIFA, met een mes", "sales noirs de rats", "sale race de tiques", "sale race de punaises",
 	}
 	for _, s := range refused {
 		if got := Check(s, false); got != Blocked {

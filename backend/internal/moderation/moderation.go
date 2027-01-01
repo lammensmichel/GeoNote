@@ -50,8 +50,9 @@ var (
 	games          [][]string                     // normalized games, as word sequences
 	shippingSet    map[string]struct{}            // one-word markers that make « fdp » mean shipping costs
 	shippingPhrase []string                       // several-word markers, " w1 w2 " form
-	unlessOf       [][]string                     // normalized expressions refused unless « de » + a harmless word follow
-	ofHarmless     map[string]struct{}            // harmless words after « de »
+	unlessOf       []unlessOfEntry                // expressions refused unless « de » + a harmless word follow
+	ofStill        map[string]struct{}            // words after the harmless one that keep it refused
+	threatStillPh  []string                       // " w1 w2 " form, like threatStill
 	notGame        map[string]map[string]struct{} // game word → next words that mean it is not the game
 )
 
@@ -96,14 +97,19 @@ func init() {
 			shippingPhrase = append(shippingPhrase, " "+strings.Join(words, " ")+" ")
 		}
 	}
-	ofHarmless = wordSet(ofHarmlessWords)
+	ofStill = wordSet(ofStillWords)
 	notGame = make(map[string]map[string]struct{})
 	for g, next := range notGameBefore {
 		notGame[tokens(g)[0]] = wordSet(next)
 	}
-	for _, e := range unlessOfWords {
+	for e, harmless := range unlessOfWords {
 		if words := tokens(e); len(words) > 0 {
-			unlessOf = append(unlessOf, words)
+			unlessOf = append(unlessOf, unlessOfEntry{words: words, harmless: wordSet(harmless)})
+		}
+	}
+	for _, e := range threatStillPhrases {
+		if words := tokens(e); len(words) > 0 {
+			threatStillPh = append(threatStillPh, " "+strings.Join(words, " ")+" ")
 		}
 	}
 	gameStarts = wordSet(gamePrepositions)
@@ -130,6 +136,15 @@ func containsBlocked(text string) bool {
 		if _, ok := threatStill[w]; ok {
 			stillInNote = true
 			break
+		}
+	}
+	if !stillInNote {
+		allJoined := " " + strings.Join(all, " ") + " "
+		for _, p := range threatStillPh {
+			if strings.Contains(allJoined, p) {
+				stillInNote = true
+				break
+			}
 		}
 	}
 	// Expressions are looked for inside one sentence part only, so that
@@ -198,14 +213,21 @@ func isShipping(part string, words []string) bool {
 	return false
 }
 
+type unlessOfEntry struct {
+	words    []string
+	harmless map[string]struct{}
+}
+
 // containsUnlessOf says whether expression e occurs in words at least once
-// not followed by « de » (or « d' ») and a word of ofHarmlessWords (« sale
-// noir de boue » passes; « sale noir », « sale noir de ta race » do not).
-func containsUnlessOf(words, e []string) bool {
-	for i := 0; i+len(e) <= len(words); i++ {
+// not followed by « de » (or « d' ») and a word of its harmless list, or
+// followed by one but with a word of ofStillWords or a blocked word elsewhere
+// in the same sentence part (« sale noir de boue » passes; « sale noir », « sale
+// noir de ta race », « sale race de fourmis ta mère » do not).
+func containsUnlessOf(words []string, e unlessOfEntry) bool {
+	for i := 0; i+len(e.words) <= len(words); i++ {
 		match := true
-		for k := range e {
-			if words[i+k] != e[k] {
+		for k := range e.words {
+			if words[i+k] != e.words[k] {
 				match = false
 				break
 			}
@@ -213,13 +235,25 @@ func containsUnlessOf(words, e []string) bool {
 		if !match {
 			continue
 		}
-		j := i + len(e)
+		j := i + len(e.words)
 		if j+1 < len(words) && (words[j] == "de" || words[j] == "d") {
-			if _, harmless := ofHarmless[words[j+1]]; harmless {
+			if _, harmless := e.harmless[words[j+1]]; harmless && !insultAround(words[:i], words[j+2:]) {
 				continue // « … de boue »: about a thing, not a person
 			}
 		}
 		return true
+	}
+	return false
+}
+
+func insultAround(before, after []string) bool {
+	for _, w := range append(append([]string(nil), before...), after...) {
+		if _, ok := ofStill[w]; ok {
+			return true
+		}
+		if _, ok := blockedWords[w]; ok {
+			return true
+		}
 	}
 	return false
 }

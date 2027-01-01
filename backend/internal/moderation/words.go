@@ -83,19 +83,33 @@ var shippingWords = []string{
 	"eur", "euro", "euros",
 }
 
-// Expressions refused unless « de » (or « d' ») and a harmless word of
-// ofHarmlessWords follow them: « un pull sale noir de boue » or « sale race
-// de moustiques » pass; « sale noir », « sale noir de ta race », « sale race
-// de con » do not. Anything not in the short list stays refused.
-var unlessOfWords = []string{
-	"sale noir", "sale noire", "sale noirs", "sale noires", "sales noirs", "sales noires",
-	"sale race",
+// Expressions refused unless « de » (or « d' ») and a harmless word of their
+// own list follow them: « un pull sale noir de boue » or « sale race de
+// moustiques » pass; « sale noir », « sale noir de ta race », « sale race de
+// con », « sale race de boue » do not. Anything not in the short lists stays
+// refused, and so does the note if a word of ofStillWords (or a blocked word)
+// is in the same sentence part (« sale noir de boue de merde »).
+var unlessOfWords = map[string][]string{
+	"sale noir": ofMatterWords, "sale noire": ofMatterWords, "sale noirs": ofMatterWords,
+	"sale noires": ofMatterWords, "sales noirs": ofMatterWords, "sales noires": ofMatterWords,
+	"sale race": ofInsectWords,
 }
-var ofHarmlessWords = []string{
-	"boue", "poussière", "terre", "suie", "peinture", "encre", "huile", "cambouis", "graisse",
-	// insects only: animals used to dehumanize people (rats, souris, pigeons,
-	// cafards, vermine, tiques, punaises…) are left out on purpose
+
+// Dirt that makes a thing black. No « suie », « encre », « cambouis »,
+// « charbon »: the same racist image as a colour.
+var ofMatterWords = []string{"boue", "poussière", "terre", "peinture", "huile", "graisse"}
+
+// Insects only: animals used to dehumanize people (rats, souris, pigeons,
+// cafards, vermine, tiques, punaises…) are left out on purpose.
+var ofInsectWords = []string{
 	"moustiques", "moustique", "guêpes", "guêpe", "fourmis", "fourmi", "mouches", "moucherons", "frelons",
+}
+
+// Anywhere else in the same sentence part, these words turn the expression
+// back into an insult aimed at someone (« t'es qu'un sale noir de boue »).
+var ofStillWords = []string{
+	"merde", "race", "mère", "con", "conne", "cons", "connes", "pd", "gueule", "toi", "ta", "tes", "vous",
+	"es", "êtes", "espèce",
 }
 
 // Threats: blocked unless a game follows (see the top of this file).
@@ -128,13 +142,20 @@ var threatStillWords = []string{
 	"lame", "kalash", "kalachnikov", "hache", "marteau", "machette", "poignard", "cutter", "sabre", "revolver",
 	"knife", "knives", "gun", "guns", "weapon", "weapons", "bat", "blade",
 	"axe", "hammer", "machete", "pistol", "rifle",
-	"mes", "pistool", "wapen", "geweer",
-	"chez", "maison", "sortie", "école", "rue", "parking", "dehors", "habites", "habite", "vis", "adresse",
+	"pistool", "wapen", "geweer",
+	"chez", "maison", "sortie", "école", "rue", "parking", "dehors", "habites", "habite", "adresse",
 	"devant", "lycée", "collège", "gare", "parc", "bureau", "travail", "quartier", "porte",
 	"house", "home", "outside", "street", "alley", "school", "live", "address", "work", "office",
 	"huis", "buiten", "straat", "woont", "woon", "adres",
 	"vrai", "réel", "real", "really", "irl", "echt",
 	"puis", "après", "ensuite", "then", "after", "daarna", "dan", "nadien",
+}
+
+// Same as threatStillWords, for words that are everyday words alone: NL
+// « mes » (a knife, but FR « mes potes »), FR « vis » (« je vis à Gand »).
+var threatStillPhrases = []string{
+	"een mes", "het mes", "mijn mes", "m n mes", "met mes", "messen",
+	"tu vis", "vous vivez",
 }
 
 // A game word followed by one of these words is not the game: « at the foot
