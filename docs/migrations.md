@@ -145,10 +145,12 @@ Sans cocher *apply*, il vérifie seulement les fichiers ; avec *apply*, il
 importe (le relancer n'ajoute pas de doublon). Avant, le compte officiel doit
 avoir le rôle `official` (docs/contenu-depart.md).
 
-### Contenu de départ par migration (016, ticket #79)
+### Contenu de départ par migration (016 et 020, tickets #79 et #10)
 
 Voie de secours quand le secret manque : `016_contenu_depart.up.sql` contient
-les messages des 4 CSV de ville, en `INSERT` seulement. Elle passe donc par le
+les messages des 4 premiers CSV de ville (Bruxelles, Liège, Louvain-la-Neuve,
+Namur), et `020_contenu_gent_leuven.up.sql` ceux de Gand et Leuven (87 notes,
+ajoutées après 016, qui ne change plus), en `INSERT` seulement. Elle passe donc par le
 même chemin que les autres migrations additives (workflow *Migrate
 production*, ou l'API au démarrage). Ce qu'elle fait :
 
@@ -175,15 +177,16 @@ SELECT count(*) FROM messages m JOIN users u ON u.id = m.user_id WHERE u.role = 
 ```
 
 0 = rien n'a été importé : suivre docs/contenu-depart.md (étapes 2 à 5).
-Sinon, comparer ce nombre aux messages des 4 CSV (moins les
-capsules dont la date était passée).
+Sinon, comparer ce nombre aux messages des 6 CSV (moins les
+capsules dont la date était passée). La même remarque vaut pour 020.
 
-**Régénérer 016 si les CSV changent avant la fusion** (jamais après) :
+**Régénérer une migration de contenu si ses CSV changent avant sa fusion**
+(jamais après ; 016 est déjà fusionnée). Exemple pour 020, avec ses seuls CSV :
 
 ```bash
 cd backend
-go run ./cmd/seedcontent -author GeoNote -emit-sql migrations/016_contenu_depart.up.sql \
-  ../docs/marketing/contenu-depart/*.csv
+go run ./cmd/seedcontent -author GeoNote -emit-sql migrations/020_contenu_gent_leuven.up.sql \
+  ../docs/marketing/contenu-depart/gent.csv ../docs/marketing/contenu-depart/leuven.csv
 ```
 
 Les mêmes contrôles que l'import s'appliquent (une ligne fausse = rien
@@ -193,7 +196,12 @@ qui contient `\`, `$` ou un mot SQL refusé (`DELETE`, `UPDATE`, `DROP`…)
 ne peut pas passer par une migration et s'importe avec *Seed starter
 content*.
 
-**Après la fusion**, 016 ne change plus (une migration appliquée n'est
+**Une nouvelle ville** va dans une nouvelle migration au numéro suivant,
+générée avec seulement ses CSV (exemple : 020 avec `gent.csv` et
+`leuven.csv`). Le test `TestMigration016Integration` lit la liste
+`contentMigrations` : y ajouter le nouveau fichier.
+
+**Après la fusion**, 016 (comme 020) ne change plus (une migration appliquée n'est
 jamais relue) : toute correction du contenu passe par `seedcontent`
 (docs/contenu-depart.md), jamais par une 016 modifiée.
 

@@ -56,24 +56,34 @@ func TestEmitSQL(t *testing.T) {
 
 var pastCapsule = regexp.MustCompile(`'([0-9T:+-]+)'::timestamptz`)
 
+// Data migrations of starter content, in order: 016 (4 Walloon and
+// Brussels cities, #79), 020 (Gent and Leuven, #10).
+var contentMigrations = []string{"016_contenu_depart.up.sql", "020_contenu_gent_leuven.up.sql"}
+
 // TestMigration016Integration: the CI database has every migration applied
-// (scripts/migrate.sh, so 016 ran on a base up to date with 015). The
-// official account exists with every message of 016; running 016 again,
-// then the import, adds nothing. Skipped unless GEONOTE_POSTGIS_TEST_URL
-// is set. Never point it at production.
+// (scripts/migrate.sh, so 016 ran on a base up to date with 015, and 020
+// after it). The official account exists with every message of 016 and
+// 020; running them again, then the import, adds nothing. Skipped unless
+// GEONOTE_POSTGIS_TEST_URL is set. Never point it at production.
 func TestMigration016Integration(t *testing.T) {
 	url := os.Getenv("GEONOTE_POSTGIS_TEST_URL")
 	if url == "" {
 		t.Skip("GEONOTE_POSTGIS_TEST_URL not set")
 	}
-	sql, err := migrations.Files.ReadFile("016_contenu_depart.up.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := strings.Count(string(sql), "INSERT INTO messages")
-	for _, m := range pastCapsule.FindAllStringSubmatch(string(sql), -1) {
-		if at, err := time.Parse(time.RFC3339, m[1]); err == nil && !at.After(time.Now()) {
-			want-- // capsule already past: skipped, like the import
+	var sqls []string
+	want := 0
+	for _, name := range contentMigrations {
+		b, err := migrations.Files.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sql := string(b)
+		sqls = append(sqls, sql)
+		want += strings.Count(sql, "INSERT INTO messages")
+		for _, m := range pastCapsule.FindAllStringSubmatch(sql, -1) {
+			if at, err := time.Parse(time.RFC3339, m[1]); err == nil && !at.After(time.Now()) {
+				want-- // capsule already past: skipped, like the import
+			}
 		}
 	}
 
@@ -87,7 +97,7 @@ func TestMigration016Integration(t *testing.T) {
 	var id, email, hash string
 	if err := conn.QueryRow(ctx, `SELECT id::text, email, password_hash FROM users
 		WHERE username = 'GeoNote' AND role = 'official'`).Scan(&id, &email, &hash); err != nil {
-		t.Fatalf("compte officiel absent apres 016 : %v", err)
+		t.Fatalf("compte officiel absent apres 016/020 : %v", err)
 	}
 	if email != seedcontent.OfficialEmail || hash != "" {
 		t.Errorf("compte officiel : adresse %q, mot de passe vide = %v", email, hash == "")
@@ -113,9 +123,11 @@ func TestMigration016Integration(t *testing.T) {
 		t.Errorf("%d message(s) officiels mal formes (public, sans expiration, rayon 50, accroche des mysteres)", bad)
 	}
 
-	// Second pass of the migration: nothing new, no second account.
-	if _, err := conn.Exec(ctx, string(sql)); err != nil {
-		t.Fatalf("seconde passe : %v", err)
+	// Second pass of the migrations: nothing new, no second account.
+	for i, sql := range sqls {
+		if _, err := conn.Exec(ctx, sql); err != nil {
+			t.Fatalf("seconde passe de %s : %v", contentMigrations[i], err)
+		}
 	}
 	if got := count(); got != want {
 		t.Errorf("seconde passe : %d messages, attendu %d", got, want)
