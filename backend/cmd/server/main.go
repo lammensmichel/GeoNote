@@ -109,6 +109,7 @@ func main() {
 	searchH := handler.NewSearchHandler(searchSvc)
 	blockH := handler.NewBlockHandler(blockSvc)
 	waitlistH := handler.NewWaitlistHandler(waitlistRepo)
+	unsubscribeH := handler.NewWaitlistUnsubscribeHandler(waitlistRepo)
 	rulesH := handler.NewRulesHandler(userRepo)
 	adminStatsH := handler.NewAdminStatsHandler(repository.NewStatsRepo(pool), cfg.AdminStatsToken, config.MinAdminStatsTokenLen)
 	switch {
@@ -168,6 +169,10 @@ func main() {
 
 		// Liste d'attente du site public (anti-spam par IP)
 		r.With(middleware.PerIP(waitlistLimiter)).Post("/waitlist", waitlistH.Join)
+		// Lien de désinscription en un clic de l'e-mail de lancement (#109),
+		// même sans SITE_ENABLED. POST : bouton des messageries (RFC 8058).
+		r.Get("/waitlist/unsubscribe", unsubscribeH.Unsubscribe)
+		r.Post("/waitlist/unsubscribe", unsubscribeH.Unsubscribe)
 
 		// Public routes with optional auth
 		r.Group(func(r chi.Router) {

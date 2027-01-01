@@ -144,6 +144,21 @@ n'est pas modifiee). 400 `VALIDATION_ERROR` avec `fields` sinon.
 Stockage : table `beta_signups` (ville, langue, date et version du
 consentement). La suppression d'un compte efface la ligne de meme e-mail.
 
+#### GET ou POST /waitlist/unsubscribe?t=<id>&lang=fr|nl|en
+Public, sans connexion (#109). Lien de desinscription en un clic de l'e-mail
+de lancement, construit par `go run ./cmd/waitlist links` : `t` est l'id de
+la ligne de `beta_signups` (UUID v4 aleatoire, jamais envoye par l'API). Le
+lien efface la ligne tout de suite ; POST sert au bouton « Se desinscrire »
+des messageries (`List-Unsubscribe-Post`, RFC 8058). Fonctionne meme sans
+`SITE_ENABLED`.
+
+Reponse 200 : petite page HTML FR/NL/EN (`lang`, sinon `Accept-Language`),
+la meme que le lien soit valide, deja utilise ou invente (on ne revele pas
+qui est sur la liste, l'adresse n'est jamais affichee). 500 : page « reessayez
+ou ecrivez-nous ». En-tetes : `Cache-Control: no-store`,
+`Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`, CSP sans script ni
+style.
+
 ### Admin (jeton `ADMIN_STATS_TOKEN`, sinon 404)
 
 | Méthode | Chemin | Description |
